@@ -320,6 +320,14 @@ const CSV: Record<string, [end: string, rows: string[], inside: Fields[]]> = {
       NOTE_ROW,
     ],
   ],
+  'Bitwarden, for an organization': [
+    '\r\n',
+    [
+      'collections,type,name,notes,fields,reprompt,archivedDate,login_uri,login_username,login_password,login_totp',
+      '"Home,Money",login,Shop,,,0,,https://shop.example,me,pw,',
+    ],
+    [{ ...LOGIN_ROW, folder: 'Home,Money' }],
+  ],
   // src/format/CsvExporter.cpp of github.com/keepassxreboot/keepassxc
   'KeePassXC': [
     '\n',

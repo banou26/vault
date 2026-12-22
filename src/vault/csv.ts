@@ -11,7 +11,7 @@ const COLUMNS = {
   password: ['password', 'login_password'],
   code: ['totp', 'login_totp', 'otpauth', 'otpurl', 'otpsecret'],
   notes: ['notes', 'note', 'extra'],
-  folder: ['folder', 'grouping', 'group', 'category', 'vault', 'tags'],
+  folder: ['folder', 'collections', 'grouping', 'group', 'category', 'vault', 'tags'],
   favourite: ['favorite', 'fav'],
 }
 const KNOWN = Object.values(COLUMNS).flat()
