@@ -1,24 +1,27 @@
 import { defineConfig } from '@playwright/test'
 
+const chromium = { args: ['--mute-audio'] }
+
 export default defineConfig({
   testDir: 'tests/browser',
   workers: 2,
   timeout: 30_000,
   expect: { timeout: 5_000 },
   use: { actionTimeout: 5_000, navigationTimeout: 10_000 },
-  webServer: { command: 'vp preview --port 4569 --strictPort', url: 'http://localhost:4569', reuseExistingServer: false },
+  webServer: [
+    { command: 'vp preview --port 4569 --strictPort', url: 'http://localhost:4569', reuseExistingServer: false },
+    { command: 'vp build --mode screens && vp preview --mode screens --port 4570 --strictPort', url: 'http://localhost:4570', reuseExistingServer: false },
+  ],
   projects: [
     { name: 'extension', testMatch: 'extension/**/*.spec.ts' },
-    ...(['chromium', 'firefox', 'webkit'] as const).map(browserName => ({
+    { name: 'look', testMatch: 'look.spec.ts', use: { browserName: 'chromium', launchOptions: chromium } },
+    ...(['chromium', 'firefox', 'webkit'] as const).map((browserName) => ({
       name: browserName,
-      testMatch: 'site/**/*.spec.ts',
+      testMatch: '{site,screens}/**/*.spec.ts',
       use: {
         browserName,
         baseURL: 'http://localhost:4569',
-        launchOptions: {
-          args: browserName === 'chromium' ? ['--mute-audio'] : [],
-          firefoxUserPrefs: { 'media.volume_scale': '0.0' },
-        },
+        launchOptions: browserName === 'chromium' ? chromium : { firefoxUserPrefs: { 'media.volume_scale': '0.0' } },
       },
     })),
   ],
