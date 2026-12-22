@@ -23,6 +23,7 @@ const startBrowser = () => {
       get: async (name?: string) => (name === undefined ? { ...kept } : name in kept ? { [name]: kept[name] } : {}),
       set: async (values: object) => void Object.assign(kept, values),
       remove: async (names: string | string[]) => { for (const name of [names].flat()) delete kept[name] },
+      clear: async () => { for (const name in kept) delete kept[name] },
     }
   }
   const storage = { session: area(), local: area() }
@@ -111,6 +112,14 @@ test('what is typed waits for five minutes, and only with an address to save it 
   expect(Math.round((alarms.get('typed 2')!.scheduledTime - Date.now()) / 60_000)).toBe(5)
   await heard.alarm!({ name: 'typed 2' })
   expect(Object.keys(storage.session.kept)).toEqual(['key'])
+})
+
+test('a vault that is taken off this device leaves nothing in memory', async () => {
+  const { storage, ask } = browser
+  Object.assign(storage.session.kept, { draft: { id: 'one' }, 'typed 7': { password: 'secret' } })
+  await ask('forget')
+  expect(await ask('status')).toMatchObject({ value: { vault: false, open: false } })
+  expect(Object.keys(storage.session.kept)).toEqual([])
 })
 
 test('every quarter of an hour it sends what waits, and asks FKN for nothing else', async () => {

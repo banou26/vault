@@ -51,6 +51,11 @@ const offers = startOffers({ key, list: vault.list })
 /** What the extension's own pages can ask. The key is not among it. */
 const asked = {
   ...vault,
+  /** Takes with it what was typed and is not saved yet, or the next vault on this device would show it. */
+  forget: async () => {
+    await vault.forget()
+    await chrome.storage.session.clear()
+  },
   offer: offers.offer,
   decline: offers.decline,
   /** The person did something, so the time until the vault locks begins again. */
