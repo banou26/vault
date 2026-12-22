@@ -28,4 +28,8 @@ Nothing here is published by a push.
 
 ## License
 
-[MIT](./LICENSE)
+[MIT](./LICENSE). Two lists come from others:
+
+- [`words.txt`](./src/vault/words.txt) is [EFF's large word list](https://www.eff.org/dice) by the Electronic Frontier Foundation, without its dice
+  numbers, under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+- [`common.txt`](./src/vault/common.txt) is made from [Pwdb-Public](https://github.com/ignis-sec/Pwdb-Public), MIT, Copyright (c) 2020 Ata Hakçıl.
