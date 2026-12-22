@@ -22,8 +22,8 @@ export const title = (page: Page) => page.getByRole('heading', { level: 1 })
 export const search = (page: Page) => page.getByRole('searchbox', { name: 'Search' })
 export const names = (page: Page) => page.locator('.row b')
 
-export const begin = async (page: Page) => {
-  await page.goto('/')
+export const begin = async (page: Page, address = '/') => {
+  await page.goto(address)
   await press(page, 'Create a vault')
   await fill(page, 'Main password', PASSWORD)
   await fill(page, 'Again', PASSWORD)
