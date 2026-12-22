@@ -35,8 +35,14 @@ const rowsOf = (text: string) => {
   return rows.filter((row) => row.some(Boolean))
 }
 
-/** Proton Pass and Bitwarden put several addresses into one cell. An address can hold a comma itself, so one counts only before another address. */
-const split = (cell: string) => cell.split(/,\s*(?=[a-z][a-z\d+.-]*:\/\/|[^\s,/]+\.[a-z]{2,}(?:[:/,]|$))/i)
+/**
+ * Bitwarden puts a bare comma between its addresses, and an address can have one itself. So a comma counts before what looks like another address, and in
+ * a host, which has none.
+ */
+const split = (cell: string) =>
+  cell
+    .split(/,(?=[\w+.-]+:\/\/|[^\s,/]+\.[a-z]{2,}(?:[:/,]|$))/i)
+    .flatMap((piece) => (/^([\w+.-]+:\/\/)?[^/?#]*,/.test(piece) ? piece.split(',') : piece))
 
 const loginOf = (names: string[], row: string[]) => {
   const cells = row.map((value, at) => ({ name: names[at] ?? '', value })).filter(({ value }) => value)
@@ -46,7 +52,9 @@ const loginOf = (names: string[], row: string[]) => {
   const { favourite, ...fields } = Object.fromEntries(taken.map(([field, used]) => [field, used?.value]))
   // only this column of Proton Pass has the addresses that a person gave a rule of their own
   const all = JSON.parse(cell('autofillurls')?.value ?? '[]') as { url: string, mode: number }[]
-  const sites = all.length ? all.filter(({ mode }) => mode !== NEVER).map(({ url }) => url) : split((cell('url') ?? cell('login_uri'))?.value ?? '')
+  const sites = all.length ? all.filter(({ mode }) => mode !== NEVER).map(({ url }) => url)
+    // Proton Pass has a space behind the comma between two, and no address that a browser saved has a space in it
+    : cell('url')?.value.split(', ') ?? split(cell('login_uri')?.value ?? '')
   return tidy({
     ...fields,
     favourite: /^(1|true)$/i.test(favourite ?? ''),

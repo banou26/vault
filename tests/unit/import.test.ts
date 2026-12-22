@@ -76,7 +76,7 @@ const LOGIN = {
     { match: null, uri: 'pay.shop.example' },
     { match: null, uri: 'https://shop.example/login?from=a,b' },
     { match: 3, uri: 'https://www.shop.example' },
-    { match: 4, uri: '^https://[a-z]+\\.shop\\.example/' },
+    { match: 4, uri: 'https?://[a-z]+\\.shop\\.example/' },
     { match: 5, uri: 'https://forum.example' },
   ],
   username: 'me@shop.example',
@@ -137,7 +137,7 @@ test('everything in a file of Bitwarden comes in', async () => {
       line('Customer', '1234'),
       line('Newsletter', 'false'),
       line('PIN', '0042', true),
-      line('Website', '^https://[a-z]+\\.shop\\.example/'),
+      line('Website', 'https?://[a-z]+\\.shop\\.example/'),
       line('Website', 'https://forum.example'),
     ],
     [`passkey ${PASSKEY.credentialId}`]: PASSKEY,
@@ -340,6 +340,20 @@ test('what stands in a column or an address that nobody knows is kept as a line'
   expect(await logins('name,password,url,Security Question,\nShop,pw,"https://sh op.example",First pet?,beyond\n')).toEqual([
     { name: 'Shop', password: 'pw', lines: [line('', 'beyond', true), line('Website', 'https://sh op.example'), line('security question', 'First pet?', true)] },
   ])
+})
+
+test('only what somebody saved is a site of a login, however many commas are in it', async () => {
+  const sites = async (column: string, cell: string) => toLogin(Object.values(await found(`${column},username,password\n"${cell}",me,pw`))[0]!).sites
+  for (const address of ['https://bank.example/login;,other.example', 'https://bank.example/,https://other.example', 'https://shop.example/a,1,index.html']) {
+    expect(await sites('url', address)).toEqual([address])
+  }
+  for (const [cell, all] of [
+    ['https://shop.example/login?from=a,b', ['https://shop.example/login?from=a,b']],
+    ['https://nas.example,192.168.1.10,nas:8080', ['https://nas.example', 'https://192.168.1.10', 'https://nas:8080']],
+    ['shop.example/login?next=https://shop.example/', ['https://shop.example/login?next=https://shop.example/']],
+  ] as const) {
+    expect(await sites('login_uri', cell)).toEqual(all)
+  }
 })
 
 test('an address is one in every browser or in none', async () => {

@@ -21,7 +21,7 @@ type Found = { [name in Exclude<keyof Login, 'lines'>]?: Login[name] | null } & 
 /** The fields of what another program wrote, where anything can be missing, `null` or empty. `new URL` takes each address. */
 export const tidy = ({ name, sites, never = [], lines, ...others }: Found): Fields => {
   const texts = (sites ?? []).map((site) => site.trim()).filter(Boolean)
-  const addresses = texts.map((text) => (text.includes('://') ? text : `https://${text}`))
+  const addresses = texts.map((text) => (/^[^/]*:\/\//.test(text) ? text : `https://${text}`))
   const good = addresses.filter(hostOf)
   const bad = texts.filter((_, at) => !hostOf(addresses[at]!))
   const all = [...lines, ...[...bad, ...never].map((value) => ({ name: WEBSITE, value, hidden: false }))]
