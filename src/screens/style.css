@@ -192,6 +192,7 @@ form:not([role=search]), .stack { display: grid; gap: .75rem; padding: 1rem }
 .popup:has(.offer) { height: auto }
 .offer { display: grid; gap: .75rem; padding: 1rem }
 .offer > h1, .offer > .row { padding-inline: 0 }
+.offer > .refusal:empty { display: none }
 .front { display: grid; align-content: start; gap: .75rem; padding: 4rem 1.5rem 1rem }
 .front > h1 { padding: 0 0 1rem; font-size: 1.75em }
 .front > form { padding: 0 }
