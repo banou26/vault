@@ -116,6 +116,8 @@ const mutants = [
   ['the vault locks with the computer though nobody asked for it', '../extension/background', '|| !(await settings.read()).lockAfter', ''],
   ['FKN is asked though nothing waits', '../extension/background', 'if (shared && unsent)', 'if (shared)'],
   ['what waits is never sent', '../extension/background', 'if (shared && unsent)', 'if (false)'],
+  ['a sign-in without an address is offered', '../extension/background', "&& origin?.startsWith('http')", ''],
+  ['what is typed waits for good', '../extension/background', "else if (name !== 'sync') await chrome.storage.session.remove(name)", "else if (name !== 'sync') void name"],
   ['what the vault has is offered again', '../extension/offer', 'fields.password === now)) return', 'now === undefined)) return'],
   ['a new password makes a second login', '../extension/offer', 'here.filter(() => !username && here.length === 1)', ''],
   ['a choice that is taken back stays', '../extension/settings', 'value === undefined ? [name] : []', '[]'],

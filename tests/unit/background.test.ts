@@ -38,7 +38,8 @@ const startBrowser = () => {
       onAlarm: on('alarm'),
     },
     idle: { onStateChanged: on('idle') },
-    action: { setBadgeBackgroundColor: async () => {} },
+    action: { setBadgeBackgroundColor: async () => {}, setBadgeText: async () => {} },
+    tabs: { get: async () => ({ active: false }) },
   })
   const ask = (call: string, ...given: unknown[]) => heard.message!({ call, given }, { origin: 'chrome-extension://vault' }) as Promise<{ value: { open: boolean } }>
   return { heard, storage, alarms, ask, isOpen: async () => (await ask('status')).value.open }
@@ -99,6 +100,17 @@ test('it locks with the computer, but only where a time is picked', async () => 
   expect(await isOpen()).toBe(true)
   await heard.idle!('locked')
   expect([await isOpen(), storage.session.kept]).toEqual([false, {}])
+})
+
+test('what is typed waits for five minutes, and only with an address to save it for', async () => {
+  const { heard, storage, alarms } = browser
+  const type = (origin: string, id: number) => heard.message!({ typed: { username: 'ada', password: 'secret' } }, { origin, tab: { id } })
+  for (const [at, origin] of ['null', 'moz-nullprincipal:{0}', 'https://shop.example'].entries()) expect(type(origin, at)).toBeUndefined()
+  await expect.poll(() => storage.session.kept).toMatchObject({ 'typed 2': { username: 'ada', password: 'secret', site: 'https://shop.example' } })
+  expect(Object.keys(storage.session.kept)).toEqual(['key', 'typed 2'])
+  expect(Math.round((alarms.get('typed 2')!.scheduledTime - Date.now()) / 60_000)).toBe(5)
+  await heard.alarm!({ name: 'typed 2' })
+  expect(Object.keys(storage.session.kept)).toEqual(['key'])
 })
 
 test('every quarter of an hour it sends what waits, and asks FKN for nothing else', async () => {
