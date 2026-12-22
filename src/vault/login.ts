@@ -16,7 +16,7 @@ export type Login = {
   lines: Line[]
 }
 
-const several = <T>(fields: Fields, kind: string) =>
+export const several = <T>(fields: Fields, kind: string) =>
   Object.entries(fields).flatMap(([name, value]) => (name.startsWith(`${kind} `) ? [[name.slice(kind.length + 1), value as T] as const] : []))
 
 export const toLogin = (fields: Fields): Login => ({
@@ -32,6 +32,9 @@ export const toFields = ({ sites, lines, ...others }: Login): Fields => ({
 })
 
 export const newId = () => toHex(random(8))
+
+/** Anything else is a note. */
+export const isLogin = (fields: Fields) => Object.entries(fields).some(([name, value]) => value && /^(username|password|code)$|^(site|passkey) /.test(name))
 
 /** Lines stand in the order of their ids, so that a new one goes to the end. */
 export const newLineId = () => `${Date.now().toString(36)}${toHex(random(2))}`

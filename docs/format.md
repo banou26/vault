@@ -67,11 +67,13 @@ An item shows the newest value of each field that was not erased, and nothing wh
 | Field | Value |
 | --- | --- |
 | `name`, `username`, `password`, `notes`, `folder` | text |
-| `code` | the secret of the one-time codes: Base32 text or a whole `otpauth://totp/` address |
+| `code` | the secret of the one-time codes: Base32 text or a whole `otpauth://totp/` address, or what else another program had there |
 | `favourite` | `true` |
 | `deleted` | `true`: the item stands under the deleted ones, until somebody restores or erases it |
 | `site <address>` | `true`, one field for each web address |
 | `line <id>` | `{ "name", "value", "hidden" }`, one field for each further line, also those of a card or an identity, in the order of their ids |
+| `passkey <id>` | a passkey as Bitwarden's JSON export has it, one field for each |
+| `bitwarden` | what else such an export had for an item, for the way back |
 
 What a login can have several of is one field for each, so that two devices can add one at the same time and both stay.
 

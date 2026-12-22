@@ -1,0 +1,64 @@
+// A list of passwords as CSV (RFC 4180), read by the names in its first row. Any program works that calls its columns like one of these:
+// Chrome, Edge, Firefox, Safari, 1Password, LastPass, Dashlane, Proton Pass, Bitwarden and KeePassXC.
+import { Refused } from './file'
+import type { Fields } from './items'
+import { tidy } from './tidy'
+
+/** In lower case. Of several columns for one field the first that is filled in counts, and the others become lines. */
+const COLUMNS = {
+  name: ['name', 'title'],
+  username: ['username', 'login_username', 'email', 'username2', 'username3'],
+  password: ['password', 'login_password'],
+  code: ['totp', 'login_totp', 'otpauth', 'otpurl', 'otpsecret'],
+  notes: ['notes', 'note', 'extra'],
+  folder: ['folder', 'grouping', 'group', 'category', 'vault', 'tags'],
+  favourite: ['favorite', 'fav'],
+}
+const KNOWN = Object.values(COLUMNS).flat()
+const ADDRESSES = ['url', 'login_uri', 'autofillurls']
+/** Dates, ids and marks that only say something inside the program they come from. */
+const LEFT_OUT = [
+  'type', 'reprompt', 'archived', 'archiveddate', 'icon', 'created', 'last modified', 'createtime', 'modifytime',
+  'httprealm', 'formactionorigin', 'guid', 'timecreated', 'timelastused', 'timepasswordchanged',
+]
+
+/** A quote in a cell that does not begin with one is a letter like any other. LastPass on Windows ends its rows with `\r\r\n`. */
+const rowsOf = (text: string) => {
+  const rows: string[][] = [[]]
+  for (const [, quoted, plain, end] of text.matchAll(/(?:"([^"]*(?:""[^"]*)*)"|([^,\r\n]*))(,|\r*\n|\r|$)/gy)) {
+    rows.at(-1)!.push(quoted?.replaceAll('""', '"') ?? plain!)
+    if (!end) break
+    if (end !== ',') rows.push([])
+  }
+  return rows.filter((row) => row.some(Boolean))
+}
+
+/** Proton Pass and Bitwarden put several addresses into one cell. An address can hold a comma itself, so one counts only before another address. */
+const split = (cell: string) => cell.split(/,\s*(?=[a-z][a-z\d+.-]*:\/\/|[^\s,/]+\.[a-z]{2,}(?:[:/,]|$))/i)
+
+const loginOf = (names: string[], row: string[]) => {
+  const cells = row.map((value, at) => ({ name: names[at] ?? '', value })).filter(({ value }) => value)
+  const cell = (name: string) => cells.find((one) => one.name === name)
+  const taken = Object.entries(COLUMNS).map(([field, columns]) => [field, columns.flatMap((name) => cell(name) ?? [])[0]] as const)
+  const others = cells.filter((one) => !taken.some(([, used]) => used === one) && ![...ADDRESSES, ...LEFT_OUT].includes(one.name))
+  const { favourite, ...fields } = Object.fromEntries(taken.map(([field, used]) => [field, used?.value]))
+  // only this column of Proton Pass has the addresses that a person gave a rule of their own
+  const all = cell('autofillurls')
+  const sites = all ? (JSON.parse(all.value) as { url: string }[]).map(({ url }) => url) : split((cell('url') ?? cell('login_uri'))?.value ?? '')
+  return tidy({
+    ...fields,
+    favourite: /^(1|true)$/i.test(favourite ?? ''),
+    // LastPass has `http://sn` for a note and `http://` for a login without an address
+    sites: sites.filter((site) => !/^https?:\/\/(sn)?$/.test(site)),
+    lines: others.map(({ name, value }) => ({ name, value, hidden: !KNOWN.includes(name) })),
+  })
+}
+
+export const fromCsv = (text: string): Fields[] => {
+  const [head = [], ...rows] = rowsOf(text)
+  const names = head.map((name) => name.trim().toLowerCase())
+  // Dashlane has its notes in a file of their own
+  if (!COLUMNS.password.some((name) => names.includes(name)) && names.join() !== 'title,note') throw new Refused('damaged')
+  // Firefox keeps the key to its own sync among the logins
+  return rows.filter((row) => !row.includes('chrome://FirefoxAccounts')).map((row) => loginOf(names, row))
+}

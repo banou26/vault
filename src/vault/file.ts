@@ -24,12 +24,12 @@ const FORMAT = 1
 const BLOCK = 4096
 const NONCE = 12
 
-const encode = (text: string) => new TextEncoder().encode(text)
+export const encode = (text: string) => new TextEncoder().encode(text)
 const decode = (bytes: Bytes) => new TextDecoder().decode(bytes)
 export const random = (length: number) => crypto.getRandomValues(new Uint8Array(length))
 export const toHex = (bytes: Bytes) => Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('')
 const fromHex = (text: string) => Uint8Array.from(text.match(/../g) ?? [], (pair) => parseInt(pair, 16))
-const join = (first: Bytes, second: Bytes) => {
+export const join = (first: Bytes, second: Bytes) => {
   const all = new Uint8Array(first.length + second.length)
   all.set(first)
   all.set(second, first.length)
