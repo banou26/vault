@@ -1,11 +1,9 @@
-import { forms, isField, kinds } from './fields'
+import { formWith, isField, kinds } from './fields'
 import { showIcon } from './icon'
 
 /** What a page tells the background: to wake up, a press on the icon, or what somebody typed to sign in. The site is `sender.origin`. */
 export type Message = { wake: true } | { open: true } | { typed: Typed }
 export type Typed = { username?: string, password?: string, newPassword?: string }
-
-const formWith = (field: HTMLInputElement) => forms().find((form) => form.includes(field)) ?? []
 
 const getReady = async (field: HTMLInputElement) => {
   if (!kinds(formWith(field).filter((other) => other.checkVisibility({ visibilityProperty: true }))).has(field)) return
@@ -22,17 +20,21 @@ const onFocus = (event: Event) => {
   if (isField(field)) void getReady(field)
 }
 
-const typed = new Set<HTMLInputElement>()
+/** Fields that somebody typed into, and those of them that nothing was said about since. */
+const typed = new WeakSet<HTMLInputElement>()
+const fresh = new Set<HTMLInputElement>()
 
 const send = () => {
-  const last = [...typed].at(-1)
+  const last = [...fresh].at(-1)
   if (!last) return
   const found = [...kinds(formWith(last).filter((field) => field.value))]
   const said = found.filter(([field, kind]) => kind === 'username' || (kind !== 'code' && typed.has(field)))
-  if (said.some(([field]) => typed.has(field))) {
-    void chrome.runtime.sendMessage({ typed: Object.fromEntries(said.map(([field, kind]) => [kind, field.value])) })
+  // a page that nobody has touched can type too, and press its own button
+  if (navigator.userActivation.hasBeenActive && said.some(([field]) => fresh.has(field))) {
+    // from the last to the first, so that the first new password stays: after it come its repetition or a PIN
+    void chrome.runtime.sendMessage({ typed: Object.fromEntries(said.toReversed().map(([field, kind]) => [kind, field.value])) })
   }
-  typed.clear()
+  fresh.clear()
 }
 
 addEventListener('focusin', onFocus, true)
@@ -41,6 +43,7 @@ addEventListener('input', (event) => {
   // a page can say this too, of what it put there itself
   if (!event.isTrusted || !isField(field)) return
   typed.add(field)
+  fresh.add(field)
   if (!field.value) void getReady(field)
 }, true)
 addEventListener('click', (event) => {

@@ -78,7 +78,20 @@ inBoth((rig) => {
     await page.evaluate('all("[type=password]")[0].select()')
     await page.type('other')
     await page.press('button')
-    expect(await said(page, 2)).toEqual([ada, { ...ada, password: 'other' }])
+    await page.evaluate('all("[name=email]")[0].select()')
+    await page.type('eve')
+    await page.press('button')
+    expect(await said(page, 3)).toEqual([ada, { username: 'ada', password: 'other' }, { username: 'eve', password: 'other' }])
+  })
+
+  test('nothing a second time when something else is typed later', async () => {
+    const page = rig()
+    await page.open(`<div>${fields}<p onclick="parentNode.hidden = true">Sign in</p></div><input name="q">`)
+    await typeAda(page)
+    await page.press('p')
+    await type(page, { '[name=q]': 'shoes' })
+    await page.key('Enter')
+    expect(await said(page)).toEqual([ada])
   })
 
   test('a password that is shown while it is typed', async () => {
@@ -124,10 +137,19 @@ inBoth((rig) => {
     await page.press('button')
     expect(await said(page)).toEqual([{ username: 'ada', newPassword: 'secret' }])
     await page.inside('chrome.storage.session.clear()')
-    await page.open('<form><input type="password" id="a"><input type="password" id="b"><input type="password" id="c"><button>Change</button></form>')
-    await type(page, { '#a': 'old', '#b': 'new', '#c': 'new' })
+    await page.open('<form><input name="email"><input type="password" name="password"><input type="password" name="pin"><button>Sign up</button></form>')
+    await type(page, { '[name=email]': 'ada', '[name=password]': 'secret', '[name=pin]': '1234' })
     await page.press('button')
-    expect(await said(page)).toEqual([{ password: 'old', newPassword: 'new' }])
+    expect(await said(page)).toEqual([{ username: 'ada', newPassword: 'secret' }])
+    await page.inside('chrome.storage.session.clear()')
+    const secrets = ['a', 'b', 'c'].map((id) => `<label for="${id}">Password</label><input type="password" id="${id}">`)
+    await page.open(`<form>${secrets.join('')}<button>Change</button></form>`)
+    for (const [id, text] of Object.entries({ a: 'old', b: 'new', c: 'new' })) {
+      await page.press(`[for=${id}]`)
+      await page.type(text)
+    }
+    await page.press('button')
+    expect((await said(page, 3)).at(-1)).toEqual({ password: 'old', newPassword: 'new' })
   })
 
   test('what our own filling put there', async () => {
@@ -158,6 +180,28 @@ inBoth((rig) => {
     await type(page, { input: 'home' })
     await page.press('button')
     expect(await said(page)).toEqual([{ username: 'home' }])
+  })
+
+  test('nothing of what a page types that nobody has touched', async () => {
+    const page = rig()
+    const typing = `<p>Shop</p>${form.replace('action="/in"', 'onsubmit="return false"')}<script>
+      const type = () => {
+        for (const [at, text] of ['eve', 'made up'].entries()) {
+          all('input')[at].select()
+          document.execCommand('insertText', false, text)
+        }
+        all('button')[0].click()
+        document.title = all('input').map(({ value }) => value)
+      }
+      setTimeout(type)
+      onclick = ({ isTrusted }) => { if (isTrusted) setTimeout(type) }
+    </script>`
+    await page.open(typing)
+    await expect.poll(() => page.inside('(await chrome.tabs.query({})).map(({ title }) => title)')).toContain('eve,made up')
+    await page.open(typing)
+    expect(await page.heard()).toEqual([])
+    await page.press('p')
+    expect(await said(page)).toEqual([{ username: 'eve', password: 'made up' }])
   })
 
   test('nothing of what is typed anywhere else', async () => {

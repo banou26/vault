@@ -25,6 +25,11 @@ export const closest = (element: Element, selector: string): Element | null => {
 
 /** The fields of a page in its order, form by form, those in open shadow roots included. The ones without a form count as one. */
 export const forms = () => [...Map.groupBy(fieldsIn(document), (field) => closest(field, 'form')).values()]
+/** The one form that a field is in, without a look at the rest of the page. */
+export const formWith = (field: HTMLInputElement) => {
+  const form = closest(field, 'form')
+  return fieldsIn(form ?? document).filter((other) => closest(other, 'form') === form)
+}
 
 /** `userId` and `user_id` are two words. */
 const words = (element: Element | null, names: string[], more: (string | null | undefined)[] = []) =>
