@@ -1,3 +1,35 @@
 import { render } from 'preact'
 
-render(<h1>Vault</h1>, document.getElementById('app')!)
+import { App } from '../screens/app'
+import type { Page } from '../screens/host'
+import { beside } from './beside'
+import { host } from './host'
+
+const openTab = async (place: string) => {
+  await chrome.tabs.create({ url: `tab.html${place}` })
+  close()
+}
+/** The key has it start again, since an offer comes first. */
+const show = (page?: Page) => render(<App key={page?.offer?.id ?? ''} host={{ ...host, openTab, page }} />, document.getElementById('app')!)
+
+const page = await beside()
+show(page)
+// while the vault is locked nobody can tell whether what was typed is new
+if (page && !page.offer) {
+  const stop = host.listen(async () => {
+    const { offer } = (await beside()) ?? {}
+    if (!offer) return
+    stop()
+    show({ ...page, offer })
+  })
+}
+
+// Firefox does not always hand the keyboard to a popup that was opened by a script. Asked again it does: 18 times of 18, against 10
+if (import.meta.env.MODE === 'firefox') {
+  for (const later of [60, 150, 300]) {
+    setTimeout(() => {
+      focus()
+      if (document.activeElement instanceof HTMLElement) document.activeElement.focus()
+    }, later)
+  }
+}
