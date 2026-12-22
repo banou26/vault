@@ -8,8 +8,11 @@ export const PASSWORD = 'seven small lamps in the attic'
 export const test = base.extend<{ quiet: void }>({
   quiet: [async ({ context }, use) => {
     const said: string[] = []
-    await context.addInitScript(() =>
-      document.addEventListener('securitypolicyviolation', ({ violatedDirective, blockedURI }) => console.error('refused', violatedDirective, blockedURI)))
+    await context.addInitScript(() => {
+      document.addEventListener('securitypolicyviolation', ({ violatedDirective, blockedURI }) => {
+        console.error('refused', violatedDirective, blockedURI)
+      })
+    })
     context.on('console', (message) => message.type() === 'error' && said.push(message.text()))
     context.on('weberror', (error) => said.push(String(error.error())))
     await use()
@@ -43,6 +46,20 @@ export const stand = async (page: Page, address: string, logins = LOGINS) => {
   }, { password: PASSWORD, logins })
   await page.reload()
 }
+
+/** The disk changes one byte of what it keeps. */
+export const damage = (page: Page) =>
+  page.evaluate(() =>
+    new Promise<void>((done) => {
+      indexedDB.open('vault').onsuccess = ({ target }) => {
+        const kept = (target as IDBOpenDBRequest).result.transaction('kept', 'readwrite').objectStore('kept')
+        kept.get('kept').onsuccess = ({ target }) => {
+          const { file, sum } = (target as IDBRequest<{ file: Uint8Array, sum: string }>).result
+          file[600]! ^= 1
+          kept.put({ file, sum }, 'kept').onsuccess = () => done()
+        }
+      }
+    }))
 
 export const unlock = async (page: Page, password = PASSWORD) => {
   await fill(page, 'Main password', password)

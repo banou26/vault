@@ -1,6 +1,6 @@
 import { expect, type Page } from '@playwright/test'
 
-import { field, fill, names, press, search, stand, test, title } from '../hands'
+import { field, names, press, search, stand, test, title } from '../hands'
 import { LOGINS } from '../logins'
 
 test.use({ baseURL: 'http://localhost:4570' })

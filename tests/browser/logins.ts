@@ -1,10 +1,15 @@
 import type { Fields } from '../../src/vault/items'
 
-const login = (name: string, username: string, password: string, host: string, more: Fields = {}): Fields => ({ name, username, password, [`site https://${host}`]: true, ...more })
+const login = (name: string, username: string, password: string, host: string, more: Fields = {}): Fields =>
+  ({ name, username, password, [`site https://${host}`]: true, ...more })
 
 /** Made up, all of them. */
 export const LOGINS: Record<string, Fields> = {
-  bank: login('Bank', '40291177', 'wide-Harbor-41!', 'bank.example', { code: 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ', notes: 'Hotline 0800 555 0100\nMonday to Friday', 'line 1': { name: 'PIN', value: '9317', hidden: true } }),
+  bank: login('Bank', '40291177', 'wide-Harbor-41!', 'bank.example', {
+    code: 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ',
+    notes: 'Hotline 0800 555 0100\nMonday to Friday',
+    'line 1': { name: 'PIN', value: '9317', hidden: true },
+  }),
   cinema: login('Cinema', 'ada', 'Rk3wPz8uTnv5Yb2c', 'cinema.example'),
   dentist: login('Dentist', 'ada.byron', 'hG5!vMn2pXq8', 'dentist.example'),
   electricity: login('Electricity', 'ada@mail.example', '7tRq-Lw4e-Zp9x', 'power.example'),

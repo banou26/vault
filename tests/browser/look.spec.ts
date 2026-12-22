@@ -2,7 +2,8 @@
 import { type BrowserContextOptions, expect, type Page, test } from '@playwright/test'
 import axe from 'axe-core'
 
-import { fill, PASSWORD, press, stand } from './hands'
+import { toLogin } from '../../src/vault/login'
+import { begin, damage, fill, PASSWORD, press, stand } from './hands'
 import { LOGINS } from './logins'
 
 const [SITE, SCREENS] = ['http://localhost:4569', 'http://localhost:4570']
@@ -14,7 +15,9 @@ const LONG = {
   password: `${'aB3!xYz9'.repeat(25)}`,
   'site https://members.friends-of-the-botanical-garden.example/a/very/long/way/to/the/front/door?from=the-street': true,
 }
-const CSV = `name,url,username,password\n${Object.values(LOGINS).filter(({ password }) => password).map(({ name, username, password, ...more }) => [name, Object.keys(more).find((field) => field.startsWith('site '))!.slice(5), username, password].map((cell) => JSON.stringify(cell)).join(',')).join('\n')}`
+const logins = Object.values(LOGINS).map(toLogin).filter(({ password }) => password)
+const rows = logins.map(({ name, sites, username, password }) => [name, sites[0], username, password])
+const CSV = [['name', 'url', 'username', 'password'], ...rows].map((row) => row.map((cell) => JSON.stringify(cell)).join(',')).join('\n')
 
 const formats: Record<string, BrowserContextOptions> = {
   popup: { viewport: { width: 360, height: 560 }, deviceScaleFactor: 2 },
@@ -36,7 +39,10 @@ const walk = (format: string, name: string, way: (page: Page, look: (screen: str
         await page.evaluate(axe.source)
         const { violations } = await page.evaluate(() => axe.run())
         expect.soft(violations.map(({ id, nodes }) => [id, ...nodes.map(({ html, any }) => `${html} ${any[0]?.message ?? ''}`)]), screen).toEqual([])
-        const wide = await page.evaluate(() => [...document.querySelectorAll('*')].filter((one) => one.scrollWidth > one.clientWidth + 1 && getComputedStyle(one).overflowX === 'auto').map((one) => one.outerHTML.slice(0, 80)))
+        const wide = await page.evaluate(() =>
+          [...document.querySelectorAll('*')]
+            .filter((one) => one.scrollWidth > one.clientWidth + 1 && getComputedStyle(one).overflowX === 'auto')
+            .map((one) => one.outerHTML.slice(0, 80)))
         expect.soft(wide, `${screen} scrolls sideways`).toEqual([])
       })
       expect(said).toEqual([])
@@ -138,17 +144,8 @@ for (const format of ['phone', 'website']) {
     await page.locator('input[type=file]').setInputFiles('docs/example.vault')
     await expect(page.getByLabel('Main password')).toBeFocused()
     await look('31-open-backup')
-    await page.goto(`${SITE}/?`)
-    await press(page, 'Create a vault')
-    await fill(page, 'Main password', PASSWORD)
-    await fill(page, 'Again', PASSWORD)
-    await press(page, 'Create')
-    await expect(page.getByRole('heading', { name: 'Sync' })).toBeVisible()
-    await page.evaluate(async () => {
-      const database = await new Promise<IDBDatabase>((done) => { indexedDB.open('vault').onsuccess = ({ target }) => done((target as IDBOpenDBRequest).result) })
-      const kept = database.transaction('kept', 'readwrite').objectStore('kept')
-      kept.get('kept').onsuccess = ({ target }) => kept.put({ ...(target as IDBRequest).result, sum: 'another' }, 'kept')
-    })
+    await begin(page, `${SITE}/?`)
+    await damage(page)
     await page.reload()
     await look('32-damaged')
   })

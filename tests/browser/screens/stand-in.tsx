@@ -77,7 +77,10 @@ const host: Host = {
     standIn.why = standIn.whyThen
     return !standIn.why
   },
-  settings: { read: async () => ({ ...DEFAULT, ...(await settings.read()) }), write: async (change) => settings.write({ ...DEFAULT, ...(await settings.read()), ...change }) },
+  settings: {
+    read: async () => ({ ...DEFAULT, ...(await settings.read()) }),
+    write: async (change) => settings.write({ ...DEFAULT, ...(await settings.read()), ...change }),
+  },
   draft: { read: async () => (await draft.read()) ?? undefined, write: draft.write },
   ...(asked.has('popup') && { page: asked.has('alone') ? undefined : page, openTab: async (place) => void standIn.calls.push(['openTab', place]) }),
   ...(asked.has('tab') && {

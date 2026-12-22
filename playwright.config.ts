@@ -11,7 +11,11 @@ export default defineConfig({
   use: { actionTimeout: 5_000, navigationTimeout: 10_000 },
   webServer: [
     { command: 'vp preview --port 4569 --strictPort', url: 'http://localhost:4569', reuseExistingServer: false },
-    { command: 'vp build --mode screens && vp preview --mode screens --port 4570 --strictPort', url: 'http://localhost:4570', reuseExistingServer: false },
+    {
+      command: 'vp build --mode screens && vp preview --mode screens --port 4570 --strictPort',
+      url: 'http://localhost:4570',
+      reuseExistingServer: false,
+    },
   ],
   projects: [
     { name: 'extension', testMatch: 'extension/**/*.spec.ts' },

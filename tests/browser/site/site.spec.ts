@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises'
 
 import { expect } from '@playwright/test'
 
-import { add, begin, field, fill, names, PASSWORD, press, search, test, title, unlock } from '../hands'
+import { add, begin, damage, field, fill, names, PASSWORD, press, search, test, title, unlock } from '../hands'
 
 const BANK = { Name: 'Bank', Username: '40291177', Password: 'wide-Harbor-41!', Website: 'bank.example' }
 const SHOP = { Name: 'Shop', Username: 'ada', Password: 't7kQ2xRm9VbL!', Website: 'shop.example' }
@@ -209,7 +209,8 @@ test('the keyboard alone is enough', async ({ page, browserName }) => {
   // Safari on a Mac leaves buttons out of Tab, unless Option is held
   const tab = browserName === 'webkit' && process.platform === 'darwin' ? 'Alt+Tab' : 'Tab'
   const go = async (name: string) => {
-    for (let presses = 0; presses < 30 && (await page.evaluate(() => document.activeElement?.textContent || document.activeElement?.ariaLabel)) !== name; presses += 1) await page.keyboard.press(tab)
+    const here = () => page.evaluate(() => document.activeElement?.textContent || document.activeElement?.ariaLabel)
+    for (let presses = 0; presses < 30 && (await here()) !== name; presses += 1) await page.keyboard.press(tab)
     await page.keyboard.press('Enter')
   }
   await page.goto('/')
@@ -252,11 +253,12 @@ test('the keyboard alone is enough', async ({ page, browserName }) => {
 
 test('what goes in comes out: import, export and a backup', async ({ page, browser }) => {
   await begin(page)
+  const login = { username: '40291177', password: 'wide-Harbor-41!', uris: [{ uri: 'https://bank.example' }] }
   const bitwarden = { encrypted: false, folders: [{ id: 'f1', name: 'Money' }], items: [
-    { id: 'b4e3', type: 1, name: 'Bank', folderId: 'f1', login: { username: '40291177', password: 'wide-Harbor-41!', uris: [{ uri: 'https://bank.example' }] } },
+    { id: 'b4e3', type: 1, name: 'Bank', folderId: 'f1', login },
     { id: 'c5f2', type: 2, name: 'Wi-Fi', notes: 'attic', secureNote: { type: 0 } },
   ] }
-  const choose = (name: string, content: Buffer) => page.locator('input[type=file]').setInputFiles({ name, mimeType: 'application/octet-stream', buffer: content })
+  const choose = (name: string, buffer: Buffer) => page.locator('input[type=file]').setInputFiles({ name, mimeType: 'text/plain', buffer })
   const saved = async (button: () => Promise<void>) => {
     const [download] = await Promise.all([page.waitForEvent('download'), button()])
     return { name: download.suggestedFilename(), content: await readFile(await download.path()) }
@@ -336,16 +338,8 @@ test('a new main password opens the vault from then on', async ({ page }) => {
 
 test('a copy that the disk changed is not used, and removing it leaves the two ways to go on', async ({ page }) => {
   await begin(page)
-  await page.evaluate(async () => {
-    const database = await new Promise<IDBDatabase>((done) => { indexedDB.open('vault').onsuccess = ({ target }) => done((target as IDBOpenDBRequest).result) })
-    const kept = database.transaction('kept', 'readwrite').objectStore('kept')
-    kept.get('kept').onsuccess = ({ target }) => {
-      const { file, sum } = (target as IDBRequest<{ file: Uint8Array, sum: string }>).result
-      file[600]! ^= 1
-      kept.put({ file, sum }, 'kept')
-    }
-  })
-  await page.goto('/?')
+  await damage(page)
+  await page.reload()
   await expect(page.getByText("This device's copy is damaged")).toBeVisible()
   await press(page, 'Remove from this device')
   await expect(page.getByRole('dialog')).toContainText('This cannot be undone.')

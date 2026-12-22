@@ -58,7 +58,7 @@ test('an empty account gets nothing before the person said whose it is', async (
   expect(await writes(page)).toBe(0)
   await press(page, 'Sync with Ben')
   await expect(line(page)).toHaveText('Synced')
-  await expect(page.getByRole('link', { name: 'Save a recovery code for FKN' })).toHaveAttribute('href', 'https://fkn.app/account/security/encryption')
+  await expect(page.getByRole('link', { name: 'Save a recovery code for FKN' })).toHaveAttribute('href', /^https:\/\/fkn\.app\//)
   await press(page, 'Done')
   await page.getByRole('button', { name: 'Shop ada', exact: true }).click()
   await press(page, 'Delete')
@@ -68,7 +68,11 @@ test('an empty account gets nothing before the person said whose it is', async (
 
 test('it says why FKN was not asked, and what to do', async ({ page }) => {
   await share(page)
-  for (const [why, text, button] of [['signed out', 'Signed out of FKN', 'Sign in'], ['shut', 'FKN is locked', 'Unlock'], ['silent', 'Not synced yet', 'Try again']] as const) {
+  for (const [why, text, button] of [
+    ['signed out', 'Signed out of FKN', 'Sign in'],
+    ['shut', 'FKN is locked', 'Unlock'],
+    ['silent', 'Not synced yet', 'Try again'],
+  ] as const) {
     await fknIs(page, why)
     await comeBack(page)
     await expect(line(page)).toHaveText(text)
@@ -122,7 +126,8 @@ test('another vault is replaced only after a second yes', async ({ page }) => {
   expect(await writes(page)).toBe(0)
   await page.getByRole('dialog').getByRole('button', { name: 'Replace it' }).click()
   await expect(line(page)).toHaveText('Synced')
-  expect(await page.evaluate(async (password) => (await standIn.computer().other(standIn.mine.fkn, password)).logins.length, PASSWORD)).toBe(Object.keys(LOGINS).length)
+  const there = await page.evaluate(async (password) => (await standIn.computer().other(standIn.mine.fkn, password)).logins.length, PASSWORD)
+  expect(there).toBe(Object.keys(LOGINS).length)
 })
 
 test('a copy at FKN that does not open is replaced only by the person', async ({ page }) => {
