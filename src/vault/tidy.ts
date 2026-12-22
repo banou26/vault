@@ -15,9 +15,6 @@ export const WEBSITE = 'Website'
 export const hostOf = (address: string) =>
   URL.canParse(address) ? /^[a-z][\w+.-]*:\/\/(?:[^/?#\\]*@)?(?:www\.)?([\w.:[\]\-\u0080-\uffff]+)(?:[/?#]|$)/i.exec(address)?.[1] : undefined
 
-/** The same at every import, and before those of the lines that a person adds. */
-export const lineId = (at: number) => String(at).padStart(3, '0')
-
 type Found = { [name in Exclude<keyof Login, 'lines'>]?: Login[name] | null } & { lines: Omit<Line, 'id'>[] }
 
 /** The fields of what another program wrote, where anything can be missing, `null` or empty. `new URL` takes each address. */
@@ -26,9 +23,12 @@ export const tidy = ({ name, sites, lines, ...others }: Found): Fields => {
   const addresses = texts.map((text) => (text.includes('://') ? text : `https://${text}`))
   const good = addresses.filter(hostOf)
   const bad = texts.filter((_, at) => !hostOf(addresses[at]!))
+  const all = [...lines, ...bad.map((value) => ({ name: WEBSITE, value, hidden: false }))]
+  // by its name, so that another line that comes in later does not change it, and before the lines that a person adds
+  const idOf = (name: string, at: number) => `0${all.slice(0, at).filter((line) => line.name === name).length} ${name}`
   return toFields({
     ...filled({ name: name?.trim() || hostOf(good[0] ?? '') || others.username, ...others }),
     sites: good,
-    lines: [...lines, ...bad.map((value) => ({ name: WEBSITE, value, hidden: false }))].map((line, at) => ({ id: lineId(at), ...line })),
+    lines: all.map((line, at) => ({ id: idOf(line.name, at), ...line })),
   })
 }
