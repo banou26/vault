@@ -23,7 +23,7 @@
     "preact": "11.3.0"
   },
   "devDependencies": {
-    "@playwright/test": "1.62.0",
+    "@playwright/test": "1.62.1",
     "@preact/preset-vite": "2.10.5",
     "@types/chrome": "^0.1.39",
     "@types/firefox-webext-browser": "143.0.1",

@@ -7,7 +7,7 @@ import { firefox } from '@playwright/test'
 
 const id = '6f0f5f6e-6d0b-4c3b-9a55-2d6a4d0f7c11'
 
-const prefs = {
+const always = {
   'extensions.webextensions.uuids': JSON.stringify({ 'vault@fkn.app': id }),
   'media.volume_scale': '0.0',
   'browser.shell.checkDefaultBrowser': false,
@@ -15,12 +15,11 @@ const prefs = {
   'datareporting.policy.dataSubmissionEnabled': false,
 }
 
-/** The built extension in a fresh Firefox profile. Playwright cannot load one there, so this speaks WebDriver BiDi itself. `proxy` is a port. */
-export const openFirefox = async ({ build = 'build/firefox', proxy = 0, more = {} } = {}) => {
+/** The built extension in a fresh Firefox profile. Playwright cannot load one there, so this speaks WebDriver BiDi itself. */
+export const openFirefox = async ({ build = 'build/firefox', prefs = {} } = {}) => {
   const profile = await mkdtemp(join(tmpdir(), 'vault-'))
-  const all = { ...prefs, ...(proxy && { 'network.proxy.type': 1, 'network.proxy.ssl': '127.0.0.1', 'network.proxy.ssl_port': proxy }), ...more }
-  await writeFile(join(profile, 'user.js'), Object.entries(all).map(pref => `user_pref(${pref.map(part => JSON.stringify(part)).join(', ')});`).join('\n'))
-  const browser = spawn(process.env.FIREFOX || firefox.executablePath(), ['--headless', '--no-remote', '--remote-debugging-port=0', '--remote-allow-system-access', '--profile', profile], { stdio: ['ignore', 'ignore', 'pipe'] })
+  await writeFile(join(profile, 'user.js'), Object.entries({ ...always, ...prefs }).map(pref => `user_pref(${pref.map(part => JSON.stringify(part)).join(', ')});`).join('\n'))
+  const browser = spawn(process.env.FIREFOX || firefox.executablePath(), ['--headless', '--no-remote', '--remote-debugging-port=0', '--profile', profile], { stdio: ['ignore', 'ignore', 'pipe'], env: { ...process.env, MOZ_REMOTE_ALLOW_SYSTEM_ACCESS: '1' } })
   const gone = new Promise<never>((_, reject) => browser.once('error', reject).once('exit', code => reject(Error(`Firefox stopped with ${code}`))))
   gone.catch(() => {})
   const address = await Promise.race([gone, new Promise<string>(done => {
@@ -50,19 +49,36 @@ export const openFirefox = async ({ build = 'build/firefox', proxy = 0, more = {
 
   await send('session.new', { capabilities: { alwaysMatch: { acceptInsecureCerts: true } } })
   await send('webExtension.install', { extensionData: { type: 'path', path: resolve(build) }, 'moz:allowPrivateBrowsing': true })
+  const evaluate = async (context: string, expression: string) => {
+    const { result, exceptionDetails } = await send('script.evaluate', { target: { context }, awaitPromise: true, expression: `(async () => JSON.stringify(await (${expression})))()` })
+    if (exceptionDetails) throw Error(exceptionDetails.text)
+    return JSON.parse(result.value ?? 'null')
+  }
+  const press = async (context: string, name: string) => {
+    const [x, y] = await evaluate(context, `(() => {
+      const button = [...document.querySelectorAll('button')].find((one) => (one.innerText.trim() || one.title) === ${JSON.stringify(name)})
+      const { x, y, width, height } = button.getBoundingClientRect()
+      return [Math.round(x + width / 2), Math.round(y + height / 2)]
+    })()`)
+    const actions = [{ type: 'pointerMove', x, y }, { type: 'pointerDown', button: 0 }, { type: 'pointerUp', button: 0 }]
+    await send('input.performActions', { context, actions: [{ type: 'pointer', id: 'mouse', actions }] })
+  }
+  type Context = { context: string, url: string, children: Context[] }
+  const all = (contexts: Context[]): Context[] => contexts.flatMap((one) => [one, ...all(one.children)])
   return {
     send,
     page: async (name: string) => {
       const { context } = await send('browsingContext.create', { type: 'window' })
-      await send('browsingContext.navigate', { context, url: `moz-extension://${id}/${name}`, wait: 'complete' })
-      return {
-        evaluate: async (expression: string) => {
-          const { result, exceptionDetails } = await send('script.evaluate', { target: { context }, awaitPromise: true, expression: `(async () => JSON.stringify(await (${expression})))()` })
-          if (exceptionDetails) throw Error(exceptionDetails.text)
-          return JSON.parse(result.value ?? 'null')
-        },
-      }
+      await send('browsingContext.navigate', { context, url: new URL(name, `moz-extension://${id}/`).href, wait: 'complete' })
+      return { evaluate: (expression: string) => evaluate(context, expression) }
     },
+    /** Every document that is open, in tabs, windows and frames. `press` is a real press on the button with that name. */
+    documents: async () =>
+      all((await send('browsingContext.getTree')).contexts).map(({ context, url }) => ({
+        url,
+        evaluate: (expression: string): Promise<any> => evaluate(context, expression),
+        press: (name: string) => press(context, name),
+      })),
     close: async () => {
       const closed = new Promise(done => browser.once('exit', done))
       browser.kill()
