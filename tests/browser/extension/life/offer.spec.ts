@@ -132,6 +132,17 @@ inBoth((rig) => {
     await expect.poll(async () => (await passwords(rig())).sort()).toEqual(['first', 'second'])
   })
 
+  test('it waits for a web page, since it can say nothing beside one of the browser', async () => {
+    const { popup } = rig()
+    const page = await signIn()
+    await expect.poll(page.badge).toBe(DOT)
+    await page.go('about:blank')
+    await wait(4000)
+    expect([await popup.isOpen(), await page.badge()]).toEqual([false, DOT])
+    await page.go(page.address('<h1>Shop</h1>'))
+    await expect.poll(popup.text).toContain('Save this login?')
+  })
+
   test('nothing is left of it once the tab is closed', async () => {
     const { inside, ask } = rig()
     await ask('lock')

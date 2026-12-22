@@ -114,6 +114,14 @@ test('what is typed waits for five minutes, and only with an address to save it 
   expect(Object.keys(storage.session.kept)).toEqual(['key'])
 })
 
+test('nothing that is typed waits for a vault that nobody made', async () => {
+  const { heard, storage, ask } = browser
+  await ask('forget')
+  heard.message!({ typed: { username: 'ada', password: 'secret' } }, { origin: 'https://shop.example', tab: { id: 7 } })
+  await new Promise((done) => setTimeout(done, 100))
+  expect(Object.keys(storage.session.kept)).toEqual([])
+})
+
 test('a vault that is taken off this device leaves nothing in memory', async () => {
   const { storage, ask } = browser
   Object.assign(storage.session.kept, { draft: { id: 'one' }, 'typed 7': { password: 'secret' } })

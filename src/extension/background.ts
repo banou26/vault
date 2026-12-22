@@ -46,7 +46,7 @@ const lockIfLate = async () => {
   if (alarm && alarm.scheduledTime < Date.now()) await lock()
 }
 
-const offers = startOffers({ key, list: vault.list })
+const offers = startOffers({ key, ...vault })
 
 /** What the extension's own pages can ask. The key is not among it. */
 const asked = {

@@ -37,7 +37,7 @@ const read = async (tabId: number) => (await chrome.storage.session.get<Record<s
 const drop = (tabId: number) => chrome.storage.session.remove(nameOf(tabId))
 
 /** What somebody typed to sign in waits in memory for five minutes, one sign-in for each tab. */
-export const startOffers = (vault: Pick<Vault, 'key' | 'list'>) => {
+export const startOffers = (vault: Pick<Vault, 'key' | 'list' | 'status'>) => {
   // Firefox would make it red, and nothing is wrong
   void chrome.action.setBadgeBackgroundColor({ color: '#2a5cab' })
 
@@ -58,7 +58,8 @@ export const startOffers = (vault: Pick<Vault, 'key' | 'list'>) => {
       if (!tab) return drop(tabId)
       await chrome.action.setBadgeText({ tabId, text: DOT }) // a browser takes it away when the tab goes on to another page
       if (!opens) continue
-      const isReady = tab.active && tab.status === 'complete' && (await look(tabId)).every(({ kinds }) => kinds.every((kind) => kind === 'username'))
+      const isShown = tab.active && tab.status === 'complete' && tab.url?.startsWith('http')
+      const isReady = isShown && (await look(tabId)).every(({ kinds }) => kinds.every((kind) => kind === 'username'))
       calm = isReady ? calm + 1 : 0
       if (calm > 1) opens = await chrome.action.openPopup({ windowId: tab.windowId }).then(() => false, () => true)
     }
@@ -72,7 +73,7 @@ export const startOffers = (vault: Pick<Vault, 'key' | 'list'>) => {
       const turn = newId()
       const isWanted = await navigator.locks.request('typed', async () => {
         const { offers, never } = await settings.read()
-        if (!offers || never.includes(site)) return false
+        if (!offers || never.includes(site) || !(await vault.status()).vault) return false
         const before = await read(tabId)
         const { id, username } = before && isNear(before.site, site) ? before : { id: newId(), username: undefined }
         await chrome.storage.session.set({ [nameOf(tabId)]: { id, username, ...typed, site, turn } })
