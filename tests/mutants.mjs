@@ -67,6 +67,7 @@ const mutants = [
   ['a secret of a counter gives a code', 'code', '/^otpauth:\\/\\/totp\\//i', '/^otpauth:/i'],
   ['two logins with one site and username become one', 'import', 'all.every((other) => equal(other.fields, fields))', 'true'],
   ['a login has another name at every import', 'import', "several(fields, 'site')[0]?.[0] ?? fields.name, fields.username", 'Math.random()'],
+  ['a later version gives every login another name', 'import', '.slice(0, 16)', '.slice(0, 18)'],
   ['letters that are no letters are guessed', 'import', '{ fatal: true }', '{}'],
   ['our own file is one of another program', 'import', "if (isBackup(file)) return 'backup'", ''],
   ['a wrong password is a broken file', 'bitwarden', 'throw new Refused(why)', "throw new Refused('damaged')"],

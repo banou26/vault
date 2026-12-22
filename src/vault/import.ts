@@ -12,7 +12,10 @@ const isBackup = (file: Bytes) => {
   }
 }
 
-/** By site and username, so that a new password finds its login again. Where several logins share those, all that is in a login names it. */
+/**
+ * By site and username, so that a new password finds its login again. Where several logins share those, all that is in a login names it, and one that was
+ * changed since comes in as one more.
+ */
 const withIds = async (found: { id?: string | null, fields: Fields }[]): Promise<Record<string, Fields>> => {
   const shared = Map.groupBy(found, ({ fields }) => JSON.stringify([several(fields, 'site')[0]?.[0] ?? fields.name, fields.username]))
   const named = [...shared].flatMap(([name, all]) =>

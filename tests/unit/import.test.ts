@@ -417,6 +417,8 @@ test('a login is found again, and two with one site and username stay two', asyn
   const all = await found(rows(FIRST, SECOND, BANK))
   const [, , bank] = Object.keys(all)
   expect(Object.values(all).map(({ password }) => password)).toEqual(['one', 'two', 'three'])
+  const ids = ['a4d0cf717edaa673', '00f0a166b90fb3ca', '532e1d4fa16e897d']
+  expect(Object.keys(all), 'the same in every later version, or an import would double each login').toEqual(ids)
   expect(await found(rows(BANK, SECOND, FIRST)), 'in any order').toEqual(all)
   expect(Object.keys(await found(rows(BANK.replace('three', 'new')))), 'with a new password').toEqual([bank])
   expect(Object.keys(await found(rows(BANK, BANK))), 'the same row twice is one login').toEqual([bank])
