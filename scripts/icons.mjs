@@ -4,15 +4,22 @@ import { fileURLToPath } from 'node:url'
 
 import { chromium } from '@playwright/test'
 
-const folder = fileURLToPath(new URL('../src/site/public/', import.meta.url))
+const path = (name) => fileURLToPath(new URL(`../src/${name}`, import.meta.url))
+const icon = readFileSync(path('site/public/icon.svg'), 'utf8')
+const sizes = {
+  // a phone cuts the corners itself
+  'site/public': [[180, 192, 512], icon.replace(/ rx="[^"]+"/, '')],
+  'extension/public': [[16, 32, 48, 128], icon],
+}
+
 const browser = await chromium.launch({ args: ['--mute-audio'] })
 try {
-  for (const size of [180, 192, 512]) {
-    const page = await browser.newPage({ viewport: { width: size, height: size } })
-    // a phone cuts the corners itself
-    const mark = readFileSync(`${folder}icon.svg`, 'utf8').replace(/ rx="[^"]+"/, '')
-    await page.setContent(`<style>body { margin: 0 } svg { display: block }</style>${mark}`)
-    await page.screenshot({ path: `${folder}icon-${size}.png` })
+  for (const [folder, [all, drawing]] of Object.entries(sizes)) {
+    for (const size of all) {
+      const page = await browser.newPage({ viewport: { width: size, height: size } })
+      await page.setContent(`<style>body { margin: 0 } svg { display: block }</style>${drawing}`)
+      await page.screenshot({ path: path(`${folder}/icon-${size}.png`), omitBackground: true })
+    }
   }
 } finally {
   await browser.close()
