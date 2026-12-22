@@ -17,7 +17,7 @@ export type Alone = <T>(work: () => Promise<T>) => Promise<T>
  */
 export type Fkn = {
   look: () => Promise<string | null>
-  /** `file` is missing when the account's key was reset, and FKN cannot open it with the new one. Any other failure throws. */
+  /** `file` is missing when FKN cannot give it any more: it was lost, or locked with a key from before a reset. Any other failure throws. */
   read: () => Promise<{ version: string, file?: Bytes } | null>
   /** Lands only over the version `over`, and answers `null` when another device was quicker. */
   write: (file: Bytes, over: string | null) => Promise<string | null>

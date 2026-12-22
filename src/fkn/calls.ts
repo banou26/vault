@@ -1,6 +1,5 @@
 import { info, login } from '@fkn/lib/account'
 import { encryption, isConflict, isNotFound, list, promises, readFileSealed, unlock } from '@fkn/lib/cloud/fs'
-import { E2E_STALE_EPOCH_MESSAGE } from '@fkn/lib/messages'
 
 import type { Fkn } from '../vault/device'
 import type { Bytes } from '../vault/file'
@@ -8,11 +7,12 @@ import { Unreached } from '../vault/vault'
 
 const path = 'vault'
 
-/** How the errors begin with which FKN says that it cannot be asked just now. Any other one is a mistake of ours. */
+/** The errors that say that FKN cannot be asked just now. Any other one is a mistake of ours. */
 const reasons: [Unreached['why'], RegExp][] = [
-  ['signed out', /^(storage: not connected|Not signed in)/],
-  ['shut', /^(storage locked|This account has no encryption keys)/],
-  ['silent', /^(storage: (api unreachable|read failed|write failed|the )|storage query failed|FKN: the broker was replaced|Superseded key|Upload not found)/],
+  ['signed out', /storage: not connected|Not signed in/],
+  ['shut', /storage locked|This account has no encryption keys/],
+  // a transfer that breaks off is a TypeError in every browser, and each has other words for it
+  ['silent', /^TypeError|storage: (api unreachable|read failed|write failed|the )|storage query failed|Unexpected error|FKN: the |Superseded key|Upload not found/],
 ]
 
 /** Half a minute lets a slow line send a vault, and Chrome gives the extension's page one minute for all of its calls. */
@@ -23,7 +23,7 @@ const call =
     try {
       return await Promise.race([work(...asked), late])
     } catch (error) {
-      const why = reasons.find(([, words]) => error instanceof Error && words.test(error.message))?.[0]
+      const why = reasons.find(([, words]) => words.test(String(error)))?.[0]
       throw why ? new Unreached(why) : error
     }
   }
@@ -48,8 +48,8 @@ export const fkn = {
       const { data, updatedAt } = await readFileSealed(path)
       return { version: `${epoch} ${updatedAt}`, file: new Uint8Array(data) }
     } catch (error) {
-      if (isNotFound(error)) return null
-      if (version && error instanceof Error && error.message.startsWith(E2E_STALE_EPOCH_MESSAGE)) return { version }
+      // FKN has lost the bytes, or cannot open them: its key was reset since, or they are not whole
+      if (isNotFound(error) || String(error).includes('fkn:e2e-')) return version ? { version } : null
       throw error
     }
   }),
