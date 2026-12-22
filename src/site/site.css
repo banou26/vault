@@ -1,2 +1,0 @@
-iframe[src^="https://fkn.app/"] { visibility: hidden !important }
-html.fkn iframe[src^="https://fkn.app/"] { visibility: visible !important }

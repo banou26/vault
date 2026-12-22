@@ -65,13 +65,7 @@ export const host: Host = {
     ear.onmessage = heard
     return () => ear.close()
   },
-  // FKN's frame is there all the time, and shows only while the person wants it: see site.css
-  signIn: async () => {
-    document.documentElement.classList.add('fkn')
-    await signIn().finally(() => document.documentElement.classList.remove('fkn'))
-    const { state } = await vault.sync()
-    return !['signed out', 'shut', 'silent'].includes(state)
-  },
+  signIn,
   settings: {
     read: async () => read(),
     write: async (change) => localStorage.setItem('settings', JSON.stringify({ ...read(), ...change })),

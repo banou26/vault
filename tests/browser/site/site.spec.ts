@@ -353,20 +353,13 @@ test('what goes in comes out: import, export and a backup', async ({ page, brows
   await elsewhere.close()
 })
 
-test("FKN's frame shows only while the person signs in", async ({ page }) => {
+test("FKN's frame may come into the page, and is seen only with a class", async ({ page }) => {
   await page.route('https://fkn.app/**', (route) => route.fulfill({ contentType: 'text/html', body: '' }))
-  await begin(page)
-  await press(page, 'Sync')
-  const classes = await page.evaluateHandle(() => {
-    const seen: string[] = []
-    new MutationObserver(() => seen.push(document.documentElement.className)).observe(document.documentElement, { attributes: true })
-    document.body.append(Object.assign(document.createElement('iframe'), { src: 'https://fkn.app/' }))
-    return seen
-  })
+  await page.goto('/')
+  const loaded = page.waitForEvent('requestfinished', (request) => request.url() === 'https://fkn.app/')
+  await page.evaluate(() => void document.body.append(Object.assign(document.createElement('iframe'), { src: 'https://fkn.app/', title: 'FKN' })))
+  await loaded
   await expect(page.locator('iframe')).toBeHidden()
-  await press(page, 'Sign in to FKN')
-  await expect(page.getByRole('status')).toHaveText('Only on this device')
-  await expect.poll(() => classes.jsonValue()).toEqual(['fkn', ''])
   await page.evaluate(() => document.documentElement.classList.add('fkn'))
   await expect(page.locator('iframe')).toBeVisible()
 })

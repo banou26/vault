@@ -1,5 +1,3 @@
-import './site.css'
-
 import { render } from 'preact'
 
 import { App } from '../screens/app'
