@@ -46,3 +46,20 @@ test('a library that does not come is FKN that does not answer', async ({ page }
   await page.route('**/assets/calls*', (route) => route.abort())
   expect(await look(page)).toBe('silent')
 })
+
+test('a first sync without a network is not the last one', async ({ page }) => {
+  await page.clock.install()
+  let gone = true
+  let asked = 0
+  await page.route('https://fkn.app/**', (route) => {
+    asked += 1
+    return gone ? route.abort() : route.fallback()
+  })
+  const first = look(page)
+  // the library loads its frame four times by itself, and after that only for somebody who asks
+  await expect.poll(async () => (await page.clock.fastForward(90_000), asked)).toBe(4)
+  await page.clock.fastForward(90_000)
+  expect(await first).toBe('silent')
+  gone = false
+  expect(await look(page)).toBe('signed out')
+})

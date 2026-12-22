@@ -18,7 +18,7 @@
     "gate": "npm run type-check && npm run lint && npm test && npm run test:lives && npm run test:mutants && npm run build && npm run test:browser"
   },
   "dependencies": {
-    "@fkn/lib": "0.9.104",
+    "@fkn/lib": "0.9.105",
     "@noble/hashes": "2.5.1",
     "buffer": "6.0.3",
     "preact": "11.3.0"
