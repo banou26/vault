@@ -267,6 +267,35 @@ const CSV: Record<string, [end: string, rows: string[], inside: Fields[]]> = {
       { name: 'No address', username: 'me', password: 'pw' },
     ],
   ],
+  // packages/pass/lib/import/providers/lastpass/mocks of github.com/ProtonMail/WebClients: the note of a login has no quotes
+  'LastPass, with notes of several lines': [
+    '\n',
+    [
+      'url,username,password,totp,extra,name,grouping,fav',
+      'https://shop.example,me,pw,,first line',
+      '',
+      'a "third" line,Shop,Home,1',
+      'http://sn,,,,"first line',
+      'second, line",Router,,0',
+      ',,,,first line',
+      'second line,Door,,0',
+      'https://cut.off,me,pw',
+      'https://shop.example,you,pw,,,Shop,,0',
+      '',
+    ],
+    [
+      { ...LOGIN_ROW, notes: 'first line\n\na "third" line', folder: 'Home', favourite: true },
+      { name: 'Router', notes: 'first line\nsecond, line' },
+      { name: 'Door', notes: 'first line\nsecond line' },
+      { name: 'cut.off', sites: ['https://cut.off'], username: 'me', password: 'pw' },
+      { ...LOGIN_ROW, username: 'you' },
+    ],
+  ],
+  // bitwarden.com/help/condition-bitwarden-import has such a row in its sample
+  'a person, where a row leaves out its empty cells': ['\n', ['name,username,password,url,notes', 'Shop,me,pw', 'Door,,1234'], [
+    { name: 'Shop', username: 'me', password: 'pw' },
+    { name: 'Door', password: '1234' },
+  ]],
   // libs/importer/src/importers/dashlane of github.com/bitwarden/clients
   'Dashlane': [
     '\n',

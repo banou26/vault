@@ -27,13 +27,25 @@ const LEFT_OUT = [
 /** A quote in a cell that does not begin with one is a letter like any other. LastPass on Windows ends its rows with `\r\r\n`. */
 const rowsOf = (text: string) => {
   const rows: string[][] = [[]]
-  for (const [, quoted, plain, end] of text.matchAll(/(?:"([^"]*(?:""[^"]*)*)"|([^,\r\n]*))(,|\r*\n|\r|$)/gy)) {
+  for (const [, quoted, plain, end] of text.trimStart().matchAll(/(?:"([^"]*(?:""[^"]*)*)"|([^,\r\n]*))(,|\r*\n|\r|$)/gy)) {
     rows.at(-1)!.push(quoted?.replaceAll('""', '"') ?? plain!)
     if (!end) break
     if (end !== ',') rows.push([])
   }
-  return rows.filter((row) => row.some(Boolean))
+  return rows
 }
+
+/**
+ * Without empty rows. LastPass has no quotes around the note of a login, so that each further line of one looks like a row of its own, and all of them are
+ * too short. `width` is how many cells a row has there, and 0 for any other list, where a short row only leaves out empty cells.
+ */
+const whole = (rows: string[][], width: number) =>
+  rows.reduce<string[][]>((all, row) => {
+    const last = all.at(-1)
+    if (last && last.length < width && last.length + row.length <= width + 1) last.push(`${last.pop()}\n${row.shift()}`, ...row)
+    else if (row.some(Boolean)) all.push(row)
+    return all
+  }, [])
 
 /**
  * Bitwarden puts a bare comma between its addresses, and an address can have one itself. So a comma counts before what looks like another address, and in
@@ -70,6 +82,8 @@ export const fromCsv = (text: string): Fields[] => {
   const names = head.map((name) => name.trim().toLowerCase())
   // Dashlane has its notes in a file of their own
   if (!COLUMNS.password.some((name) => names.includes(name)) && names.join() !== 'title,note') throw new Refused('damaged')
-  // Firefox keeps the key to its own sync among the logins
-  return rows.filter((row) => !row.includes('chrome://FirefoxAccounts')).map((row) => loginOf(names, row))
+  return whole(rows, names.includes('grouping') ? names.length : 0)
+    // Firefox keeps the key to its own sync among the logins
+    .filter((row) => !row.includes('chrome://FirefoxAccounts'))
+    .map((row) => loginOf(names, row))
 }
