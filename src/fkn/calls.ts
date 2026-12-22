@@ -69,10 +69,10 @@ export const fkn = {
   }),
 }
 
-/** Shows FKN's cards in this page until the person is signed in and FKN's key is open, or closes them. The next sync tells which. */
+/** Shows FKN's cards in this page until the person is signed in and FKN's key is open, or closes them. Answers whether FKN can be asked now. */
 export const signIn = async () => {
-  const came = await call(encryption)().catch(() => null)
-  if (!came) return
+  // whether FKN is there at all, since the two after it have no limit: they wait for the person
+  await call(encryption)()
   await login()
-  await unlock()
+  return unlock()
 }

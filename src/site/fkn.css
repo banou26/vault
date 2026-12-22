@@ -1,0 +1,4 @@
+/* the library sets everything else on its frame */
+html:not(.fkn) iframe[title='FKN'] {
+  visibility: hidden;
+}

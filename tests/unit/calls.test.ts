@@ -168,14 +168,11 @@ test.each([E2E_INTEGRITY_MESSAGE, 'Storage quota exceeded', 'Object too large', 
 })
 
 test('signing in asks for the account, then for its key, and only for what is missing', async () => {
-  await signIn()
-  expect(here.cards).toEqual([])
+  expect([await signIn(), here.cards]).toEqual([true, []])
   Object.assign(here, { who: undefined, open: false, press: false })
-  await signIn()
-  expect(here.cards).toEqual(['Connect your account'])
+  expect([await signIn(), here.cards]).toEqual([false, ['Connect your account']])
   Object.assign(here, { press: true, cards: [] })
-  await signIn()
-  expect(here.cards).toEqual(['Connect your account', 'Open your key'])
+  expect([await signIn(), here.cards]).toEqual([true, ['Connect your account', 'Open your key']])
   expect(await fkn.look()).toBe(null)
 })
 
@@ -183,9 +180,9 @@ test('signing in ends when FKN does not come', async () => {
   vi.useFakeTimers()
   try {
     Object.assign(here, { who: undefined, instead: () => new Promise(() => {}) })
-    const asked = signIn().then(() => 'over')
+    const asked = signIn().catch((error: unknown) => error)
     await vi.advanceTimersByTimeAsync(30_000)
-    expect(await Promise.race([asked, 'waits'])).toBe('over')
+    expect(await Promise.race([asked, 'waits'])).toEqual(new Unreached('silent'))
     expect(here.cards).toEqual([])
   } finally {
     vi.useRealTimers()
