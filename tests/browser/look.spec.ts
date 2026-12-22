@@ -218,6 +218,22 @@ test('one sees where the keyboard is', async ({ browser }) => {
   await context.close()
 })
 
+test('nothing stands under the notch or the home bar of a phone', async ({ browser }) => {
+  const context = await browser.newContext({ ...formats.phone, viewport: { width: 390, height: 450 } })
+  const page = await context.newPage()
+  await stand(page, `${SCREENS}/`)
+  await (await context.newCDPSession(page)).send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 59, bottom: 34 } })
+  const box = async (name: string) => (await page.getByRole('button', { name, exact: true }).boundingBox())!
+  const bottom = async (name: string) => (await box(name)).y + (await box(name)).height
+  await expect.poll(async () => (await box('Settings')).y).toBeGreaterThanOrEqual(59)
+  expect(await bottom('Sync')).toBeLessThanOrEqual(450 - 34)
+  await page.goto(`${SCREENS}/#settings`)
+  await expect(page.getByText('Lock after')).toBeVisible()
+  await page.locator('main').evaluate((main) => main.scrollTo(0, main.scrollHeight))
+  expect(await bottom('Remove from this device'), 'also at the end of what scrolls').toBeLessThanOrEqual(450 - 34)
+  await context.close()
+})
+
 test('an iPhone outside of its Home Screen', async ({ browser }) => {
   const context = await browser.newContext(formats.phone)
   await context.addInitScript(() => {
