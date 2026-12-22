@@ -1,6 +1,7 @@
 import { defineConfig } from '@playwright/test'
 
-const chromium = { args: ['--mute-audio'] }
+// a press is enough for a copy in a real window, but not in a headless one
+const chromium = { launchOptions: { args: ['--mute-audio'] }, permissions: ['clipboard-write'] }
 
 export default defineConfig({
   testDir: 'tests/browser',
@@ -14,14 +15,14 @@ export default defineConfig({
   ],
   projects: [
     { name: 'extension', testMatch: 'extension/**/*.spec.ts' },
-    { name: 'look', testMatch: 'look.spec.ts', use: { browserName: 'chromium', launchOptions: chromium } },
+    { name: 'look', testMatch: 'look.spec.ts', use: { browserName: 'chromium', ...chromium } },
     ...(['chromium', 'firefox', 'webkit'] as const).map((browserName) => ({
       name: browserName,
       testMatch: '{site,screens}/**/*.spec.ts',
       use: {
         browserName,
         baseURL: 'http://localhost:4569',
-        launchOptions: browserName === 'chromium' ? chromium : { firefoxUserPrefs: { 'media.volume_scale': '0.0' } },
+        ...(browserName === 'chromium' ? chromium : { launchOptions: { firefoxUserPrefs: { 'media.volume_scale': '0.0' } } }),
       },
     })),
   ],
