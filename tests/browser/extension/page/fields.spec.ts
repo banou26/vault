@@ -7,32 +7,54 @@ type Field = [gets: keyof typeof values | null, value: string, before: string]
 
 const inRoot = (html: string) => `<div><template shadowrootmode="open">${html}</template></div>`
 const boxes = '<input maxlength="1" inputmode="numeric" gets="code">'.repeat(6)
+const others = ['search', 'firstName', 'last_name', 'given-name', 'family-name', 'surname', 'cc-number', 'cvv', 'cvc', 'securityCode', 'ssn', 'secretAnswer']
+
+type Page = string | { html: string, path: string }
+/** A page for each of these names. */
+const each = (names: string, title: string, page: (name: string) => Page) => Object.fromEntries(names.split(' ').map((name) => [`${title} ${name}`, page(name)]))
 
 /** `gets` is what a field should get when all four values are asked for. Every other field stays as it was. */
-const pages: Record<string, string | { html: string, path: string }> = {
+const pages: Record<string, Page> = {
   'an ordinary form': '<form><input name="email" gets="username"><input type="password" gets="password"><button>Sign in</button></form>',
   'by autocomplete alone': '<input name="a"><input name="b" autocomplete="username webauthn" gets="username"><input name="c"><input name="d" type="password" autocomplete="current-password" gets="password">',
   'by labels alone': '<label>E-mail <input gets="username"></label><label>First name <input></label><label>Password <input type="password" gets="password"></label>',
   'by place alone': '<form><input name="branch"><input name="accessno" gets="username"><input type="password" gets="password"><input name="note"></form>',
   'by labels that nobody sees': '<input aria-label="User" gets="username"><input aria-label="Password" type="password" gets="password">',
   'without a form, below other fields': '<input name="q"><input placeholder="Search"><input type="email"><div><input type="email" gets="username"><input type="password" gets="password"></div>',
+  ...each('userId accountNo login_key phone identifiant', 'without a form, called', (name) => `<input name="q"><input name="${name}" gets="username"><input type="password" gets="password">`),
+  'without a form, for a phone': '<input name="q"><input type="tel" gets="username"><input type="password" gets="password">',
+  'beside fields that are none of our business': `<form><input name="accessno" gets="username">${others.map((name) => `<input name="${name}">`).join('')}<input type="password" gets="password"></form>`,
   'a password that is shown': '<form><input name="user" gets="username"><input type="text" name="password" gets="password"></form>',
+  'a password that is shown, by autocomplete': '<form><input name="user" gets="username"><label for=":r1:">Password</label><input id=":r1:" autocomplete="current-password" gets="password"></form>',
+  'a username whose label is wrong': '<form><label for="who">Login</label><input id="who" gets="username"><label for="who">Password</label><input type="password" gets="password"></form>',
+  'a password that passes for a code': '<form><input name="user" gets="username"><input type="password" autocomplete="one-time-code" placeholder="Password" gets="password"></form>',
   'a sign-in that calls its password new': '<form><input name="login" gets="username"><input type="password" autocomplete="new-password" gets="password"></form>',
 
   'the first of two pages, by autocomplete': '<input name="q"><input name="i0116" type="email" autocomplete="username" gets="username"><button>Next</button>',
   'the first of two pages, by its button': '<form><input type="email" name="address" gets="username"><button>Log in</button></form>',
-  'the first of two pages, by its address': { html: '<label>We send you a verification code <input type="email" gets="username"></label><button>Next</button>', path: '/login' },
+  'the first of two pages, by its label': '<label>Identifiant <input gets="username"></label><button>Suivant</button>',
+  'the first of two pages, with a word about a code': { html: '<label>We send you a verification code <input type="email" gets="username"></label><button>Next</button>', path: '/login' },
+  ...each('/login /Logon.aspx /users/sign_in /accounts/start /sso /forgot-password', 'the first of two pages, at', (path) => ({ html: '<input type="email" gets="username"><button>Next</button>', path })),
   'the first of two pages, by an address after a #': '<script>location.hash = "/login"</script><input type="email" gets="username"><button>Next</button>',
   'the second of two pages': '<input name="q"><b>ada@mail.example</b><input type="password" gets="password"><button>Next</button>',
 
   'a sign-up': '<form><input name="firstName"><input name="last_name"><input name="initial" maxlength="1"><input name="userName" gets="username"><input name="email"><input type="password" name="password" gets="newPassword"><input type="password" name="confirm" gets="newPassword"></form>',
+  'a sign-up with a phone number': '<form><input name="email" gets="username"><input type="tel" name="phone"><input type="password" gets="password"></form>',
+  'a sign-up with further secrets': '<form><input name="email" gets="username"><input type="password" gets="newPassword"><input type="password" gets="newPassword"><input type="password" name="secAnswer"><input type="password" name="securityNumber"></form>',
   'a change of password, by autocomplete': '<form><input type="password" autocomplete="current-password" gets="password"><input type="password" autocomplete="new-password" gets="newPassword"></form>',
   'a change of password, by name': '<form><input type="password" name="oldpass" gets="password"><input type="password" name="pass" gets="newPassword"></form>',
   'a change of password, by place': '<form><input type="password" gets="password"><input type="password" gets="newPassword"><input type="password" gets="newPassword"></form>',
+  'a change of password, the old one last': '<form><input type="password" gets="newPassword"><input type="password" gets="newPassword"><input type="password" autocomplete="current-password" gets="password"></form>',
 
-  'a code in one field': '<form><input type="tel" name="login_otp" gets="code"><button>Verify</button></form>',
+  ...each('login_otp totpPin mfa code_2fa twoFactorToken authenticationCode verifyCode', 'a code in one field, called', (name) => `<form><input name="${name}" gets="code"><button>Verify</button></form>`),
+  'a code in one field, by autocomplete': '<form><input autocomplete="one-time-code" gets="code"><button>Verify</button></form>',
   'a code that is typed like a password': '<form><input type="password" gets="password"><input type="password" name="smsOtp" gets="code"></form>',
   'a code that is called a security code': '<form><input type="tel" name="verificationCode" aria-label="Security code" gets="code"></form>',
+  'a code in another language': '<form><label>Código de verificação<input name="codigo" gets="code"></label></form>',
+  'a code that is asked for alone': '<form><input name="code" aria-label="Login code" gets="code"><button>Continue with login code</button></form>',
+  'a code that is asked for alone, called a PIN': { html: '<input type="tel" name="Pin" id="idvPin" aria-label="コードを入力" gets="code">', path: '/v3/signin/challenge/ipp/verify' },
+  'a code that is asked for alone, called an OTC': { html: '<input type="tel" name="otc" placeholder="コード" gets="code">', path: '/login' },
+  'a PIN that is a password': { html: '<input type="password" name="pin" gets="password">', path: '/login' },
   'a code in a field that lies unseen over drawn boxes': '<p style="position: relative">_ _ _ _ _ _<input name="otp" style="opacity: 0; position: absolute; top: -20px" gets="code"></p>',
   'a code in six boxes': `<div>${boxes}</div>`,
   'a code in six boxes, the first open for more': `<input autocomplete="one-time-code" gets="code">${boxes.repeat(5 / 6)}`,

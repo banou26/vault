@@ -142,6 +142,15 @@ inBoth((rig) => {
     expect(await inputs(page)).toEqual(['new', 'new'])
   })
 
+  test('shows the password in no field for something else', async () => {
+    const page = rig()
+    for (const name of ['PasswordRecovery1$UserName', 'forgot-password-email', 'passwordHint', 'forgot_password_code']) {
+      await page.open(`<form><input name="${name}"><input type="password"><input type="password"></form>`)
+      await fill(page)
+      expect((await inputs(page))[0], name).not.toBe(login.password)
+    }
+  })
+
   test('fills no decoy that turns up only once the page has scrolled to it', async () => {
     const page = rig()
     await page.open('<form style="padding-top: 3000px"><div style="height: 0; overflow: hidden"><input name="user"><input type="password"></div></form>')

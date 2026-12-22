@@ -4,11 +4,12 @@ export type Kind = 'username' | 'password' | 'newPassword' | 'code'
 const TYPES = ['text', 'email', 'tel', 'number', 'password']
 
 // how a field calls itself
-const USERNAME = /user|member|account|log.?in|mail|phone|mobile|identi|\btel\b/i
-const CODE = /one.?time|\bt?otp|\b2fa|\bmfa|two.?factor|(verif|authenti).{0,12}(code|token)/i
-const OTHER = /search|(first|last|given|family|sur).?name|\bcc-|cvv|cvc|csc|security.?code|\bssn|social.?sec/i
+const USERNAME = /user|account|log.?in|mail|phone|identi|\btel\b/i
+const SHOWN_PASSWORD = /^(?!.*(mail|user.?name|hint|code)).*(passw|pwd)/is
+const CODE = /one.?time|\bt?otp|\b2fa|\bmfa|two.?factor|(verif|authenti).{0,12}code|\bc[oó]d\w*.{0,6}v[eé]rif/i
+const OTHER = /search|(first|last|given|family|sur).?name|\bcc-|cv[cv]|security.?(code|number)|answer|\bssn/i
 // how a form or a page calls itself
-const SIGN_IN = /user.?(name|id)|log[ _-]?[io]n|\bsign[ _-]?in|identi|password|\baccounts?\b|\bauth(?!ors?\b)|\bsso\b/i
+const SIGN_IN = /log[ _-]?[io]n|\bsign[ _-]?in|identi|password|\baccounts?\b|\bsso\b/i
 const NEWS = /news|subscri/i
 
 export const isField = (node: unknown): node is HTMLInputElement => node instanceof HTMLInputElement && TYPES.includes(node.type)
@@ -25,15 +26,27 @@ export const closest = (element: Element, selector: string): Element | null => {
 /** The fields of a page in its order, form by form, those in open shadow roots included. The ones without a form count as one. */
 export const forms = () => [...Map.groupBy(fieldsIn(document), (field) => closest(field, 'form')).values()]
 
-/** Read as attributes, since Firefox (153 and 159) answers '' for the property `autocomplete`. `userId` and `user_id` are two words. */
-const words = (element: Element | null, names: string[], more: (string | null)[]) =>
+/** `userId` and `user_id` are two words. */
+const words = (element: Element | null, names: string[], more: (string | null | undefined)[] = []) =>
   [...names.map((name) => element?.getAttribute(name)), ...more].join(' ').replace(/([a-z])(?=[A-Z])|_/g, '$1 ')
-const wordsOf = (field: HTMLInputElement) =>
-  words(field, ['type', 'autocomplete', 'name', 'id', 'placeholder', 'aria-label'], Array.from(field.labels ?? [], (label) => label.textContent))
+/** Read as an attribute, since Firefox (153 and 159) answers '' for the property. Pages put these two where they do not belong, against being filled. */
+const autocomplete = (field: HTMLInputElement) =>
+  field.getAttribute('autocomplete')?.replace(field.type === 'password' ? /new-password|one-time-code/ : 'new-password', '')
+const ownWords = (field: HTMLInputElement) => words(field, ['name', 'id', 'placeholder', 'aria-label'], [autocomplete(field)])
+const wordsOf = (field: HTMLInputElement) => [ownWords(field), ...Array.from(field.labels ?? [], (label) => label.textContent)].join(' ')
+const says = (what: RegExp) => (field: HTMLInputElement) => what.test(`${field.type} ${wordsOf(field)}`)
 
-export const isCode = (field: HTMLInputElement) => CODE.test(wordsOf(field))
+export const isCode = (field: HTMLInputElement) => field.type !== 'email' && says(CODE)(field)
 
-/** A username that is asked for alone looks like any other address, for example one for a newsletter. */
+/** What each password said while it was hidden: a page that shows one changes the type of its field, and can use that field for something else later. */
+const hidden = new WeakMap<HTMLInputElement, string>()
+const isPassword = (field: HTMLInputElement) => {
+  if (field.type === 'password') hidden.set(field, wordsOf(field))
+  // a label can be wrong, and nothing else may ever show a password
+  return hidden.get(field) === wordsOf(field) || (field.type === 'text' && SHOWN_PASSWORD.test(ownWords(field)))
+}
+
+/** What is asked for alone looks like anything else, for example an address for a newsletter. */
 const isToSignIn = (field: HTMLInputElement) => {
   const form = closest(field, 'form')
   const buttons = Array.from(form?.querySelectorAll('button, [type=submit]') ?? [], (button) => button.textContent || button.getAttribute('value'))
@@ -43,24 +56,24 @@ const isToSignIn = (field: HTMLInputElement) => {
 
 /** What the fields of one form are for. The caller leaves out those that do not count, such as decoys. */
 export const kinds = (all: HTMLInputElement[]) => {
-  const fields = all.filter((field) => isCode(field) || !OTHER.test(wordsOf(field)))
+  const fields = all.filter((field) => isCode(field) || !says(OTHER)(field))
+  const isAlone = fields.length === 1 && isToSignIn(fields[0]!)
+  const isAloneCode = (field: HTMLInputElement) => isAlone && !['email', 'password'].includes(field.type) && says(/\b(code|pin|otc)\b/i)(field)
   const boxes = fields.filter((field) => field.maxLength === 1)
-  const codes = fields.filter((field) => (boxes.length > 3 && boxes.includes(field)) || (field.type !== 'email' && isCode(field)))
+  const codes = fields.filter((field) => isCode(field) || isAloneCode(field) || (boxes.length > 3 && boxes.includes(field)))
 
-  // a page that shows a password changes the type of its field
-  const isPassword = (field: HTMLInputElement) => field.type === 'password' || (field.type === 'text' && /passw|pwd/i.test(field.name + field.id))
   const passwords = fields.filter((field) => !codes.includes(field) && isPassword(field))
-  // two are a new one and its repetition, unless one of them says that it is the old one
-  const old = passwords.length === 2 ? passwords.find((field) => /old|current/i.test(wordsOf(field))) : passwords[0]
+  // where none says that it is the old one, two are a new one and its repetition, and of more the first is the old one
+  const old = passwords.find(says(/\bold|current/i)) ?? (passwords.length === 2 ? undefined : passwords[0])
 
   const texts = fields.filter((field) => !codes.includes(field) && !passwords.includes(field))
-  const likely = texts.filter((field) => USERNAME.test(wordsOf(field)))
-  const isBefore = (field: HTMLInputElement) => fields.indexOf(field) < fields.indexOf(passwords[0]!)
+  const before = texts.filter((field) => fields.indexOf(field) < fields.indexOf(passwords[0]!))
   const username =
-    texts.find((field) => /user.?name|webauthn/i.test(wordsOf(field))) ??
-    likely.findLast(isBefore) ??
-    texts.findLast((field) => isBefore(field) && closest(field, 'form')) ??
-    likely.find((field) => fields.length === 1 && isToSignIn(field))
+    texts.find(says(/user.?name|webauthn/i)) ??
+    before.findLast(says(/mail/i)) ??
+    before.findLast(says(USERNAME)) ??
+    before.findLast((field) => closest(field, 'form')) ??
+    texts.find((field) => isAlone && says(USERNAME)(field))
 
   const found = new Map<HTMLInputElement, Kind>()
   if (username) found.set(username, 'username')

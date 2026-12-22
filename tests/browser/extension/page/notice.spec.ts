@@ -81,6 +81,28 @@ inBoth((rig) => {
     expect(await said(page, 2)).toEqual([ada, { ...ada, password: 'other' }])
   })
 
+  test('a password that is shown while it is typed', async () => {
+    const page = rig()
+    const eye = `<input type="checkbox" onclick="previousElementSibling.type = 'text'">`
+    await page.open(`<form action="/in"><input name="email"><input name="clave" type="password">${eye}<button>Sign in</button></form>`)
+    await type(page, { '[name=email]': 'ada', '[name=clave]': 'sec' })
+    await page.press('[type=checkbox]')
+    await type(page, { '[name=clave]': 'ret' })
+    expect(await page.evaluate('all("[name=clave]")[0].type')).toBe('text')
+    await page.press('button')
+    expect(await said(page, 2)).toEqual([{ ...ada, password: 'sec' }, ada])
+  })
+
+  test('a username in a field that was for the password before', async () => {
+    const page = rig()
+    await page.open('<form onsubmit="return false"><input type="password" name="password"><button>Next</button></form>')
+    await page.press('input')
+    await page.evaluate('Object.assign(all("input")[0], { type: "text", name: "username" })')
+    await type(page, { input: 'ada' })
+    await page.press('button')
+    expect(await said(page)).toEqual([{ username: 'ada' }])
+  })
+
   test('a sign-in over two pages, with the username of the first', async () => {
     const page = rig()
     const second = '<form action="/in" method="post"><input type="password"><button>Sign in</button></form>'
