@@ -1,4 +1,4 @@
-import { useState } from 'preact/hooks'
+import { useEffect, useState } from 'preact/hooks'
 
 import { type Bytes, read } from '../vault/file'
 import { sixWords, weakness } from '../vault/maker'
@@ -71,7 +71,7 @@ export const Open = () => {
     if (!(await host.signIn())) return
     // a device without a vault takes nothing in by itself, and says `locked` when there is one
     const { state } = await vault.sync()
-    if (state !== 'locked') return state === 'empty' ? 'No vault in this account' : WORDS[state]
+    if (state !== 'locked') return WORDS[state]
     setFrom('FKN')
   }
 
@@ -108,21 +108,25 @@ export const Open = () => {
   )
 }
 
-const lossOf = ({ shared, unsent }: Status) =>
-  !shared ? 'The vault is only on this device. It will be gone.'
+const lossOf = ({ shared, unsent, last }: Status) =>
+  !shared || ['empty', 'other', 'damaged'].includes(last?.state ?? '') ? 'The vault is only on this device. It will be gone.'
     : unsent ? 'The last changes are only on this device. They will be gone.'
     : 'The vault stays at FKN.'
 
-/** `next` is the place to go on from. */
+/** Sends what waits here first, so that it says what is really lost. `next` is the place to go on from. */
 export const Remove = ({ text, next = '', close }: { text?: string, next?: string, close: () => void }) => {
-  const { host, status, keep, refresh, go } = useHere()
+  const { host: { vault }, status, keep, refresh, go } = useHere()
+  const [isKnown, setKnown] = useState(!status.shared)
+  useEffect(() => {
+    if (!isKnown) vault.sync().then(refresh).catch(() => {}).finally(() => setKnown(true))
+  }, [])
   const forget = async () => {
-    await host.vault.forget()
+    await vault.forget()
     keep()
     await refresh()
     go(next, true)
   }
-  return <Ask text={text ?? lossOf(status)} button="Remove" act={forget} close={close} />
+  return <Ask text={text ?? lossOf(status)} button="Remove" isReady={isKnown} act={forget} close={close} />
 }
 
 export const Unlock = () => {

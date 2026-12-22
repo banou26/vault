@@ -55,7 +55,7 @@ export const useKeyboard = <T extends HTMLElement>(wanted = true) => {
   return field
 }
 
-/** One piece of work at a time. It answers what went wrong, or throws, and `said` has the words for it. */
+/** One piece of work at a time. It answers what went wrong, or throws, and `said` has the words for it. `run` answers them, too. */
 export const useWork = (words = WORDS) => {
   const [busy, setBusy] = useState(false)
   const [said, say] = useState<string>()
@@ -65,8 +65,10 @@ export const useWork = (words = WORDS) => {
     say(undefined)
     // on the website the password step holds up the page, and the button has to look pressed before that
     await new Promise((done) => setTimeout(done, 20))
-    say((await work().catch((error) => words[whyOf(error)] ?? 'Not saved')) || undefined)
+    const wrong = await work().catch((error) => words[whyOf(error)] ?? 'Not saved')
+    say(wrong || undefined)
     setBusy(false)
+    return wrong
   }
   return { busy, said, say, run }
 }
@@ -82,20 +84,17 @@ export const Form = ({ button, words, send, children }: {
   children: ComponentChildren
 }) => {
   const { busy, said, say, run } = useWork(words)
-  const form = useRef<HTMLFormElement>(null)
-  useEffect(() => {
-    if (said) form.current!.querySelector<HTMLInputElement>('input, textarea')?.select()
-  }, [said])
   const forget = () => say(undefined)
   return (
     <form
-      ref={form}
       autocomplete="off"
       onInput={forget}
       onClick={forget}
-      onSubmit={(event) => {
+      onSubmit={async (event) => {
         event.preventDefault()
-        run(() => send(say))
+        const form = event.currentTarget
+        // what was wrong is typed over. Not after a later word, when somebody already types
+        if (await run(() => send(say))) form.querySelector<HTMLInputElement>('input, textarea')?.select()
       }}
     >
       {children}
@@ -181,7 +180,13 @@ export const Copy = ({ text, of }: { text: string, of: string }) => {
 }
 
 /** One sentence before what cannot be taken back. The keyboard is on the way out. */
-export const Ask = ({ text, button, act, close }: { text: string, button: string, act: () => Promise<unknown>, close: () => void }) => {
+export const Ask = ({ text, button, isReady = true, act, close }: {
+  text: string
+  button: string
+  isReady?: boolean
+  act: () => Promise<unknown>
+  close: () => void
+}) => {
   const id = useId()
   const dialog = useRef<HTMLDialogElement>(null)
   const { busy, said, run } = useWork()
@@ -195,9 +200,9 @@ export const Ask = ({ text, button, act, close }: { text: string, button: string
         <button
           type="button"
           class="main"
-          aria-disabled={busy}
+          aria-disabled={busy || !isReady}
           onClick={() =>
-            run(async () => {
+            isReady && run(async () => {
               await act()
               dialog.current?.close()
             })}

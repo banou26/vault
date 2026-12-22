@@ -17,12 +17,11 @@ const tidied = ({ sites, lines, ...login }: Login): Login => ({
 })
 
 /** Without an `item` it makes a new login. */
-export const Edit = ({ item }: { item?: Item }) => {
+export const Edit = ({ id, item }: { id: string, item?: Item }) => {
   const { host: { vault, page }, draft, keep, refresh, go } = useHere()
   const { fits, fill } = useFill()
   const { busy, said, run } = useWork()
   const form = useRef<HTMLFormElement>(null)
-  const id = item?.id ?? null
   const [{ before, after }, show] = useState((): Draft => {
     if (draft?.id === id) return draft
     if (item) return { id, before: item.login, after: item.login }
@@ -63,12 +62,12 @@ export const Edit = ({ item }: { item?: Item }) => {
       form.current!.querySelectorAll<HTMLInputElement>('[inputmode=url]')[wrong]!.focus()
       return 'Not a website'
     }
-    const saved = await vault.set(id, changes(before, login))
+    await vault.set(id, changes(before, login))
     keep()
     await refresh()
-    if (fills && (await fill(saved, login, toFields(login)))) return
+    if (fills && (await fill(id, login, toFields(login)))) return
     if (item) back()
-    else go(`login/${saved}`, true)
+    else go(`login/${id}`, true)
   }
 
   return (

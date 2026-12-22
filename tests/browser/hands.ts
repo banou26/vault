@@ -1,0 +1,44 @@
+import { expect, type Page, test as base } from '@playwright/test'
+
+export const PASSWORD = 'seven small lamps in the attic'
+
+/** Every test fails when a page says that something went wrong, also when it broke a rule of its headers. */
+export const test = base.extend<{ quiet: void }>({
+  quiet: [async ({ context }, use) => {
+    const said: string[] = []
+    await context.addInitScript(() =>
+      document.addEventListener('securitypolicyviolation', ({ violatedDirective, blockedURI }) => console.error('refused', violatedDirective, blockedURI)))
+    context.on('console', (message) => message.type() === 'error' && said.push(message.text()))
+    context.on('weberror', (error) => said.push(String(error.error())))
+    await use()
+    expect(said).toEqual([])
+  }, { auto: true }],
+})
+
+export const press = (page: Page, name: string) => page.getByRole('button', { name, exact: true }).click()
+export const fill = (page: Page, label: string, value: string) => page.getByLabel(label, { exact: true }).fill(value)
+export const title = (page: Page) => page.getByRole('heading', { level: 1 })
+export const search = (page: Page) => page.getByRole('searchbox', { name: 'Search' })
+export const names = (page: Page) => page.locator('.row b')
+
+export const begin = async (page: Page) => {
+  await page.goto('/')
+  await press(page, 'Create a vault')
+  await fill(page, 'Main password', PASSWORD)
+  await fill(page, 'Again', PASSWORD)
+  await press(page, 'Create')
+  await expect(title(page)).toHaveText('Sync')
+  await press(page, 'Not now')
+}
+
+export const unlock = async (page: Page, password = PASSWORD) => {
+  await fill(page, 'Main password', password)
+  await press(page, 'Unlock')
+}
+
+export const add = async (page: Page, login: Record<string, string>) => {
+  await press(page, 'New login')
+  for (const [label, value] of Object.entries(login)) await fill(page, label, value)
+  await press(page, 'Save')
+  await expect(title(page)).toHaveText(login.Name!)
+}

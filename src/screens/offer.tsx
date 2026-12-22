@@ -9,8 +9,9 @@ export const Offer = ({ done }: { done: () => void }) => {
   const { busy, said, run } = useWork()
   const page = host.page!
   const { id, fields } = page.offer!
-  const all = id ? fields : { name: hostOf(page.origin), [`site ${page.origin}`]: true, ...fields }
-  const { name, username } = toLogin({ ...items.find((item) => item.id === id)?.fields, ...all })
+  const item = items.find((item) => item.id === id)
+  const all = item ? fields : { name: hostOf(page.origin), [`site ${page.origin}`]: true, ...fields }
+  const { name, username } = toLogin({ ...item?.fields, ...all })
 
   const answer = async (never: boolean) => {
     await page.decline(never)
@@ -24,11 +25,11 @@ export const Offer = ({ done }: { done: () => void }) => {
   }
   return (
     <main class="offer">
-      <Title text={id ? 'Update the password?' : 'Save this login?'} />
+      <Title text={item ? 'Update the password?' : 'Save this login?'} />
       <div class="row"><b>{name}</b><span>{username}</span></div>
-      <button type="button" class="main" aria-disabled={busy} onClick={() => run(save)}>{id ? 'Update' : 'Save'}</button>
+      <button type="button" class="main" aria-disabled={busy} onClick={() => run(save)}>{item ? 'Update' : 'Save'}</button>
       <button type="button" onClick={() => run(() => answer(false))}>Not now</button>
-      {!id && <button type="button" onClick={() => run(() => answer(true))}>Never here</button>}
+      {!item && <button type="button" onClick={() => run(() => answer(true))}>Never here</button>}
       <Refusal>{said}</Refusal>
     </main>
   )

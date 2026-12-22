@@ -51,12 +51,8 @@ export const Line = ({ said }: { said?: string }) => {
 }
 
 export const Sync = () => {
-  const { host: { vault }, status: { shared }, refresh } = useHere()
+  const { shared } = useHere().status
   const { text, button, press, connect, runs } = useLine()
-  const stop = async () => {
-    await vault.stopSync()
-    await refresh()
-  }
   const isFirst = button === 'Sync'
   return (
     <Screen title="Sync" back={back}>
@@ -64,8 +60,7 @@ export const Sync = () => {
         <p role="status">{text}</p>
         {button && <button type="button" class="main" aria-disabled={runs} onClick={isFirst ? connect : press}>{isFirst ? 'Sign in to FKN' : button}</button>}
         {shared && <a class="button" href="https://fkn.app/account/security/encryption" target="_blank" rel="noreferrer">Save a recovery code for FKN</a>}
-        <button type="button" onClick={() => back()}>{shared ? 'Done' : 'Not now'}</button>
-        {shared && <button type="button" class="quiet" onClick={stop}>Stop syncing</button>}
+        <button type="button" class={button ? undefined : 'main'} onClick={() => back()}>{shared ? 'Done' : 'Not now'}</button>
       </div>
     </Screen>
   )

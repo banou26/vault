@@ -4,12 +4,14 @@ import { App } from '../../../src/screens/app'
 import type { Draft, Host, Page, Settings } from '../../../src/screens/host'
 import { alone, store } from '../../../src/vault/disk'
 import { type Reach, startVault, Unreached } from '../../../src/vault/vault'
-import { account } from '../../fakes'
+import { account, computer } from '../../fakes'
 
 /** The extension's side of the screens in a normal page: `?popup` or `?tab`. A test changes what is beside it through `standIn`. */
 const mine = account()
 const standIn = {
+  /** The FKN account, and another device of somebody. */
   mine,
+  computer: () => computer().window(),
   /** Why FKN cannot be asked, or nothing when it can. */
   why: 'signed out' as Unreached['why'] | undefined,
   /** What `signIn` makes of it. */
@@ -53,7 +55,7 @@ const page: Page = {
     return standIn.fills
   },
   decline: async (never) => void standIn.calls.push(['decline', never]),
-  ...(asked.has('offer') && { offer: { id: asked.get('offer') || null, fields: { username: 'ada', password: 'q8Xw-new-3Lm!' } } }),
+  ...(asked.has('offer') && { offer: { id: asked.get('offer') || 'offered', fields: { username: 'ada', password: 'q8Xw-new-3Lm!' } } }),
 }
 
 const host: Host = {

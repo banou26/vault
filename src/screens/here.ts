@@ -65,16 +65,17 @@ export const look = async (vault: Vault): Promise<{ status: Status, items: Item[
   }
 }
 
-const NOT_REACHED = 'FKN was not reached'
 export const WORDS: Record<string, string> = {
   password: 'Wrong password',
-  damaged: 'The copy at FKN does not open',
+  empty: 'No vault in this account',
+  other: 'Another vault in this account',
   newer: 'Update Vault to sync',
-  'signed out': NOT_REACHED,
-  shut: NOT_REACHED,
-  silent: NOT_REACHED,
+  damaged: 'The copy at FKN does not open',
+  'signed out': 'Signed out of FKN',
+  shut: 'FKN is locked',
+  silent: 'FKN was not reached',
 }
-export const FILE_WORDS = { ...WORDS, damaged: 'This file does not open', newer: 'Update Vault to open it' }
+export const FILE_WORDS = { ...WORDS, newer: 'Update Vault to open it', damaged: 'Not a file that Vault can read' }
 
 /** Such as `22 Dec`, with the year when it is another one. */
 export const dayOf = (at: number) => {

@@ -1,5 +1,6 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks'
 
+import { newId } from '../vault/login'
 import { useFill } from './fill'
 import { type Item, plain, useHere } from './here'
 import { Copy, Icon } from './parts'
@@ -82,7 +83,7 @@ export const List = () => {
             }}
           />
         </form>
-        <button type="button" class="icon" aria-label="New login" onClick={() => go('new')}><Icon of="plus" /></button>
+        <button type="button" class="icon" aria-label="New login" onClick={() => go(`edit/${newId()}`)}><Icon of="plus" /></button>
         <button type="button" class="icon" aria-label="Settings" onClick={() => go('settings')}><Icon of="settings" /></button>
       </header>
       <main

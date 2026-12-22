@@ -1,11 +1,12 @@
-import { useEffect, useState } from 'preact/hooks'
+import { useLayoutEffect, useState } from 'preact/hooks'
 
 const now = () => location.hash.slice(1)
 
 /** Where the person is, such as `login/<id>`. It stands in the address, so that the browser's own way back works. Nothing else of the vault does. */
 export const usePlace = () => {
   const [place, setPlace] = useState(now)
-  useEffect(() => {
+  // at once: a plain effect runs later, and a move before that would be lost
+  useLayoutEffect(() => {
     const moved = () => setPlace(now())
     addEventListener('popstate', moved)
     return () => removeEventListener('popstate', moved)

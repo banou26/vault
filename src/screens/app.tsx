@@ -15,9 +15,8 @@ import { Create, Damaged, Open, Start, Unlock } from './start'
 import { Other, Sync } from './sync'
 
 /** All that the popup shows itself. */
-const IN_POPUP = ['', 'login', 'edit', 'new']
+const IN_POPUP = ['', 'login', 'edit']
 const PLACES: Record<string, FunctionComponent> = {
-  new: () => <Edit />,
   settings: Settings,
   sync: Sync,
   other: Other,
@@ -58,7 +57,7 @@ export const App = ({ host }: { host: Host }) => {
     // an edit goes on where the popup closed on it
     host.draft.read().then((draft) => {
       setDraft(draft)
-      if (draft && !place) move(draft.id ? `edit/${draft.id}` : 'new')
+      if (draft && !place) move(`edit/${draft.id}`)
       return refresh()
     })
     return host.listen(refresh)
@@ -67,15 +66,15 @@ export const App = ({ host }: { host: Host }) => {
 
   const { status, items } = seen === 'damaged' ? NOTHING : seen
   const [name, id] = place.split('/') as [string, string?]
-  const item = items.find((item) => item.id === id && !item.deleted)
+  const item = items.find((item) => item.id === id)
   const Place = PLACES[name] ?? List
   const screen =
     seen === 'damaged' ? <Damaged />
     : !status.vault ? (name === 'create' ? <Create /> : name === 'open' ? <Open /> : <Start />)
     : !status.open ? <Unlock />
     : offer ? <Offer done={() => setOffer(undefined)} />
-    : item && name === 'login' ? <Login key={id} item={item} />
-    : item && name === 'edit' ? <Edit key={id} item={item} />
+    : name === 'login' && item && !item.deleted ? <Login key={id} item={item} />
+    : name === 'edit' && id && !item?.deleted ? <Edit key={id} id={id} item={item} />
     : <Place />
   return (
     <Context.Provider value={{ host, status, items, refresh, go, draft, keep, list }}>

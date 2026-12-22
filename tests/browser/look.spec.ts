@@ -2,9 +2,9 @@
 import { type BrowserContextOptions, expect, type Page, test } from '@playwright/test'
 import axe from 'axe-core'
 
+import { fill, PASSWORD, press } from './hands'
 import { LOGINS } from './logins'
 
-const PASSWORD = 'seven small lamps in the attic'
 const [SITE, SCREENS] = ['http://localhost:4569', 'http://localhost:4570']
 
 /** For what is hard on a layout. */
@@ -44,9 +44,6 @@ const walk = (format: string, name: string, way: (page: Page, look: (screen: str
     })
   }
 }
-
-const press = (page: Page, name: string | RegExp) => page.getByRole('button', { name, exact: true }).click()
-const fill = (page: Page, label: string, value: string) => page.getByLabel(label, { exact: true }).fill(value)
 
 for (const format of ['phone', 'website']) {
   walk(format, 'from the first visit to the list', async (page, look) => {
@@ -100,7 +97,7 @@ for (const format of ['phone', 'website']) {
     await page.getByLabel('Hidden').check()
     await look('15-new-filled')
     await press(page, 'Save')
-    await expect(page.getByRole('heading', { name: 'Bakery' })).toBeVisible()
+    await expect(page.getByText(/^\d{3} \d{3}$/)).toBeVisible()
     await look('16-login')
     await press(page, 'Edit')
     await press(page, 'New')
@@ -139,6 +136,7 @@ for (const format of ['phone', 'website']) {
     await press(page, 'Open my vault')
     await look('30-open')
     await page.locator('input[type=file]').setInputFiles('docs/example.vault')
+    await expect(page.getByLabel('Main password')).toBeFocused()
     await look('31-open-backup')
     await page.goto(`${SITE}/?`)
     await press(page, 'Create a vault')
@@ -205,11 +203,13 @@ walk('popup', 'all of it', async (page, look) => {
   await page.goto(`${SCREENS}/?popup&page=https://weather.example`)
   await look('list-other-site')
   await page.goto(`${SCREENS}/?popup#login/shop`)
+  await expect(page.getByText(/^\d{3} \d{3}$/)).toBeVisible()
   await look('login')
   await press(page, 'Edit')
   await look('edit')
   await press(page, 'Cancel')
-  await page.goto(`${SCREENS}/?popup#new`)
+  await press(page, 'Back')
+  await press(page, 'New login')
   await look('new')
   await press(page, 'Cancel')
   await page.goto(`${SCREENS}/?popup&offer`)
@@ -224,16 +224,34 @@ walk('popup', 'all of it', async (page, look) => {
 walk('website', "the extension's tab", async (page, look) => {
   await begin(page, 'tab')
   await page.goto(`${SCREENS}/?tab#ready`)
+  await expect(page.getByText('Pin Vault')).toBeVisible()
   await look('50-tab-ready')
   await page.goto(`${SCREENS}/?tab#settings`)
+  await expect(page.getByText('Offer to save')).toBeVisible()
   await look('51-tab-settings')
-  // each state that a sync can come to
   await page.goto(`${SCREENS}/?tab#sync`)
-  await page.evaluate(() => Object.assign(standIn, { why: 'signed out', whyThen: undefined }))
   await press(page, 'Sign in to FKN')
+  await expect(page.getByRole('button', { name: 'Sync with Ben' })).toBeEnabled()
   await look('52-tab-sync-empty')
   await press(page, 'Sync with Ben')
+  await expect(page.getByRole('button', { name: 'Done' })).toBeVisible()
   await look('53-tab-sync-done')
   await press(page, 'Done')
+  await expect(page.getByText('Synced')).toBeVisible()
   await look('54-tab-list-synced')
+  await page.evaluate(async (password) => {
+    const other = standIn.computer()
+    await other.create('another main password')
+    for (const name of ['Bakery', 'Swimming pool', 'Tax office']) await other.set(name, { name, password })
+    standIn.mine.put((await other.backup())!)
+  }, PASSWORD)
+  await page.goto(`${SCREENS}/?tab#other`)
+  await expect(page.getByLabel('Its main password')).toBeFocused()
+  await look('55-tab-other')
+  await fill(page, 'Its main password', 'another main password')
+  await press(page, 'Open')
+  await expect(page.getByText('3 logins')).toBeVisible()
+  await look('56-tab-other-found')
+  await press(page, 'Replace it')
+  await look('57-tab-other-replace')
 })

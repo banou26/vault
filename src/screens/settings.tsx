@@ -28,7 +28,7 @@ export const Settings = () => {
   const [asks, setAsks] = useState<'export' | 'remove'>()
   const read = async () => setChoices(await host.settings.read())
   useEffect(() => void read(), [])
-  if (!choices) return null
+  if (!choices) return <Screen title="Settings" back={back}>{null}</Screen>
 
   const write = (change: Partial<Choices>) => run(() => host.settings.write(change).finally(read))
   const deleted = items.filter(({ deleted }) => deleted).length
@@ -108,7 +108,7 @@ export const Import = () => {
     setFile(file)
     try {
       const inside = await readExport(file, password)
-      if (inside === 'account') return 'Only its Bitwarden account can open this file'
+      if (inside === 'account') return 'This file only opens in Bitwarden. Export it again with a password.'
       setAsks(false)
       setFound(inside)
     } catch (error) {
