@@ -24,9 +24,12 @@ inBoth((rig) => {
 
   test('sticks where only typing counts', async () => {
     const page = rig()
-    await page.open(`${form}<script>for (const name of ['beforeinput', 'input', 'change']) addEventListener(name, (event) => { if (!event.isTrusted) event.target.value = '' }, true)</script>`)
-    expect(await fill(page)).toEqual(['username', 'password'])
-    expect(await inputs(page)).toEqual(both)
+    const before = form.replace('<input', '<input value="eve"')
+    for (const html of [before, `<div><template shadowrootmode="open">${before}</template></div>`]) {
+      await page.open(`${html}<script>for (const name of ['beforeinput', 'input', 'change']) addEventListener(name, (event) => { if (!event.isTrusted) event.composedPath()[0].value = '' }, true)</script>`)
+      expect(await fill(page)).toEqual(['username', 'password'])
+      expect(await inputs(page)).toEqual(both)
+    }
   })
 
   test('sets what typing does not bring in whole, and the page hears of it', async () => {
@@ -44,11 +47,13 @@ inBoth((rig) => {
     expect(await inputs(page)).toEqual(['', ...both])
   })
 
-  test('fills a field that opens with the keyboard, and none that stays closed', async () => {
+  test('fills a field that opens with the keyboard, and says nothing of one that takes no value', async () => {
     const page = rig()
-    await page.open('<form><input name="user" value="eve" readonly><input type="password" readonly onfocus="readOnly = false"></form>')
-    expect(await fill(page)).toEqual(['password'])
-    expect(await inputs(page)).toEqual(['eve', login.password])
+    for (const [kind, value] of [['readonly', 'eve'], ['disabled', 'eve'], ['type="number"', '']]) {
+      await page.open(`<form><input name="user" value="eve" ${kind}><input type="password" readonly onfocus="readOnly = false"></form>`)
+      expect(await fill(page), kind).toEqual(['password'])
+      expect(await inputs(page), kind).toEqual([value, login.password])
+    }
   })
 
   test('never sends the form, and leaves the keyboard in the password', async () => {
@@ -100,8 +105,13 @@ inBoth((rig) => {
 
   test('does not wait for a page that never finishes to load', async () => {
     const page = rig()
-    await page.open(`${form}<img src="/never">`)
+    await page.evaluate(`void (location.href = ${JSON.stringify(page.address(`${form}<script src="/never"></script>`))})`)
+    await expect.poll(async () => (await page.look())[0]?.kinds).toEqual(['username', 'password'])
     expect(await fill(page)).toEqual(['username', 'password'])
+  })
+
+  test('sees nothing where no script may run', async () => {
+    expect(await rig().inside('await look((await chrome.tabs.getCurrent()).id)')).toEqual([])
   })
 
   test('takes the form with the keyboard, or else the one that asks for what there is', async () => {

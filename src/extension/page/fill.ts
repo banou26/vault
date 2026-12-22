@@ -31,7 +31,7 @@ const type = (field: HTMLInputElement, value: string) => {
     field.value = value
     for (const name of ['input', 'change']) field.dispatchEvent(new Event(name, { bubbles: true, composed: true }))
   }
-  return true
+  return !!field.value
 }
 
 const look = () => ({ origin: self.origin, kinds: [...new Set(signIns().flatMap((found) => [...found.values()]))] })
@@ -41,13 +41,16 @@ const fill = (address: string, values: Values): Kind[] => {
   const all = signIns()
   const wanted = all.find((found) => [...found.keys()].some(hasKeyboard)) ?? all.find((found) => [...found.values()].some((kind) => kind !== 'username' && values[kind])) ?? all[0]
   if (!wanted) return []
-  const fields = [...wanted]
-  const codes = fields.filter(([, kind]) => kind === 'code')
-  const filled = fields.filter(([field, kind]) => {
-    const value = values[kind] ?? (kind === 'newPassword' && !fields.some(([, other]) => other === 'password') ? values.password : undefined)
-    return value && type(field, codes.length === value.length && kind === 'code' ? value[codes.findIndex(([box]) => box === field)]! : value)
-  })
-  return [...new Set(filled.map(([, kind]) => kind))]
+  const hasOld = [...wanted.values()].includes('password')
+  const codes = [...wanted.keys()].filter((field) => wanted.get(field) === 'code')
+  const filled = new Set<Kind>()
+  for (const [field, kind] of wanted) {
+    const value = values[kind] ?? (kind === 'newPassword' && !hasOld ? values.password : undefined)
+    // a code can have a box for each digit
+    const digit = value?.length === codes.length ? value[codes.indexOf(field)] : undefined
+    if (value && type(field, digit ?? value)) filled.add(kind)
+  }
+  return [...filled]
 }
 
 declare global {
