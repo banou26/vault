@@ -19,6 +19,8 @@ npm run build    # build/site, build/chrome (Edge too) and build/firefox
 npm run gate     # every check, what GitHub runs
 ```
 
+One check is not among them, since it needs a copy of FKN on your computer: [two devices with one account](./tests/signed-in/signed-in.spec.ts).
+
 To try the extension, run `npm run build`. In Chrome, open `chrome://extensions`, turn on Developer mode and load `build/chrome`. In Firefox, open
 `about:debugging#/runtime/this-firefox` and load `build/firefox/manifest.json`.
 
