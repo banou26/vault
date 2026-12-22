@@ -185,6 +185,9 @@ test('a file that Vault cannot take says what it is', async () => {
     'a letter': 'Dear shop,\nplease, send me "two".\n',
     'a list of people': 'Name,Email,Phone\nA Person,a@bank.example,1234\n',
     'JSON of another program': '{"version":1,"services":[]}',
+    // libs/importer/src/importers/enpass and psono of github.com/bitwarden/clients
+    'JSON of Enpass': '{"folders":[],"items":[{"title":"Bank","category":"login","fields":[{"label":"Password","type":"password","value":"pw"}]}]}',
+    'JSON of Psono': '{"folders":[],"items":[{"type":"website_password","name":"Bank","website_password_password":"pw"}]}',
     'half a file': PLAIN.slice(0, -100),
   }
   for (const [what, text] of Object.entries(others)) await expect(readExport(bytes(text)), what).rejects.toThrow(refused('damaged'))

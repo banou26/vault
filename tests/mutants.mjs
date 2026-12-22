@@ -72,6 +72,7 @@ const mutants = [
   ['a wrong password is a broken file', 'bitwarden', 'throw new Refused(why)', "throw new Refused('damaged')"],
   ['a changed file opens', 'bitwarden', "if (!(await crypto.subtle.verify('HMAC', seal, tag, join(iv, text)))) throw new Refused(why)", ''],
   ['a file for one account is read as it is', 'bitwarden', "if (encrypted) return 'account'", ''],
+  ['a file of another program is one of Bitwarden', 'bitwarden', "if (!items.every(({ type }) => typeof type === 'number')) throw new Refused('damaged')", ''],
   ['a key goes back without its private half', 'bitwarden', 'held.every(({ line }) => line)', 'held.some(({ line }) => line)'],
   ['deleted logins go out', 'bitwarden', '=> !deleted)', '=> !deleted || true)'],
   ['a column that nobody knows is lost', 'csv', 'lines: others.map(', 'lines: [].map('],

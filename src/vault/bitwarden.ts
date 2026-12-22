@@ -114,6 +114,8 @@ const fromItem = (item: Item, groups: Map<string | undefined, string>): Fields =
 export const fromBitwarden = async (file: Plain | Locked, password: string) => {
   const { encrypted, folders, collections, items } = file.passwordProtected ? await unlock(file, password) : file
   if (encrypted) return 'account'
+  // Enpass and Psono have a list of this name too, and no number there
+  if (!items.every(({ type }) => typeof type === 'number')) throw new Refused('damaged')
   const groups = new Map([...(folders ?? []), ...(collections ?? [])].map(({ id, name }) => [id as string | undefined, name]))
   return items.map((item) => ({ id: item.id, fields: fromItem(item, groups) }))
 }
