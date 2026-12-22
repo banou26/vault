@@ -1,1 +1,85 @@
-export const App = () => <h1>Vault</h1>
+import './style.css'
+
+import type { FunctionComponent } from 'preact'
+import { useEffect, useRef, useState } from 'preact/hooks'
+
+import { Edit } from './edit'
+import { Context, type Item, look, type Status } from './here'
+import type { Draft, Host } from './host'
+import { List, ROWS } from './list'
+import { Login } from './login'
+import { Offer } from './offer'
+import { move, usePlace } from './place'
+import { Deleted, Import, MainPassword, Ready, Settings } from './settings'
+import { Create, Damaged, Open, Start, Unlock } from './start'
+import { Other, Sync } from './sync'
+
+/** All that the popup shows itself. */
+const IN_POPUP = ['', 'login', 'edit', 'new']
+const PLACES: Record<string, FunctionComponent> = {
+  new: () => <Edit />,
+  settings: Settings,
+  sync: Sync,
+  other: Other,
+  password: MainPassword,
+  import: Import,
+  deleted: Deleted,
+  ready: Ready,
+}
+
+const NOTHING: { status: Status, items: Item[] } = { status: { vault: false, open: false, shared: false, unsent: false, last: undefined }, items: [] }
+
+/** All screens, the same in the popup, the extension's tab and the website. `host` has what differs. */
+export const App = ({ host }: { host: Host }) => {
+  const place = usePlace()
+  const [seen, setSeen] = useState<Awaited<ReturnType<typeof look>>>()
+  const [draft, setDraft] = useState<Draft>()
+  const [offer, setOffer] = useState(host.page?.offer)
+  const list = useRef({ query: '', rows: ROWS, top: 0 })
+  const looks = useRef(0)
+
+  const refresh = async () => {
+    const mine = (looks.current += 1)
+    const next = await look(host.vault)
+    if (next === 'damaged' || !next.status.open) list.current = { query: '', rows: ROWS, top: 0 }
+    // a slow answer never takes the place of a newer one
+    if (mine === looks.current) setSeen(next)
+  }
+  const go = (to: string, replace = false) => {
+    if (host.openTab && !IN_POPUP.includes(to.split('/')[0]!)) host.openTab(`#${to}`)
+    else move(to, replace)
+  }
+  const keep = (draft?: Draft) => {
+    setDraft(draft)
+    host.draft.write(draft)
+  }
+
+  useEffect(() => {
+    // an edit goes on where the popup closed on it
+    host.draft.read().then((draft) => {
+      setDraft(draft)
+      if (draft && !place) move(draft.id ? `edit/${draft.id}` : 'new')
+      return refresh()
+    })
+    return host.listen(refresh)
+  }, [])
+  if (!seen) return null
+
+  const { status, items } = seen === 'damaged' ? NOTHING : seen
+  const [name, id] = place.split('/') as [string, string?]
+  const item = items.find((item) => item.id === id && !item.deleted)
+  const Place = PLACES[name] ?? List
+  const screen =
+    seen === 'damaged' ? <Damaged />
+    : !status.vault ? (name === 'create' ? <Create /> : name === 'open' ? <Open /> : <Start />)
+    : !status.open ? <Unlock />
+    : offer ? <Offer done={() => setOffer(undefined)} />
+    : item && name === 'login' ? <Login key={id} item={item} />
+    : item && name === 'edit' ? <Edit key={id} item={item} />
+    : <Place />
+  return (
+    <Context.Provider value={{ host, status, items, refresh, go, draft, keep, list }}>
+      <div class={host.openTab ? 'app popup' : 'app'}>{screen}</div>
+    </Context.Provider>
+  )
+}

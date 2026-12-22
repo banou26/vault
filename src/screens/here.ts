@@ -1,0 +1,83 @@
+import { createContext, type RefObject } from 'preact'
+import { useContext } from 'preact/hooks'
+
+import type { Fields } from '../vault/items'
+import { isLogin, type Login, toLogin } from '../vault/login'
+import { hostOf } from '../vault/tidy'
+import type { Vault } from '../vault/vault'
+import type { Draft, Host } from './host'
+
+export type Status = Awaited<ReturnType<Vault['status']>>
+/** `name` is never empty, and `text` is what a search looks through. */
+export type Item = { id: string, deleted: boolean, fields: Fields, login: Login, name: string, text: string }
+
+/** What every screen gets from the app. */
+export type Here = {
+  host: Host
+  status: Status
+  /** All items by their names, the deleted ones too. */
+  items: Item[]
+  /** Reads the vault again. Whoever changed something waits for it before they go on. */
+  refresh: () => Promise<void>
+  /** The popup opens most places in the extension's tab instead. */
+  go: (place: string, replace?: boolean) => void
+  /** The edit that is not finished. */
+  draft?: Draft
+  keep: (draft?: Draft) => void
+  /** How the list was left, for the way back to it. */
+  list: RefObject<{ query: string, rows: number, top: number }>
+}
+
+export const Context = createContext<Here | undefined>(undefined)
+export const useHere = () => useContext(Context)!
+
+/** Without case and accents. */
+export const plain = (text: string) => text.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase()
+
+const order = new Intl.Collator(undefined, { numeric: true }).compare
+
+export const toItem = ({ id, deleted, fields }: { id: string, deleted: boolean, fields: Fields }): Item => {
+  const login = toLogin(fields)
+  const name = login.name || hostOf(login.sites[0] ?? '') || login.username || 'No name'
+  return { id, deleted, fields, login, name, text: plain([name, login.username, ...login.sites, login.folder].join('\n')) }
+}
+
+const number = (count: number, one: string) => `${count} ${one}${count === 1 ? '' : 's'}`
+
+/** Such as `500 logins, 12 notes`. */
+export const countOf = (all: { fields: Fields }[]) => {
+  const logins = all.filter(({ fields }) => isLogin(fields)).length
+  const notes = all.length - logins
+  return [(logins || !notes) && number(logins, 'login'), notes && number(notes, 'note')].filter(Boolean).join(', ')
+}
+
+/** By the word and not by its class, which an error loses on its way out of the extension's background. */
+export const whyOf = (error: unknown) => (error as { why?: string }).why ?? ''
+
+/** `damaged`: this device's copy cannot be used. */
+export const look = async (vault: Vault): Promise<{ status: Status, items: Item[] } | 'damaged'> => {
+  try {
+    const status = await vault.status()
+    const items = status.open ? (await vault.list()).map(toItem).sort((a, b) => order(a.name, b.name)) : []
+    return { status, items }
+  } catch (error) {
+    return whyOf(error) === 'password' ? look(vault) : 'damaged' // it was locked in between
+  }
+}
+
+const NOT_REACHED = 'FKN was not reached'
+export const WORDS: Record<string, string> = {
+  password: 'Wrong password',
+  damaged: 'The copy at FKN does not open',
+  newer: 'Update Vault to sync',
+  'signed out': NOT_REACHED,
+  shut: NOT_REACHED,
+  silent: NOT_REACHED,
+}
+export const FILE_WORDS = { ...WORDS, damaged: 'This file does not open', newer: 'Update Vault to open it' }
+
+/** Such as `22 Dec`, with the year when it is another one. */
+export const dayOf = (at: number) => {
+  const year = new Date(at).getFullYear() === new Date().getFullYear() ? undefined : 'numeric'
+  return new Date(at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year })
+}

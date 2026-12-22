@@ -1,0 +1,178 @@
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#fff, #121417);
+  --ink: light-dark(#15181c, #eceef1);
+  --dim: light-dark(#4c5461, #a3abb7);
+  --line: light-dark(#dfe2e7, #2a2f36);
+  --edge: light-dark(#868d99, #6f7885);
+  --hold: light-dark(#eceef1, #23282e);
+  --digit: light-dark(#2a5cab, #82b1ff);
+  --sign: light-dark(#b3261e, #ff8a80);
+  font: 93.75%/1.4 system-ui, sans-serif;
+  background: var(--bg);
+  color: var(--ink);
+  accent-color: var(--ink);
+  -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+}
+/* every size below is in rem, so this makes all of it larger for a finger. An iPhone zooms into a field with text under 16 pixels */
+@media (pointer: coarse) { :root { font-size: 106.25% } }
+
+*, ::before, ::after { box-sizing: border-box }
+body, h1, h2, p, ul, fieldset { margin: 0; padding: 0; border: 0 }
+ul { list-style: none }
+svg { flex: none; width: 1.25rem; height: 1.25rem; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round }
+:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px }
+h1:focus { outline: none }
+.unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap }
+.secret { font-family: ui-monospace, Menlo, Consolas, monospace }
+.digit, .sign { font-style: normal; color: var(--digit) }
+.sign { color: var(--sign) }
+
+/* the frame */
+
+.app {
+  display: flex;
+  flex-direction: column;
+  max-width: 34rem;
+  height: 100dvh;
+  margin: auto;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
+}
+@media (min-width: 40rem) and (min-height: 32rem) {
+  .app { height: min(100dvh - 4rem, 48rem); margin-top: 2rem; border: 1px solid var(--line); border-radius: 12px; overflow: clip }
+}
+.popup { width: 360px; height: 560px }
+
+header, footer { display: flex; flex: none; align-items: center; min-height: 3.5rem }
+header { gap: .25rem; padding-inline: .5rem; border-bottom: 1px solid var(--line) }
+/* the arrow and the wheel stand on the margins of what is below them */
+header > .icon:first-child { margin-left: -.5rem }
+header > .icon:last-child { margin-right: -.25rem }
+header > .icon + h1 { padding-left: 0 }
+/* between two buttons it would read on from the first one */
+header > .quiet + h1 { text-align: center }
+footer { gap: .5rem; padding: .5rem 1rem; padding-bottom: max(.5rem, env(safe-area-inset-bottom)); border-top: 1px solid var(--line) }
+footer > .main { flex: 1 }
+main { flex: 1; overflow-y: auto; padding-bottom: max(1rem, env(safe-area-inset-bottom)); overscroll-behavior: contain; scrollbar-gutter: stable; scrollbar-width: thin }
+h1 { flex: 1; min-width: 0; padding-inline: .5rem; overflow: hidden; font-size: 1.125rem; font-weight: 600; text-overflow: ellipsis; white-space: nowrap }
+h2 { padding: 1rem 1rem .25rem; overflow: hidden; color: var(--dim); font-size: .875rem; font-weight: 400; text-overflow: ellipsis }
+
+/* what one can press */
+
+button, .button, .quiet, input, select, textarea { margin: 0; font: inherit; color: inherit }
+button, .button, .quiet {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.75rem;
+  padding: 0 1rem;
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+  background: none;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.main { border-color: var(--ink); background: var(--ink); color: var(--bg) }
+.quiet, .icon { min-width: 2.75rem; padding: 0 .5rem; border-color: transparent; font-weight: 500 }
+[aria-disabled=true] { opacity: .5; cursor: default }
+@media (hover: hover) {
+  button:hover, .button:hover, .quiet:hover { background: var(--hold) }
+  .main:hover { background: color-mix(in srgb, var(--ink) 85%, var(--bg)) }
+}
+button:active, .button:active, .quiet:active { background: var(--hold) }
+.main:active { background: color-mix(in srgb, var(--ink) 75%, var(--bg)) }
+.button:has(:focus-visible) { outline: 2px solid var(--ink); outline-offset: 2px }
+.either { display: inline-grid; justify-items: end }
+.either > * { grid-area: 1 / 1 }
+.away { visibility: hidden }
+
+/* fields */
+
+.label { color: var(--dim); font-size: .875rem }
+div.label { display: flex; align-items: center; justify-content: space-between; min-height: 1.75rem }
+div.label > * { margin-block: -.5rem }
+div.label button { margin-right: -.5rem; color: var(--ink) }
+input:not([type=checkbox], [type=range]), .text { width: 100%; min-height: 2.75rem; border: 1px solid var(--edge); border-radius: 8px; background: none }
+input:not([type=checkbox], [type=range]), .text > * { padding: .6rem .75rem }
+input:focus-visible, textarea:focus-visible { outline-width: 1.5px; outline-offset: -1px }
+[type=search] { appearance: none }
+::-webkit-search-cancel-button { filter: grayscale(1) }
+::placeholder { color: var(--dim); opacity: 1 }
+
+/* both layers have to break their lines at the same letters */
+.text { display: grid }
+.text > * { grid-area: 1 / 1; min-width: 0; border: 0; border-radius: inherit; font: inherit; white-space: pre-wrap; overflow-wrap: anywhere }
+.text > textarea { display: block; width: 100%; height: 100%; overflow: hidden; background: none; resize: none }
+.text:not(.secret) > div { visibility: hidden }
+.text.secret > textarea { color: transparent; caret-color: var(--ink) }
+.text.secret > textarea::selection { background: color-mix(in srgb, var(--digit) 35%, transparent); color: transparent }
+
+.refusal { min-height: 1.4em; color: var(--sign) }
+.check { display: inline-flex; align-items: center; gap: .5rem; min-height: 2.75rem; color: var(--ink) }
+[type=checkbox] { width: 1.125rem; height: 1.125rem; margin: 0 }
+[role=switch] { position: relative; appearance: none; width: 2.25rem; height: 1.375rem; border-radius: 1rem; background: var(--edge); cursor: pointer }
+[role=switch]::before { content: ''; position: absolute; inset: .1875rem auto auto .1875rem; width: 1rem; height: 1rem; border-radius: 50%; background: var(--bg) }
+[role=switch]:checked { background: var(--ink) }
+[role=switch]:checked::before { inset: .1875rem .1875rem auto auto }
+
+/* screens */
+
+form:not([role=search]), .stack { display: grid; gap: .75rem; padding: 1rem }
+.popup:has(.offer) { height: auto }
+.offer { display: grid; gap: .75rem; padding: 1rem }
+.offer > h1, .offer > .row { padding-inline: 0 }
+.front { display: grid; align-content: start; gap: .75rem; padding: 4rem 1.5rem 1rem }
+.front > h1 { padding: 0 0 1rem; font-size: 1.75rem }
+.front > form { padding: 0 }
+
+li { display: flex; align-items: center; margin-inline: .5rem; border-radius: 8px }
+li > .row ~ * { color: var(--dim) }
+.row { display: flex; flex: 1; flex-direction: column; align-items: stretch; min-width: 0; min-height: 3.25rem; padding: .25rem .5rem; border: 0; text-align: start }
+.row > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.row > b { font-weight: 600 }
+.row > span { color: var(--dim); font-size: .875rem; font-weight: 400 }
+section:first-child > h2 { padding-top: .75rem }
+section:first-child:not(:has(h2)), main > ul:first-child { padding-top: .5rem }
+.app:has([type=search]:focus) .chosen { background: var(--hold) }
+[role=search] { flex: 1 }
+.line { color: var(--dim); font-size: .875rem }
+.line > span { flex: 1 }
+.line > button { margin-right: -.5rem; color: var(--ink) }
+.none { padding-top: 3rem; text-align: center }
+p.none, .none > p { color: var(--dim) }
+
+.values { padding: .5rem 0 }
+.value { display: flex; align-items: start; padding: .25rem .5rem .25rem 1rem }
+.value > div { flex: 1; min-width: 0; min-height: 2.75rem }
+.value > div > span { display: block; overflow-wrap: anywhere; white-space: pre-wrap }
+.delete { margin: .5rem }
+.left { align-self: center; color: var(--dim); font-variant-numeric: tabular-nums }
+summary { display: flex; align-items: center; gap: .5rem; min-height: 2.75rem; padding-inline: 1rem; border-top: 1px solid var(--line); font-weight: 600; cursor: pointer }
+summary::-webkit-details-marker { display: none }
+summary > span { margin-left: auto; color: var(--dim); font-weight: 400 }
+[open] > summary > svg { rotate: 90deg }
+
+.maker { display: flex; align-items: center; gap: .75rem }
+.maker > output { width: 1.5rem; font-variant-numeric: tabular-nums }
+.maker > input { flex: 1; min-width: 0 }
+fieldset { display: grid; gap: .75rem; padding-top: .75rem; border-top: 1px solid var(--line) }
+.more { display: flex; flex-wrap: wrap; margin-inline: -.5rem }
+.names { max-height: 16rem; overflow-y: auto; border-block: 1px solid var(--line) }
+
+.settings { padding-block: .5rem }
+.settings + .settings { border-top: 1px solid var(--line) }
+.settings > li > * { min-height: 2.75rem; padding-inline: .5rem }
+.settings > li > :first-child { display: flex; flex: 1; align-items: center; justify-content: start; gap: .5rem; border: 0; font-weight: 600 }
+.settings > li > * > :nth-child(1) { margin-left: auto }
+.settings span, .settings select { color: var(--dim); font-weight: 400 }
+/* the arrow of the other rows, over a list that opens wherever one presses it */
+.settings select { appearance: none; margin-right: -1.75rem; padding: .5rem 1.75rem .5rem 0; border: 0; border-radius: 8px; background: none; text-align: end }
+.settings select + svg { pointer-events: none }
+
+dialog { width: min(20rem, 100% - 2rem); padding: 1.25rem; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); color: var(--ink) }
+dialog::backdrop { background: rgb(0 0 0 / .4) }
+.two { display: grid; grid-auto-columns: 1fr; grid-auto-flow: column; gap: .75rem }

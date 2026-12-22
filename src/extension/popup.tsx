@@ -1,5 +1,3 @@
 import { render } from 'preact'
 
-import { App } from '../screens/app'
-
-render(<App />, document.getElementById('app')!)
+render(<h1>Vault</h1>, document.getElementById('app')!)
