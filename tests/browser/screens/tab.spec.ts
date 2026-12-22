@@ -55,6 +55,7 @@ test('an empty account gets nothing before the person said whose it is', async (
   await press(page, 'Sync')
   await press(page, 'Sign in to FKN')
   await expect(page.getByRole('button', { name: 'Sync with Ben' })).toBeVisible()
+  await expect(line(page)).toHaveText('No vault in this account')
   expect(await writes(page)).toBe(0)
   await press(page, 'Sync with Ben')
   await expect(line(page)).toHaveText('Synced')

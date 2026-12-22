@@ -41,9 +41,9 @@ const walk = (format: string, name: string, way: (page: Page, look: (screen: str
         expect.soft(violations.map(({ id, nodes }) => [id, ...nodes.map(({ html, any }) => `${html} ${any[0]?.message ?? ''}`)]), screen).toEqual([])
         const wide = await page.evaluate(() =>
           [...document.querySelectorAll('*')]
-            .filter((one) => one.scrollWidth > one.clientWidth + 1 && getComputedStyle(one).overflowX === 'auto')
+            .filter((one) => one.scrollWidth > one.clientWidth + 1 && (getComputedStyle(one).overflowX === 'auto' || one.matches('header, footer')))
             .map((one) => one.outerHTML.slice(0, 80)))
-        expect.soft(wide, `${screen} scrolls sideways`).toEqual([])
+        expect.soft(wide, `${screen} is too wide`).toEqual([])
         const { width, height } = page.viewportSize()!
         const whole = await page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.scrollHeight])
         expect.soft(whole, `${screen}: only what is inside of the page scrolls`).toEqual([width, height])
@@ -166,6 +166,14 @@ for (const format of ['phone', 'website']) {
     await look('41-login-long')
     await press(page, 'Edit')
     await look('42-edit-long')
+    await press(page, 'Cancel')
+    await page.goto(`${SCREENS}/#sync`)
+    await page.evaluate((name) => (standIn.name = name), LONG.username)
+    await press(page, 'Sign in to FKN')
+    await expect(page.getByRole('button', { name: `Sync with ${LONG.username}` })).toBeEnabled()
+    await look('43-sync-long')
+    await press(page, 'Not now')
+    await look('44-list-sync-long')
   })
 }
 

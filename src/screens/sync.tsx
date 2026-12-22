@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'preact/hooks'
 
-import { countOf, type Item, toItem, useHere, whyOf } from './here'
+import { countOf, type Item, toItem, useHere, whyOf, WORDS } from './here'
 import { lineOf } from './line'
 import { Ask, Field, Form, Screen } from './parts'
 import { back } from './place'
@@ -60,7 +60,7 @@ export const Sync = () => {
   return (
     <Screen title="Sync" back={back}>
       <div class="stack">
-        <p role="status">{text}</p>
+        <p role="status">{text || WORDS.empty}</p>
         {name && <button type="button" class="main" aria-disabled={runs} onClick={act}>{name}</button>}
         {shared && <a class="button" href={RECOVERY} target="_blank" rel="noreferrer">Save a recovery code for FKN</a>}
         <button type="button" class={name ? undefined : 'main'} onClick={() => back()}>{shared ? 'Done' : 'Not now'}</button>

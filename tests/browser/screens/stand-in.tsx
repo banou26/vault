@@ -12,6 +12,8 @@ const standIn = {
   /** The FKN account, and another device of somebody. */
   mine,
   computer: () => computer().window(),
+  /** Whose account it is. */
+  name: 'Ben',
   /** Why FKN cannot be asked, or nothing when it can. */
   why: 'signed out' as Unreached['why'] | undefined,
   /** What `signIn` makes of it. */
@@ -36,7 +38,7 @@ globalThis.close = () => void standIn.calls.push(['close'])
 const reach: Reach = async (work) => {
   await standIn.wait
   if (standIn.why) throw new Unreached(standIn.why)
-  return work({ ...mine.fkn, name: async () => 'Ben' })
+  return work({ ...mine.fkn, name: async () => standIn.name })
 }
 const session = <T,>(name: string) => ({
   read: async () => JSON.parse(sessionStorage.getItem(name) ?? 'null') as T | null,
