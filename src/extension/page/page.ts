@@ -1,0 +1,47 @@
+import { forms, isField, kinds } from './fields'
+import { showIcon } from './icon'
+
+/** What a page tells the background: a press on the icon, or what somebody typed to sign in. The site is `sender.origin`. */
+export type Message = { open: true } | { typed: Typed }
+export type Typed = { username?: string, password?: string, newPassword?: string }
+
+const formWith = (field: HTMLInputElement) => forms().find((form) => form.includes(field)) ?? []
+
+const offerIcon = async (field: HTMLInputElement) => {
+  if (!kinds(formWith(field).filter((other) => other.checkVisibility({ visibilityProperty: true }))).has(field)) return
+  const { icon } = await chrome.storage.local.get({ icon: true })
+  if (icon) showIcon(field)
+}
+
+const onFocus = (event: Event) => {
+  const [field, ...around] = event.composedPath()
+  // a move inside of a shadow root is not heard outside of it
+  for (const node of around) if (node instanceof ShadowRoot) node.addEventListener('focusin', onFocus)
+  if (isField(field)) void offerIcon(field)
+}
+
+const typed = new Set<HTMLInputElement>()
+
+const send = () => {
+  const last = [...typed].at(-1)
+  if (!last) return
+  const said = [...kinds(formWith(last).filter((field) => field.value))].filter(([field, kind]) => kind === 'username' || (kind !== 'code' && typed.has(field)))
+  if (said.some(([field]) => typed.has(field))) void chrome.runtime.sendMessage({ typed: Object.fromEntries(said.map(([field, kind]) => [kind, field.value])) })
+  typed.clear()
+}
+
+addEventListener('focusin', onFocus, true)
+addEventListener('input', (event) => {
+  const [field] = event.composedPath()
+  if (!isField(field)) return
+  typed.add(field)
+  if (!field.value) void offerIcon(field)
+}, true)
+addEventListener('click', (event) => {
+  if (!isField(event.composedPath()[0])) send()
+}, true)
+addEventListener('keydown', (event) => {
+  if (event.key === 'Enter') send()
+}, true)
+addEventListener('submit', send, true)
+addEventListener('pagehide', send)

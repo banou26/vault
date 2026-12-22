@@ -32,6 +32,7 @@ const extension = (browser: 'chrome' | 'firefox') => ({
         },
       },
     },
+    page: inPage('page/page.ts', 'page'),
     fill: inPage('page/fill.ts', 'fill'),
     carry: inPage('carry.ts', 'carry'),
   },

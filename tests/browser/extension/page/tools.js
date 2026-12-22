@@ -11,4 +11,5 @@ Object.assign(globalThis, {
   all,
   box,
   middle: (selector) => { const { left, top, width, height } = box(all(selector)[0]); return [left + width / 2, top + height / 2] },
+  icon: () => all('div').find(({ style }) => style.zIndex === '2147483647'),
 })

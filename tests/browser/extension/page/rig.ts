@@ -4,7 +4,7 @@ import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 
-import { test } from '@playwright/test'
+import { expect, test } from '@playwright/test'
 import { build } from 'vite-plus'
 
 import type { Seen } from '../../../../src/extension/page/tab'
@@ -21,8 +21,9 @@ const chromium = async (extension: string) => {
   const inside = await page('test.html')
   const web = await context.newPage()
   const tab: Tab = {
-    evaluate: (expression, host) => (host ? web.frames().find((frame) => new URL(frame.url()).hostname === host)! : web).evaluate(wrap(expression)),
-    go: (url) => web.goto(url, { waitUntil: 'commit' }),
+    evaluate: async (expression, host) => (host ? web.frames().find((frame) => frame.url().includes(`//${host}`))! : web).evaluate(wrap(expression)),
+    // again when it was cut off by a form on its way
+    go: (url) => expect(() => web.goto(url, { waitUntil: 'domcontentloaded' })).toPass(),
     press: (x, y) => web.mouse.click(x, y),
     key: (key) => web.keyboard.press(key),
   }
@@ -39,9 +40,9 @@ const firefox = async (extension: string) => {
   const tab: Tab = {
     evaluate: async (expression, host) => {
       const [{ children }] = (await send('browsingContext.getTree', { root: context })).contexts
-      return evaluate(host ? children.find(({ url }: { url: string }) => new URL(url).hostname === host).context : context, expression)
+      return evaluate(host ? children.find(({ url }: { url: string }) => url.includes(`//${host}`)).context : context, expression)
     },
-    go: (url) => send('browsingContext.navigate', { context, url, wait: 'none' }),
+    go: (url) => send('browsingContext.navigate', { context, url, wait: 'interactive' }),
     press: (x, y) => act('pointer', [{ type: 'pointerMove', x: Math.round(x), y: Math.round(y) }, { type: 'pointerDown', button: 0 }, { type: 'pointerUp', button: 0 }]),
     key: (key) => act('key', [{ type: 'keyDown', value: KEYS[key] ?? key }, { type: 'keyUp', value: KEYS[key] ?? key }]),
   }
@@ -52,7 +53,7 @@ const here = (name: string) => join(import.meta.dirname, name)
 const bundle = (input: string, outDir: string, name: string) =>
   build({ configFile: false, logLevel: 'error', build: { outDir, emptyOutDir: false, target: 'esnext', rolldownOptions: { input: here(input), output: { entryFileNames: name } } } })
 
-const STYLE = '<style>body { margin: 0; font: 15px system-ui } input { display: block; box-sizing: border-box; width: 260px; height: 38px; margin: 10px; padding: 0 12px } iframe { border: 0 }</style>'
+export const STYLE = '<style>body { margin: 0; font: 15px system-ui } input { display: block; box-sizing: border-box; width: 260px; height: 38px; margin: 10px; padding: 0 12px } iframe { border: 0 }</style>'
 
 /** Answers `/any/path?<html>` with that html, under every name. */
 const serve = async (folder: string) => {
@@ -70,9 +71,10 @@ const serve = async (folder: string) => {
   return { port: (server.address() as AddressInfo).port, stop: () => new Promise((done) => { server.close(done); server.closeAllConnections() }) }
 }
 
-/** The built extension, with a page that stands in for the popup. */
+/** The built extension, with the background of these tests and a page that stands in for the popup. */
 const extend = async (folder: string, browser: 'chrome' | 'firefox') => {
   await cp(resolve(`build/${browser}`), folder, { recursive: true })
+  await bundle('background.ts', folder, 'background.js')
   await bundle('popup.ts', folder, 'test.js')
   await writeFile(join(folder, 'test.html'), '<script type="module" src="test.js"></script>')
 }
@@ -88,7 +90,7 @@ const start = async (browser: 'chrome' | 'firefox') => {
   /** Presses the middle of an element. */
   const press = async (selector: string, host?: string) => {
     const [x, y] = await tab.evaluate(`middle(${JSON.stringify(selector)})`, host)
-    const [left, top] = host ? await tab.evaluate(`(({ left, top }) => [left, top])(box(all('iframe').find(({ src }) => new URL(src).hostname === '${host}')))`) : [0, 0]
+    const [left, top] = host ? await tab.evaluate(`(({ left, top }) => [left, top])(box(all('iframe[src*="//${host}"]')[0]))`) : [0, 0]
     await tab.press(left + x, top + y)
   }
   return {
@@ -96,15 +98,14 @@ const start = async (browser: 'chrome' | 'firefox') => {
     address,
     press,
     pressAt: tab.press,
-    open: async (html: string, options?: { host?: string, path?: string }) => {
-      await tab.go(address(html, options))
-      await tab.evaluate('new Promise((done) => document.readyState === "loading" ? addEventListener("DOMContentLoaded", done) : done())')
-    },
+    open: (html: string, options?: { host?: string, path?: string }) => tab.go(address(html, options)),
     type: async (text: string) => {
       for (const key of text) await tab.key(key)
     },
     look: (): Promise<Seen[]> => popup('await look(tab)'),
     fill: (seen: Seen, site: string, values: object): Promise<string[]> => popup(`await fill(...${JSON.stringify([seen, site, values])})`),
+    heard: () => inside('(await chrome.storage.session.get({ heard: [] })).heard'),
+    inside,
     close: async () => {
       await close()
       await stop()
