@@ -16,7 +16,8 @@ export const test = base.extend<{ quiet: void }>({
 })
 
 export const press = (page: Page, name: string) => page.getByRole('button', { name, exact: true }).click()
-export const fill = (page: Page, label: string, value: string) => page.getByLabel(label, { exact: true }).fill(value)
+export const field = (page: Page, label: string) => page.getByLabel(label, { exact: true })
+export const fill = (page: Page, label: string, value: string) => field(page, label).fill(value)
 export const title = (page: Page) => page.getByRole('heading', { level: 1 })
 export const search = (page: Page) => page.getByRole('searchbox', { name: 'Search' })
 export const names = (page: Page) => page.locator('.row b')
