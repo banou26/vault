@@ -172,7 +172,10 @@ for (const format of ['phone', 'website']) {
 
 test('an iPhone outside of its Home Screen', async ({ browser }) => {
   const context = await browser.newContext(formats.phone)
-  await context.addInitScript(() => Object.defineProperty(navigator, 'standalone', { value: false }))
+  await context.addInitScript(() => {
+    Object.defineProperty(navigator, 'standalone', { value: false })
+    CSS.supports = (name: string) => name === '-webkit-touch-callout'
+  })
   const page = await context.newPage()
   await page.goto(SITE)
   await expect(page.locator('body')).toHaveText('VaultAdd to Home Screen')
