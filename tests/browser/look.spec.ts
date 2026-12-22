@@ -169,6 +169,47 @@ for (const format of ['phone', 'website']) {
   })
 }
 
+/** How many pixels of two pictures differ clearly. */
+const changed = (page: Page, ...pictures: Buffer[]) =>
+  page.evaluate(async (pictures) => {
+    const [one, other] = await Promise.all(pictures.map(async (picture) => {
+      const bitmap = await createImageBitmap(new Blob([Uint8Array.fromBase64(picture)]))
+      const canvas = new OffscreenCanvas(bitmap.width, bitmap.height).getContext('2d')!
+      canvas.drawImage(bitmap, 0, 0)
+      return canvas.getImageData(0, 0, bitmap.width, bitmap.height).data
+    }))
+    return one!.filter((green, at) => at % 4 === 1 && Math.abs(green - other![at]!) > 64).length
+  }, pictures.map((picture) => picture.toString('base64')))
+
+test('one sees where the keyboard is', async ({ browser }) => {
+  const context = await browser.newContext(formats.popup)
+  const page = await context.newPage()
+  await stand(page, `${SCREENS}/?tab`)
+  await page.evaluate(() => standIn.vault.set('shop', { password: 'another one' }))
+  const seen: string[] = []
+  for (const [place, words] of [['', 'Bank'], ['#login/shop', 'Earlier'], ['#edit/new', 'Signs'], ['#settings', 'Lock after']]) {
+    await page.goto(`${SCREENS}/?tab${place}`)
+    await page.reload()
+    await expect(page.getByText(words!).first()).toBeVisible()
+    for (let presses = 0; presses < 12; presses += 1) {
+      await page.keyboard.press('Tab')
+      const [name, around] = await page.evaluate(() => {
+        const { outerHTML, offsetWidth, offsetHeight } = document.activeElement as HTMLElement
+        return [outerHTML.slice(0, 80), 2 * (offsetWidth + offsetHeight)] as const
+      })
+      // after the last one it leaves the page
+      if (name.startsWith('<body')) break
+      const on = await page.screenshot()
+      await page.evaluate(() => (document.activeElement as HTMLElement).blur())
+      // a line all around it, about as thick as a border: a pixel of the page has two on each side in a picture
+      expect.soft(await changed(page, on, await page.screenshot()), name).toBeGreaterThan(1.5 * 2 * around)
+      seen.push(name)
+    }
+  }
+  for (const kind of ['switch', 'checkbox', 'range', '<select', '<summary', '<textarea']) expect(seen.join('\n')).toContain(kind)
+  await context.close()
+})
+
 test('an iPhone outside of its Home Screen', async ({ browser }) => {
   const context = await browser.newContext(formats.phone)
   await context.addInitScript(() => {

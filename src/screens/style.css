@@ -29,6 +29,8 @@ svg {
   stroke-linejoin: round;
 }
 :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px }
+/* inside of what has no border, so that it never lies over a neighbour or beyond the window */
+main:focus-visible, .quiet:focus-visible, .icon:focus-visible { outline-offset: -2px }
 h1:focus { outline: none }
 .unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap }
 .secret { font-family: ui-monospace, Menlo, Consolas, monospace }
@@ -117,10 +119,10 @@ button, .button, .quiet {
 .quiet, .icon { min-width: 2.75rem; padding: 0 .5rem; border: 0; font-weight: 500 }
 [aria-disabled=true] { opacity: .5; cursor: default }
 @media (hover: hover) {
-  button:hover, .button:hover, .quiet:hover { background: var(--hold) }
+  button:hover, .button:hover, .quiet:hover, summary:hover { background: var(--hold) }
   .main:hover { background: color-mix(in srgb, var(--ink) 85%, var(--bg)) }
 }
-button:active, .button:active, .quiet:active { background: var(--hold) }
+button:active, .button:active, .quiet:active, summary:active { background: var(--hold) }
 .main:active { background: color-mix(in srgb, var(--ink) 75%, var(--bg)) }
 .button:has(:focus-visible) { outline: 2px solid var(--ink); outline-offset: 2px }
 .either { display: inline-grid; justify-items: end }
@@ -142,7 +144,7 @@ input:not([type=checkbox], [type=range]), .text {
   background: none;
 }
 input:not([type=checkbox], [type=range]), .text > * { padding: .6rem .75rem }
-input:focus-visible, textarea:focus-visible { outline-width: 1.5px; outline-offset: -1px }
+input:not([type=checkbox], [type=range]):focus-visible, textarea:focus-visible { outline-width: 1.5px; outline-offset: -1px }
 [type=search] { appearance: none }
 ::-webkit-search-cancel-button { filter: grayscale(1) }
 ::placeholder { color: var(--dim); opacity: 1 }
@@ -228,17 +230,19 @@ p.none, .none > p { color: var(--dim) }
 
 .values { padding: .5rem 0 }
 .value { display: flex; align-items: start; padding: .25rem .5rem .25rem 1rem }
-.value > div { flex: 1; min-width: 0; min-height: 2.75rem }
+.value > div { flex: 1; min-width: 0; min-height: 2.75rem; padding-right: .5rem }
 .value > div > span { display: block; overflow-wrap: anywhere; white-space: pre-wrap }
 .delete { margin: .5rem }
 .left { align-self: center; color: var(--dim); font-variant-numeric: tabular-nums }
+details { padding-block: .5rem; border-top: 1px solid var(--line) }
 summary {
   display: flex;
   align-items: center;
   gap: .5rem;
   min-height: 2.75rem;
-  padding-inline: 1rem;
-  border-top: 1px solid var(--line);
+  margin-inline: .5rem;
+  padding-inline: .5rem;
+  border-radius: 8px;
   font-weight: 600;
   cursor: pointer;
 }
@@ -248,7 +252,7 @@ summary > span { margin-left: auto; color: var(--dim); font-weight: 400 }
 
 .maker { display: flex; align-items: center; gap: .75rem }
 .maker > output { width: 1.5rem; font-variant-numeric: tabular-nums }
-.maker > input { flex: 1; min-width: 0 }
+.maker > input { flex: 1; min-width: 0; border-radius: 4px }
 fieldset { display: grid; gap: .75rem; padding-top: .75rem; border-top: 1px solid var(--line) }
 .more { display: flex; flex-wrap: wrap; margin-inline: -.5rem }
 .names { max-height: 16rem; overflow-y: auto; padding-block: .5rem; border-block: 1px solid var(--line) }
@@ -264,7 +268,7 @@ fieldset { display: grid; gap: .75rem; padding-top: .75rem; border-top: 1px soli
 .settings select {
   appearance: none;
   margin-right: -1.75rem;
-  padding: .5rem 1.75rem .5rem 0;
+  padding: .5rem 1.75rem .5rem .5rem;
   border: 0;
   border-radius: 8px;
   background: none;

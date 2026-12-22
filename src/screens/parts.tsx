@@ -128,7 +128,7 @@ export const Field = ({ label, beside, value, set, keyboard = false, type = 'tex
   const id = useId()
   const field = useKeyboard<HTMLInputElement>(keyboard)
   return (
-    <div class="field">
+    <div>
       <div class="label"><label for={id}>{label}</label>{beside}</div>
       <input {...others} type={type as 'text'} id={id} ref={field} value={value} onInput={({ currentTarget }) => set(currentTarget.value)} />
     </div>
@@ -148,7 +148,7 @@ export const Text = ({ label, beside, value, set, keyboard = false, secret = fal
   const id = useId()
   const field = useKeyboard<HTMLTextAreaElement>(keyboard)
   return (
-    <div class="field">
+    <div>
       <div class="label"><label for={id}>{label}</label>{beside}</div>
       <div class={secret ? 'text secret' : 'text'}>
         {/* the end keeps the last line open, also when it is empty */}

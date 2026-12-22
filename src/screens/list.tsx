@@ -54,10 +54,10 @@ export const List = () => {
     if (event.isComposing) return
     if (step) {
       event.preventDefault()
-      const all = [...main.current!.querySelectorAll('li')]
-      const at = all.findIndex((row) => row.contains(document.activeElement))
+      const lines = [...main.current!.querySelectorAll('li')]
+      const at = lines.findIndex((line) => line.contains(document.activeElement))
       const next = at < 0 && chosen ? 1 : at + step
-      ;(next < 0 ? search.current : all[next]?.querySelector('button'))?.focus()
+      ;(next < 0 ? search.current : lines[next]?.querySelector('button'))?.focus()
     } else if (event.key.length === 1 && event.key !== ' ' && !event.ctrlKey && !event.metaKey && !event.altKey) search.current!.focus()
   }
 
@@ -91,7 +91,6 @@ export const List = () => {
       </header>
       <main
         ref={main}
-        class="list"
         onKeyDown={walk}
         onScroll={({ currentTarget: { scrollTop, scrollHeight, clientHeight } }) => {
           list.current.top = scrollTop
