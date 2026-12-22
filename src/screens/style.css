@@ -8,16 +8,13 @@
   --hold: light-dark(#eceef1, #23282e);
   --digit: light-dark(#2a5cab, #82b1ff);
   --sign: light-dark(#b3261e, #ff8a80);
-  font: 93.75%/1.4 system-ui, sans-serif;
+  font: 100%/1.4 system-ui, sans-serif;
   background: var(--bg);
   color: var(--ink);
   accent-color: var(--ink);
   -webkit-text-size-adjust: 100%;
   -webkit-tap-highlight-color: transparent;
 }
-/* every size below is in rem, so this makes all of it larger for a finger. An iPhone zooms into a field with text under 16 pixels */
-@media (pointer: coarse) { :root { font-size: 106.25% } }
-
 *, ::before, ::after { box-sizing: border-box }
 body, h1, h2, p, ul, fieldset { margin: 0; padding: 0; border: 0 }
 ul { list-style: none }
@@ -47,7 +44,10 @@ h1:focus { outline: none }
   height: 100dvh;
   margin: auto;
   padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
+  font-size: .9375rem;
 }
+/* an iPhone zooms into a field with smaller text */
+@media (pointer: coarse) { .app { font-size: 1rem } }
 @media (min-width: 40rem) and (min-height: 32rem) {
   .app { height: min(100dvh - 4rem, 48rem); margin-top: 2rem; border: 1px solid var(--line); border-radius: 12px; overflow: clip }
 }
@@ -85,12 +85,12 @@ h1 {
   min-width: 0;
   padding-inline: .5rem;
   overflow: hidden;
-  font-size: 1.125rem;
+  font-size: 1.125em;
   font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-h2 { padding: 1rem 1rem .25rem; overflow: hidden; color: var(--dim); font-size: .875rem; font-weight: 400; text-overflow: ellipsis }
+h2 { padding: 1rem 1rem .25rem; overflow: hidden; color: var(--dim); font-size: .875em; font-weight: 400; text-overflow: ellipsis }
 
 /* what one can press */
 
@@ -111,7 +111,7 @@ button, .button, .quiet {
   cursor: pointer;
 }
 .main { border-color: var(--ink); background: var(--ink); color: var(--bg) }
-.quiet, .icon { min-width: 2.75rem; padding: 0 .5rem; border-color: transparent; font-weight: 500 }
+.quiet, .icon { min-width: 2.75rem; padding: 0 .5rem; border: 0; font-weight: 500 }
 [aria-disabled=true] { opacity: .5; cursor: default }
 @media (hover: hover) {
   button:hover, .button:hover, .quiet:hover { background: var(--hold) }
@@ -126,7 +126,7 @@ button:active, .button:active, .quiet:active { background: var(--hold) }
 
 /* fields */
 
-.label { color: var(--dim); font-size: .875rem }
+.label { color: var(--dim); font-size: .875em }
 div.label { display: flex; align-items: center; justify-content: space-between; min-height: 1.75rem }
 /* larger to a finger than it looks, and only upwards, where nothing else can be pressed */
 div.label > button { position: relative; min-height: 1.75rem; margin-right: -.5rem; color: var(--ink) }
@@ -185,7 +185,7 @@ form:not([role=search]), .stack { display: grid; gap: .75rem; padding: 1rem }
 .offer { display: grid; gap: .75rem; padding: 1rem }
 .offer > h1, .offer > .row { padding-inline: 0 }
 .front { display: grid; align-content: start; gap: .75rem; padding: 4rem 1.5rem 1rem }
-.front > h1 { padding: 0 0 1rem; font-size: 1.75rem }
+.front > h1 { padding: 0 0 1rem; font-size: 1.75em }
 .front > form { padding: 0 }
 .front > .quiet { color: var(--dim) }
 
@@ -197,14 +197,14 @@ li > .row ~ * { color: var(--dim) }
   flex-direction: column;
   align-items: stretch;
   min-width: 0;
-  min-height: 3.25rem;
+  min-height: 3rem;
   padding: .25rem .5rem;
   border: 0;
   text-align: start;
 }
 .row > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
 .row > b { font-weight: 600 }
-.row > span { color: var(--dim); font-size: .875rem; font-weight: 400 }
+.row > span { color: var(--dim); font-size: .875em; font-weight: 400 }
 section:first-child > h2 { padding-top: .75rem }
 section:first-child:not(:has(h2)), main > ul:first-child { padding-top: .5rem }
 /* the row is lit as a whole: under the mouse, for the keyboard, and when Enter in the search would take it */
@@ -214,7 +214,7 @@ section:first-child:not(:has(h2)), main > ul:first-child { padding-top: .5rem }
 .row:focus-visible { outline: none }
 li:has(> .row:focus-visible) { outline: 1.5px solid var(--ink); outline-offset: -1.5px }
 [role=search] { flex: 1 }
-.line { color: var(--dim); font-size: .875rem }
+.line { color: var(--dim); font-size: .875em }
 .line > span { flex: 1 }
 .line > button { margin-right: -.5rem; color: var(--ink) }
 .none { padding-top: 3rem; text-align: center }
