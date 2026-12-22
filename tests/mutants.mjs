@@ -103,6 +103,9 @@ const mutants = [
   ['a short password never ends', 'maker', 'length: length > kinds.length ? length : kinds.length', 'length'],
   ['a common password in capitals will do', 'maker', '.toLowerCase()', ''],
   ['a short main password will do', 'maker', '.length < 12', '.length < 11'],
+  ['what was saved for https is filled on http', 'site', "saved?.protocol === 'http:' && page.protocol === 'https:' &&", ''],
+  ['another port is the same place', 'site', 'saved.host === page.host', 'saved.hostname === page.hostname'],
+  ['another host on http is near', 'site', "page.protocol === 'https:' && sites", 'sites'],
 ]
 
 const [suite = 'tests/unit'] = process.argv.slice(2)
