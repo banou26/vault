@@ -29,13 +29,15 @@ inBoth((rig) => {
 
   const ways: Record<string, [html: string, send?: (page: Rig) => Promise<unknown>]> = {
     'by its button': [form, (page) => page.press('button')],
-    'by Enter': [form, (page) => page.key('Enter')],
-    'by the page itself': [form.replace('type="password"', 'type="password" oninput="if (value === \'secret\') form.requestSubmit()"')],
+    'by Enter': ['<input name="email"><input type="password" onkeydown="if (event.key === \'Enter\') document.body.replaceChildren()">', (page) => page.key('Enter')],
+    'by the page itself': [form.replace('<form', '<form onsubmit="event.preventDefault(); this.remove()"').replace('type="password"', 'type="password" oninput="if (value === \'secret\') form.requestSubmit()"')],
     'by a button that takes the form away': [form.replace('<button', '<button type="button" onclick="form.remove()"'), (page) => page.press('button')],
     'by what only looks like a button': ['<input name="email"><input type="password"><div onclick="document.body.replaceChildren()">Sign in</div>', (page) => page.press('div')],
     'by going away': [form, (page) => page.open('')],
     'in a shadow root': [`<div><template shadowrootmode="open">${form}</template></div>`, (page) => page.press('button')],
     'beside decoys': [form.replace('<form', '<form><div hidden><input name="user"><input type="password" class="no"></div'), (page) => page.key('Enter')],
+    'after something else': [form.replace('<button', '<textarea></textarea><button'), async (page) => { await page.key('Tab'); await page.type('hello'); await page.press('button') }],
+    'in a page that lets nobody listen': [`${form}<script>for (const name of ['input', 'click', 'submit']) addEventListener(name, (event) => event.stopImmediatePropagation(), true)</script>`, (page) => page.press('button')],
   }
   for (const [way, [html, send]] of Object.entries(ways)) {
     test(`a sign-in, once, ${way}`, async () => {
@@ -119,7 +121,7 @@ inBoth((rig) => {
 
   test('no password that the page put there itself', async () => {
     const page = rig()
-    await page.open('<form onsubmit="return false"><input name="network"><input type="password" value="secret"><button>Save</button></form>')
+    await page.open('<form onsubmit="return false"><input name="network"><input type="password" value="secret"><button>Save</button></form><script>all("[type=password]")[0].dispatchEvent(new Event("input", { bubbles: true }))</script>')
     await page.press('button')
     await type(page, { input: 'home' })
     await page.press('button')

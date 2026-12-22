@@ -35,7 +35,8 @@ const send = () => {
 addEventListener('focusin', onFocus, true)
 addEventListener('input', (event) => {
   const [field] = event.composedPath()
-  if (!isField(field)) return
+  // a page can say this too, of what it put there itself
+  if (!event.isTrusted || !isField(field)) return
   typed.add(field)
   if (!field.value) void getReady(field)
 }, true)
