@@ -22,6 +22,8 @@ npm run gate     # every check, what GitHub runs
 To try the extension, run `npm run build`. In Chrome, open `chrome://extensions`, turn on Developer mode and load `build/chrome`. In Firefox, open
 `about:debugging#/runtime/this-firefox` and load `build/firefox/manifest.json`.
 
+[The vault file](./docs/format.md) is described for other programs.
+
 Nothing here is published by a push.
 
 ## License

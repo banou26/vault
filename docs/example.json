@@ -1,0 +1,202 @@
+{
+  "password": "orbit velvet canyon ladder mosaic thunder",
+  "format": 1,
+  "stamp": [
+    1797939663970,
+    "1dca29fc"
+  ],
+  "key": "17f5a8970f4f3e0082671162c96a2d76c45acaafd1882189f3bd6d544bc39689",
+  "body": {
+    "items": {
+      "1dd88c4b525e1398": {
+        "fields": {
+          "extra": [
+            [
+              [
+                {
+                  "name": "Number",
+                  "value": "4242 4242 4242 4242",
+                  "hidden": true
+                },
+                {
+                  "name": "Expires",
+                  "value": "04/2030",
+                  "hidden": false
+                }
+              ],
+              [
+                1797939483970,
+                "1dca29fc"
+              ]
+            ]
+          ],
+          "folder": [
+            [
+              "Money",
+              [
+                1797939483970,
+                "1dca29fc"
+              ]
+            ]
+          ],
+          "name": [
+            [
+              "Card",
+              [
+                1797939483970,
+                "1dca29fc"
+              ]
+            ]
+          ]
+        }
+      },
+      "4714eb8e309ba96b": {
+        "fields": {
+          "favourite": [
+            [
+              true,
+              [
+                1797939423970,
+                "1dca29fc"
+              ]
+            ]
+          ],
+          "name": [
+            [
+              "Wi-Fi",
+              [
+                1797939423970,
+                "1dca29fc"
+              ]
+            ]
+          ],
+          "notes": [
+            [
+              "Network: home\nPassword: café crème",
+              [
+                1797939423970,
+                "1dca29fc"
+              ]
+            ]
+          ]
+        }
+      },
+      "5d68b4cb16cff257": {
+        "fields": {
+          "name": [
+            [
+              "Old shop",
+              [
+                1797939543970,
+                "1dca29fc"
+              ]
+            ]
+          ],
+          "password": [
+            [
+              "no longer needed",
+              [
+                1797939543970,
+                "1dca29fc"
+              ]
+            ]
+          ],
+          "username": [
+            [
+              "someone",
+              [
+                1797939543970,
+                "1dca29fc"
+              ]
+            ]
+          ]
+        },
+        "gone": {
+          "name": [
+            1797939543970,
+            "1dca29fc"
+          ],
+          "password": [
+            1797939543970,
+            "1dca29fc"
+          ],
+          "username": [
+            1797939543970,
+            "1dca29fc"
+          ]
+        }
+      },
+      "82d33102d9d5edd0": {
+        "fields": {
+          "code": [
+            [
+              "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ",
+              [
+                1797939303970,
+                "1dca29fc"
+              ]
+            ]
+          ],
+          "name": [
+            [
+              "Bank",
+              [
+                1797939303970,
+                "1dca29fc"
+              ]
+            ]
+          ],
+          "password": [
+            [
+              "second password",
+              [
+                1797939363970,
+                "1dca29fc"
+              ]
+            ],
+            [
+              "first password",
+              [
+                1797939303970,
+                "1dca29fc"
+              ]
+            ]
+          ],
+          "sites": [
+            [
+              [
+                "https://bank.example"
+              ],
+              [
+                1797939303970,
+                "1dca29fc"
+              ]
+            ]
+          ],
+          "username": [
+            [
+              "someone@example.com",
+              [
+                1797939303970,
+                "1dca29fc"
+              ]
+            ]
+          ]
+        }
+      },
+      "f35cb37dd2e5890c": {
+        "fields": {},
+        "erased": {
+          "name": [
+            1797939603970,
+            "1dca29fc"
+          ],
+          "password": [
+            1797939603970,
+            "1dca29fc"
+          ]
+        }
+      }
+    }
+  }
+}

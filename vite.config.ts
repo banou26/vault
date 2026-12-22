@@ -40,6 +40,6 @@ export default defineConfig(({ mode }) => {
         },
       },
     ],
-    test: { root: path('.'), include: ['tests/unit/**/*.test.ts'] },
+    test: { root: path('.'), include: ['tests/{unit,lives}/**/*.test.ts'] },
   }
 })

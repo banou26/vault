@@ -10,11 +10,14 @@
     "type-check": "tsc --noEmit",
     "lint": "vp lint src tests",
     "test": "vp test run tests/unit",
+    "test:lives": "vp test run tests/lives",
+    "test:mutants": "node tests/mutants.mjs",
     "build": "vp build && vp build --mode chrome && vp build --mode firefox",
     "test:browser": "playwright test",
-    "gate": "npm run type-check && npm run lint && npm test && npm run build && npm run test:browser"
+    "gate": "npm run type-check && npm run lint && npm test && npm run test:lives && npm run test:mutants && npm run build && npm run test:browser"
   },
   "dependencies": {
+    "@noble/hashes": "2.5.1",
     "preact": "11.3.0"
   },
   "devDependencies": {
