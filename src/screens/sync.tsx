@@ -50,17 +50,20 @@ export const Line = ({ said }: { said?: string }) => {
   )
 }
 
+/** FKN's own page for it. */
+const RECOVERY = 'https://fkn.app/account/security/encryption'
+
 export const Sync = () => {
   const { shared } = useHere().status
   const { text, button, press, connect, runs } = useLine()
-  const isFirst = button === 'Sync'
+  const [name, act] = button === 'Sync' ? ['Sign in to FKN', connect] : [button, press]
   return (
     <Screen title="Sync" back={back}>
       <div class="stack">
         <p role="status">{text}</p>
-        {button && <button type="button" class="main" aria-disabled={runs} onClick={isFirst ? connect : press}>{isFirst ? 'Sign in to FKN' : button}</button>}
-        {shared && <a class="button" href="https://fkn.app/account/security/encryption" target="_blank" rel="noreferrer">Save a recovery code for FKN</a>}
-        <button type="button" class={button ? undefined : 'main'} onClick={() => back()}>{shared ? 'Done' : 'Not now'}</button>
+        {name && <button type="button" class="main" aria-disabled={runs} onClick={act}>{name}</button>}
+        {shared && <a class="button" href={RECOVERY} target="_blank" rel="noreferrer">Save a recovery code for FKN</a>}
+        <button type="button" class={name ? undefined : 'main'} onClick={() => back()}>{shared ? 'Done' : 'Not now'}</button>
       </div>
     </Screen>
   )

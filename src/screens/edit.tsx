@@ -38,9 +38,12 @@ export const Edit = ({ id, item }: { id: string, item?: Item }) => {
     show(next)
     keep(next)
   }
-  const grow = (to: Partial<Login>) => {
-    setGrows(true)
-    set(to)
+  const plus = (name: string, to: Partial<Login>) => {
+    const grow = () => {
+      setGrows(true)
+      set(to)
+    }
+    return <button type="button" class="quiet" onClick={grow}>+ {name}</button>
   }
   // its password may be in use before anything else is typed
   useLayoutEffect(() => {
@@ -113,29 +116,33 @@ export const Edit = ({ id, item }: { id: string, item?: Item }) => {
           </div>
         )}
         {sites.map((site, at) => (
-          <Field key={at} label="Website" inputmode="url" autocapitalize="off" value={site} set={(site) => set({ sites: sites.with(at, site) })} keyboard={grows} />
+          <Field
+            key={at}
+            label="Website"
+            inputmode="url"
+            autocapitalize="off"
+            value={site}
+            set={(site) => set({ sites: sites.with(at, site) })}
+            keyboard={grows}
+          />
         ))}
         {after.code !== undefined && <Text label="Code" secret value={after.code} set={(code) => set({ code })} keyboard={grows} />}
         {after.notes !== undefined && <Text label="Note" value={after.notes} set={(notes) => set({ notes })} keyboard={grows} />}
         {lines.map((line, at) => {
           const change = (to: Partial<typeof line>) => set({ lines: lines.with(at, { ...line, ...to }) })
+          const hides = <input type="checkbox" checked={line.hidden} onChange={() => change({ hidden: !line.hidden })} />
           return (
             <fieldset key={line.id}>
               <Field label="Name" value={line.name} set={(name) => change({ name })} keyboard={grows} />
-              <Text
-                label="Value"
-                value={line.value}
-                set={(value) => change({ value })}
-                beside={<label class="check"><input type="checkbox" checked={line.hidden} onChange={() => change({ hidden: !line.hidden })} />Hidden</label>}
-              />
+              <Text label="Value" value={line.value} set={(value) => change({ value })} beside={<label class="check">{hides}Hidden</label>} />
             </fieldset>
           )
         })}
         <div class="more">
-          <button type="button" class="quiet" onClick={() => grow({ sites: [...sites, ''] })}>+ Website</button>
-          {after.code === undefined && <button type="button" class="quiet" onClick={() => grow({ code: '' })}>+ Code</button>}
-          {after.notes === undefined && <button type="button" class="quiet" onClick={() => grow({ notes: '' })}>+ Note</button>}
-          <button type="button" class="quiet" onClick={() => grow({ lines: [...lines, { id: newLineId(), name: '', value: '', hidden: false }] })}>+ Line</button>
+          {plus('Website', { sites: [...sites, ''] })}
+          {after.code === undefined && plus('Code', { code: '' })}
+          {after.notes === undefined && plus('Note', { notes: '' })}
+          {plus('Line', { lines: [...lines, { id: newLineId(), name: '', value: '', hidden: false }] })}
         </div>
       </form>
     </Screen>

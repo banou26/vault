@@ -20,6 +20,10 @@ const Go = ({ to, children }: { to: string, children: ComponentChildren }) => {
   return <li><button type="button" onClick={() => go(to)}>{children}<Icon of="next" /></button></li>
 }
 
+const Switch = ({ name, isOn, turn }: { name: string, isOn: boolean, turn: () => void }) => (
+  <li><label>{name}<input type="checkbox" role="switch" checked={isOn} onChange={turn} /></label></li>
+)
+
 export const Settings = () => {
   const { host, status, items } = useHere()
   const { vault, steps } = host
@@ -31,6 +35,7 @@ export const Settings = () => {
   if (!choices) return <Screen title="Settings" back={back}>{null}</Screen>
 
   const write = (change: Partial<Choices>) => run(() => host.settings.write(change).finally(read))
+  const save = async () => download(`vault-${today()}.vault`, (await vault.backup())!)
   const deleted = items.filter(({ deleted }) => deleted).length
   return (
     <Screen title="Settings" back={back} foot={said && <p class="refusal" role="alert">{said}</p>}>
@@ -54,12 +59,17 @@ export const Settings = () => {
         </li>
         {steps && (
           <>
-            <li><label>Icon in login fields<input type="checkbox" role="switch" checked={choices.icon} onChange={() => write({ icon: !choices.icon })} /></label></li>
-            <li><label>Offer to save<input type="checkbox" role="switch" checked={choices.offers} onChange={() => write({ offers: !choices.offers })} /></label></li>
+            <Switch name="Icon in login fields" isOn={choices.icon} turn={() => write({ icon: !choices.icon })} />
+            <Switch name="Offer to save" isOn={choices.offers} turn={() => write({ offers: !choices.offers })} />
             {choices.never.map((site) => {
               const name = site.replace(/^https?:\/\//, '')
               const remove = () => write({ never: choices.never.filter((other) => other !== site) })
-              return <li key={site}><div>Never on {name}</div><button type="button" class="quiet" onClick={remove}>Remove<span class="unseen"> {name}</span></button></li>
+              return (
+                <li key={site}>
+                  <div>Never on {name}</div>
+                  <button type="button" class="quiet" onClick={remove}>Remove<span class="unseen"> {name}</span></button>
+                </li>
+              )
             })}
           </>
         )}
@@ -67,7 +77,7 @@ export const Settings = () => {
       <ul class="settings">
         <Go to="import">Import</Go>
         <li><button type="button" onClick={() => setAsks('export')}>Export</button></li>
-        <li><button type="button" onClick={() => run(async () => download(`vault-${today()}.vault`, (await vault.backup())!))}>Save a backup</button></li>
+        <li><button type="button" onClick={() => run(save)}>Save a backup</button></li>
         <Go to="deleted">Deleted{deleted > 0 && <span>{deleted}</span>}</Go>
         <li><button type="button" onClick={() => setAsks('remove')}>Remove from this device</button></li>
       </ul>
@@ -160,6 +170,7 @@ export const Deleted = () => {
     await work
     await refresh()
   }
+  const restore = (id: string) => run(() => change(vault.restore(id)))
   return (
     <Screen title="Deleted" back={up} foot={said && <p class="refusal" role="alert">{said}</p>}>
       {!deleted.length && <p class="none">Nothing deleted</p>}
@@ -167,7 +178,7 @@ export const Deleted = () => {
         {deleted.map((item) => (
           <li key={item.id}>
             <div class="row"><b>{item.name}</b><span>{item.login.username}</span></div>
-            <button type="button" class="quiet" onClick={() => run(() => change(vault.restore(item.id)))}>Restore<span class="unseen"> {item.name}</span></button>
+            <button type="button" class="quiet" onClick={() => restore(item.id)}>Restore<span class="unseen"> {item.name}</span></button>
             <button type="button" class="quiet" onClick={() => setErases(item)}>Erase<span class="unseen"> {item.name}</span></button>
           </li>
         ))}
@@ -192,7 +203,9 @@ export const Ready = () => {
   return (
     <Screen title="Vault">
       <ul class="settings">
-        {steps.map(({ name, start }) => <li key={name}>{start ? <button type="button" onClick={() => run(start)}>{name}<Icon of="next" /></button> : <div>{name}</div>}</li>)}
+        {steps.map(({ name, start }) => (
+          <li key={name}>{start ? <button type="button" onClick={() => run(start)}>{name}<Icon of="next" /></button> : <div>{name}</div>}</li>
+        ))}
         <Go to="import">Import</Go>
         {!status.shared && <Go to="sync">Sync</Go>}
       </ul>

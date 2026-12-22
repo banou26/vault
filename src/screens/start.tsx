@@ -25,7 +25,12 @@ export const NewPassword = ({ button, save }: { button: string, save: (password:
     setPassword(await sixWords())
     setMade(true)
   }
-  const field = { label: 'Main password', beside: <button type="button" class="quiet" onClick={suggest}>Suggest</button>, value: password, set: setPassword }
+  const field = {
+    label: 'Main password',
+    beside: <button type="button" class="quiet" onClick={suggest}>Suggest</button>,
+    value: password,
+    set: setPassword,
+  }
   return (
     <Form
       button={button}

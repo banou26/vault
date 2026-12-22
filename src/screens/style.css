@@ -21,7 +21,16 @@
 *, ::before, ::after { box-sizing: border-box }
 body, h1, h2, p, ul, fieldset { margin: 0; padding: 0; border: 0 }
 ul { list-style: none }
-svg { flex: none; width: 1.25rem; height: 1.25rem; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round }
+svg {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
 :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px }
 h1:focus { outline: none }
 .unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap }
@@ -55,10 +64,32 @@ header > .main { margin-right: .5rem }
 header:has(> .quiet + h1) { display: grid; grid-template-columns: 1fr auto 1fr; justify-items: start }
 header > .quiet + h1 + * { justify-self: end }
 /* as high without a button as with one */
-footer { gap: .5rem; min-height: calc(3.75rem + 1px); padding: .5rem 1rem; padding-bottom: max(.5rem, env(safe-area-inset-bottom)); border-top: 1px solid var(--line) }
+footer {
+  gap: .5rem;
+  min-height: calc(3.75rem + 1px);
+  padding: .5rem 1rem;
+  padding-bottom: max(.5rem, env(safe-area-inset-bottom));
+  border-top: 1px solid var(--line);
+}
 footer > .main { flex: 1 }
-main { flex: 1; overflow-y: auto; padding-bottom: max(1rem, env(safe-area-inset-bottom)); overscroll-behavior: contain; scrollbar-gutter: stable; scrollbar-width: thin }
-h1 { flex: 1; min-width: 0; padding-inline: .5rem; overflow: hidden; font-size: 1.125rem; font-weight: 600; text-overflow: ellipsis; white-space: nowrap }
+main {
+  flex: 1;
+  overflow-y: auto;
+  padding-bottom: max(1rem, env(safe-area-inset-bottom));
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+}
+h1 {
+  flex: 1;
+  min-width: 0;
+  padding-inline: .5rem;
+  overflow: hidden;
+  font-size: 1.125rem;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 h2 { padding: 1rem 1rem .25rem; overflow: hidden; color: var(--dim); font-size: .875rem; font-weight: 400; text-overflow: ellipsis }
 
 /* what one can press */
@@ -100,7 +131,13 @@ div.label { display: flex; align-items: center; justify-content: space-between; 
 /* larger to a finger than it looks, and only upwards, where nothing else can be pressed */
 div.label > button { position: relative; min-height: 1.75rem; margin-right: -.5rem; color: var(--ink) }
 div.label > button::before { content: ''; position: absolute; inset: -1rem 0 0 }
-input:not([type=checkbox], [type=range]), .text { width: 100%; min-height: 2.75rem; border: 1px solid var(--edge); border-radius: 8px; background: none }
+input:not([type=checkbox], [type=range]), .text {
+  width: 100%;
+  min-height: 2.75rem;
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+  background: none;
+}
 input:not([type=checkbox], [type=range]), .text > * { padding: .6rem .75rem }
 input:focus-visible, textarea:focus-visible { outline-width: 1.5px; outline-offset: -1px }
 [type=search] { appearance: none }
@@ -119,8 +156,24 @@ input:focus-visible, textarea:focus-visible { outline-width: 1.5px; outline-offs
 .check { display: inline-flex; align-items: center; gap: .5rem; color: var(--ink) }
 .maker > .check { min-height: 2.75rem }
 [type=checkbox] { width: 1.125rem; height: 1.125rem; margin: 0 }
-[role=switch] { position: relative; appearance: none; width: 2.25rem; height: 1.375rem; border-radius: 1rem; background: var(--edge); cursor: pointer }
-[role=switch]::before { content: ''; position: absolute; inset: .1875rem auto auto .1875rem; width: 1rem; height: 1rem; border-radius: 50%; background: var(--bg) }
+[role=switch] {
+  position: relative;
+  appearance: none;
+  width: 2.25rem;
+  height: 1.375rem;
+  border-radius: 1rem;
+  background: var(--edge);
+  cursor: pointer;
+}
+[role=switch]::before {
+  content: '';
+  position: absolute;
+  inset: .1875rem auto auto .1875rem;
+  width: 1rem;
+  height: 1rem;
+  border-radius: 50%;
+  background: var(--bg);
+}
 [role=switch]:checked { background: var(--ink) }
 [role=switch]:checked::before { inset: .1875rem .1875rem auto auto }
 
@@ -138,7 +191,17 @@ form:not([role=search]), .stack { display: grid; gap: .75rem; padding: 1rem }
 
 li { display: flex; align-items: center; margin-inline: .5rem; border-radius: 8px }
 li > .row ~ * { color: var(--dim) }
-.row { display: flex; flex: 1; flex-direction: column; align-items: stretch; min-width: 0; min-height: 3.25rem; padding: .25rem .5rem; border: 0; text-align: start }
+.row {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: stretch;
+  min-width: 0;
+  min-height: 3.25rem;
+  padding: .25rem .5rem;
+  border: 0;
+  text-align: start;
+}
 .row > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
 .row > b { font-weight: 600 }
 .row > span { color: var(--dim); font-size: .875rem; font-weight: 400 }
@@ -163,7 +226,16 @@ p.none, .none > p { color: var(--dim) }
 .value > div > span { display: block; overflow-wrap: anywhere; white-space: pre-wrap }
 .delete { margin: .5rem }
 .left { align-self: center; color: var(--dim); font-variant-numeric: tabular-nums }
-summary { display: flex; align-items: center; gap: .5rem; min-height: 2.75rem; padding-inline: 1rem; border-top: 1px solid var(--line); font-weight: 600; cursor: pointer }
+summary {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  min-height: 2.75rem;
+  padding-inline: 1rem;
+  border-top: 1px solid var(--line);
+  font-weight: 600;
+  cursor: pointer;
+}
 summary::-webkit-details-marker { display: none }
 summary > span { margin-left: auto; color: var(--dim); font-weight: 400 }
 [open] > summary > svg { rotate: 90deg }
@@ -183,9 +255,24 @@ fieldset { display: grid; gap: .75rem; padding-top: .75rem; border-top: 1px soli
 .settings > li > * > :nth-child(1) { margin-left: auto }
 .settings span, .settings select { color: var(--dim); font-weight: 400 }
 /* the arrow of the other rows, over a list that opens wherever one presses it */
-.settings select { appearance: none; margin-right: -1.75rem; padding: .5rem 1.75rem .5rem 0; border: 0; border-radius: 8px; background: none; text-align: end }
+.settings select {
+  appearance: none;
+  margin-right: -1.75rem;
+  padding: .5rem 1.75rem .5rem 0;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  text-align: end;
+}
 .settings select + svg { pointer-events: none }
 
-dialog { width: min(20rem, 100% - 2rem); padding: 1.25rem; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); color: var(--ink) }
+dialog {
+  width: min(20rem, 100% - 2rem);
+  padding: 1.25rem;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--bg);
+  color: var(--ink);
+}
 dialog::backdrop { background: rgb(0 0 0 / .4) }
 .two { display: grid; grid-auto-columns: 1fr; grid-auto-flow: column; gap: .75rem }

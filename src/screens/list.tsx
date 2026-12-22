@@ -6,7 +6,7 @@ import { type Item, plain, useHere } from './here'
 import { Copy, Icon } from './parts'
 import { Line } from './sync'
 
-/** More than any screen shows. The next ones come when somebody scrolls that far. */
+/** More than any screen shows. The next ones come when somebody scrolls that far. All 3,000 at once would hold up a letter in the search for 0.2 s. */
 export const ROWS = 100
 
 const GROUPS = ['here', 'near', 'other'] as const
@@ -132,7 +132,9 @@ const Row = ({ item: { id, name, login }, chosen, near, press }: { item: Item, c
       </button>
       {login.password && <Copy text={login.password} of={name} />}
       {/* where a press fills, this is the way to see the login */}
-      {!!page?.kinds.length && <button type="button" class="icon" aria-label={`Show ${name}`} onClick={() => go(`login/${id}`)}><Icon of="next" /></button>}
+      {!!page?.kinds.length && (
+        <button type="button" class="icon" aria-label={`Show ${name}`} onClick={() => go(`login/${id}`)}><Icon of="next" /></button>
+      )}
     </li>
   )
 }

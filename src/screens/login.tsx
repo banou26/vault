@@ -23,11 +23,14 @@ const Value = ({ label, text, shows = text, hidden = false, isCode = false, more
     <div class="value">
       <div>
         <span class="label">{label}</span>
-        {!hidden && <span class={isCode ? 'secret' : ''}>{shows}</span>}
-        {hidden && <span class="secret">{isOpen ? <Coloured text={text} /> : <span aria-hidden="true">••••••••••••</span>}</span>}
+        <span class={hidden || isCode ? 'secret' : ''}>
+          {!hidden ? shows : isOpen ? <Coloured text={text} /> : <span aria-hidden="true">••••••••••••</span>}
+        </span>
       </div>
       {hidden && (
-        <button type="button" class="quiet" onClick={() => setOpen(!isOpen)}><Either words={['Show', 'Hide']} other={isOpen} /><span class="unseen"> {label}</span></button>
+        <button type="button" class="quiet" onClick={() => setOpen(!isOpen)}>
+          <Either words={['Show', 'Hide']} other={isOpen} /><span class="unseen"> {label}</span>
+        </button>
       )}
       {more}
       <Copy text={text} of={label} />
@@ -55,9 +58,10 @@ const shortOf = (address: string) => address.replace(/^https:\/\//, '').replace(
 const LABELS: Record<string, string> = { name: 'Name', username: 'Username', password: 'Password', code: 'Code', notes: 'Note' }
 
 const Before = ({ field, value, at }: Awaited<ReturnType<Vault['earlier']>>[number]) => {
-  const line = field.startsWith('line ') && (value as Line)
-  const label = `${line ? line.name : LABELS[field]}, ${dayOf(at)}`
-  return line ? <Value label={label} text={line.value} hidden={line.hidden} /> : <Value label={label} text={value as string} hidden={['password', 'code'].includes(field)} />
+  const line = field.startsWith('line ') ?
+    (value as Line) :
+    { name: LABELS[field], value: value as string, hidden: ['password', 'code'].includes(field) }
+  return <Value label={`${line.name}, ${dayOf(at)}`} text={line.value} hidden={line.hidden} />
 }
 
 export const Login = ({ item }: { item: Item }) => {

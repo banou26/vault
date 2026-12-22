@@ -8,7 +8,13 @@ const ICONS = {
   back: <path d="M12 4 6 10l6 6" />,
   next: <path d="m8 4 6 6-6 6" />,
   plus: <path d="M10 4v12M4 10h12" />,
-  settings: <><circle cx="10" cy="10" r="7.5" stroke-width="1.6" stroke-dasharray="2.62 3.27" stroke-linecap="butt" /><circle cx="10" cy="10" r="6" /><circle cx="10" cy="10" r="2.25" /></>,
+  settings: (
+    <>
+      <circle cx="10" cy="10" r="7.5" stroke-width="1.6" stroke-dasharray="2.62 3.27" stroke-linecap="butt" />
+      <circle cx="10" cy="10" r="6" />
+      <circle cx="10" cy="10" r="2.25" />
+    </>
+  ),
 }
 
 export const Icon = ({ of }: { of: keyof typeof ICONS }) => <svg viewBox="0 0 20 20" aria-hidden="true">{ICONS[of]}</svg>
