@@ -6,9 +6,9 @@ const TYPES = ['text', 'email', 'tel', 'number', 'password']
 // how a field calls itself
 const USERNAME = /user|member|account|log.?in|mail|phone|mobile|identi|\btel\b/i
 const CODE = /one.?time|\bt?otp|\b2fa|\bmfa|two.?factor|(verif|authenti).{0,12}(code|token)/i
-const OTHER = /search|(first|last|given|family|sur).?name|\bcc-|cvv|cvc|csc|security.?code|ssn|social.?sec/i
+const OTHER = /search|(first|last|given|family|sur).?name|\bcc-|cvv|cvc|csc|security.?code|\bssn|social.?sec/i
 // how a form or a page calls itself
-const SIGN_IN = /user.?(name|id)|log.?[io]n|sign.?in|identi|password|\baccounts?\b|\bauth(?!or\b)|\bsso\b/i
+const SIGN_IN = /user.?(name|id)|log[ _-]?[io]n|\bsign[ _-]?in|identi|password|\baccounts?\b|\bauth(?!ors?\b)|\bsso\b/i
 const NEWS = /news|subscri/i
 
 export const isField = (node: unknown): node is HTMLInputElement => node instanceof HTMLInputElement && TYPES.includes(node.type)
@@ -41,7 +41,7 @@ const isToSignIn = (field: HTMLInputElement) => {
 
 /** What the fields of one form are for. The caller leaves out those that do not count, such as decoys. */
 export const kinds = (all: HTMLInputElement[]) => {
-  const fields = all.filter((field) => !OTHER.test(wordsOf(field)))
+  const fields = all.filter((field) => CODE.test(wordsOf(field)) || !OTHER.test(wordsOf(field)))
   const boxes = fields.filter((field) => field.maxLength === 1)
   const codes = fields.filter((field) => (boxes.length > 3 && boxes.includes(field)) || (field.type !== 'email' && CODE.test(wordsOf(field))))
 
@@ -55,7 +55,7 @@ export const kinds = (all: HTMLInputElement[]) => {
   const likely = texts.filter((field) => USERNAME.test(wordsOf(field)))
   const isBefore = (field: HTMLInputElement) => fields.indexOf(field) < fields.indexOf(passwords[0]!)
   const username =
-    texts.find((field) => /\b(username|webauthn)\b/.test(field.getAttribute('autocomplete') ?? '')) ??
+    texts.find((field) => /user.?name|webauthn/i.test(wordsOf(field))) ??
     likely.findLast(isBefore) ??
     texts.findLast((field) => isBefore(field) && closest(field, 'form')) ??
     likely.find((field) => fields.length === 1 && isToSignIn(field))
