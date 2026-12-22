@@ -17,8 +17,8 @@ inBoth((rig) => {
     await rig().ask('create', PASSWORD)
   })
 
-  const signIn = async (html = form, texts = { '[name=email]': 'ada', '[type=password]': 'secret' }) => {
-    const page = await rig().visit(html)
+  const signIn = async (html = form, texts = { '[name=email]': 'ada', '[type=password]': 'secret' }, host = 'shop.example') => {
+    const page = await rig().visit(html, { host })
     await page.fill(texts)
     await page.press('button')
     return page
@@ -95,23 +95,25 @@ inBoth((rig) => {
     expect(await own.text()).not.toContain('Save this login?')
   })
 
-  test('none where the person switched them off', async () => {
+  test('none for the vault itself, and none where the person switched them off', async () => {
     const { popup, inside } = rig()
-    await inside('chrome.storage.local.set({ offers: false })')
-    const page = await signIn()
-    await expect.poll(page.text).toContain('Welcome')
-    await wait(4000)
-    expect([await popup.isOpen(), await page.badge(), await waiting(rig())]).toEqual([false, '', []])
+    for (const host of ['vault.fkn.app', 'shop.example']) {
+      const page = await signIn(form, undefined, host)
+      await expect.poll(page.text).toContain('Welcome')
+      await wait(4000)
+      expect([await popup.isOpen(), await page.badge(), await waiting(rig())], host).toEqual([false, '', []])
+      await inside('chrome.storage.local.set({ offers: false })')
+    }
   })
 
   test('two tabs have one each, and it opens only over its own', async () => {
-    const { popup, inside } = rig()
+    const { popup } = rig()
     const both = [await signIn(form, { '[name=email]': 'ada', '[type=password]': 'first' }), await signIn(form, { '[name=email]': 'eve', '[type=password]': 'second' })]
     await expect.poll(popup.text).toContain('eve')
     await expect.poll(both[0]!.badge).toBe(DOT)
     await popup.press('Save')
     await expect.poll(popup.isOpen).toBe(false)
-    await inside(`chrome.tabs.update(${both[0]!.id}, { active: true }).then(() => {})`)
+    await both[0]!.show()
     await expect.poll(popup.text).toContain('ada')
     await popup.press('Save')
     await expect.poll(async () => (await passwords(rig())).sort()).toEqual(['first', 'second'])

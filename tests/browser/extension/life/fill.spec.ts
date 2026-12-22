@@ -1,0 +1,101 @@
+import { test } from '@playwright/test'
+
+import { expect, inBoth, PASSWORD, VALUES } from './rig'
+
+const form = '<form action="/in" method="post"><input name="email"><input type="password"><button>Sign in</button></form>'
+
+inBoth((rig) => {
+  test.beforeEach(async () => {
+    await rig().ask('create', PASSWORD)
+  })
+
+  test('the login that was pressed, and one of another address gets this address too', async () => {
+    const { ask, popup, visit, originOf } = rig()
+    const [here, near, far] = ['shop.example', 'login.shop.example', 'bank.example'].map((host) => `site ${originOf(host)}`) as [string, string, string]
+    await ask('set', '1', { name: 'Here', username: 'ada', password: 'first', [here]: true })
+    await ask('set', '2', { name: 'Near', username: 'eve', password: 'second', [near]: true })
+    await ask('set', '3', { name: 'Far', username: 'joe', password: 'third', [far]: true })
+    const page = await visit(form)
+    await popup.open()
+    await expect.poll(popup.text).toContain('Other addresses')
+    await popup.press('Near')
+    await expect.poll(page.values).toEqual(['eve', 'second'])
+    await expect.poll(popup.isOpen).toBe(false)
+    const sites = (await ask('list')).value.map(({ fields }: { fields: object }) => Object.keys(fields).filter((name) => name.startsWith('site ')))
+    expect(sites).toEqual([[here], [near, here], [far]])
+
+    // the login of another website opens instead
+    await page.go(page.address(form))
+    await popup.open()
+    await expect.poll(popup.text).toContain('Far')
+    await popup.press('Far')
+    await expect.poll(popup.text).toContain('joe')
+    expect([await page.values(), await popup.isOpen()]).toEqual([['', ''], true])
+  })
+
+  test('on http only what was saved on that same address', async () => {
+    const { ask, popup, visit, originOf } = rig()
+    await ask('set', 'one', { name: 'Safe', username: 'ada', password: 'first', [`site ${originOf('shop.example')}`]: true })
+    await ask('set', 'two', { name: 'Open', username: 'eve', password: 'second', [`site ${originOf('shop.example', 'http')}`]: true })
+    const page = await visit(form, { scheme: 'http' })
+    for (const [name, username, values] of [['Safe', 'ada', ['', '']], ['Open', 'eve', ['eve', 'second']]] as const) {
+      await popup.open()
+      await expect.poll(popup.text).toContain(username)
+      await popup.press(name)
+      await expect.poll(page.values, name).toEqual(values)
+      await popup.close()
+      await expect.poll(popup.isOpen).toBe(false)
+    }
+  })
+
+  test('the page itself before a frame, and no frame of another website', async () => {
+    const { ask, popup, visit, originOf, documents } = rig()
+    const hosts = ['shop.example', 'login.shop.example', 'bank.example'] as const
+    await ask('set', 'one', { name: 'All', username: 'ada', password: 'secret', ...Object.fromEntries(hosts.map((host) => [`site ${originOf(host)}`, true])) })
+    const frames = hosts.map((host) => `<iframe src="${originOf(host)}/frame?${encodeURIComponent(form)}"></iframe>`)
+    const valuesIn = async (host: string) => (await documents()).find(({ url }) => url.startsWith(`${originOf(host)}/frame`))!.evaluate(VALUES)
+
+    const page = await visit(form + frames[1] + frames[2])
+    await popup.open()
+    await expect.poll(popup.text).toContain('ada')
+    await popup.send()
+    await expect.poll(page.values).toEqual(['ada', 'secret'])
+    expect([await valuesIn(hosts[1]), await valuesIn(hosts[2])]).toEqual([['', ''], ['', '']])
+
+    await page.go(page.address(`<h1>Shop</h1>${frames[2]}${frames[1]}`))
+    await popup.open()
+    await expect.poll(popup.text).toContain('ada')
+    await popup.send()
+    await expect.poll(() => valuesIn(hosts[1])).toEqual(['ada', 'secret'])
+    expect(await valuesIn(hosts[2])).toEqual(['', ''])
+
+    await page.go(page.address(`<h1>Shop</h1>${frames[2]}`))
+    await popup.open()
+    await expect.poll(popup.text).toContain('ada')
+    await popup.press('All')
+    await expect.poll(popup.text).toContain('Password')
+    expect(await valuesIn(hosts[2])).toEqual(['', ''])
+  })
+
+  test('nothing once that page is gone', async () => {
+    const { ask, popup, visit, originOf } = rig()
+    await ask('set', 'one', { name: 'Shop', username: 'ada', password: 'secret', [`site ${originOf('shop.example')}`]: true })
+    const page = await visit(form)
+    await popup.open()
+    await expect.poll(popup.text).toContain('ada')
+    await page.go(page.address(form))
+    await popup.press('Shop')
+    await expect.poll(popup.text).toContain('Not filled')
+    expect(await page.values()).toEqual(['', ''])
+  })
+
+  test('the code of this moment', async () => {
+    const { ask, popup, visit, originOf } = rig()
+    await ask('set', 'one', { name: 'Shop', username: 'ada', code: 'JBSWY3DPEHPK3PXP', [`site ${originOf('shop.example')}`]: true })
+    const page = await visit('<input autocomplete="one-time-code">')
+    await popup.open()
+    await expect.poll(popup.text).toContain('ada')
+    await popup.send()
+    await expect.poll(page.values).toEqual([expect.stringMatching(/^\d{6}$/)])
+  })
+})

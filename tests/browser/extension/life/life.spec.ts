@@ -12,7 +12,7 @@ inBoth((rig) => {
     await own.type('Main password', PASSWORD)
     await own.type('Again', PASSWORD)
     await own.press('Create')
-    await expect.poll(own.text).toContain('Pin Vault')
+    await expect.poll(own.text).toContain('Import')
 
     // a sign-in with something new
     const first = await visit(form)
@@ -52,7 +52,7 @@ inBoth((rig) => {
     await popup.type('Main password', PASSWORD)
     await popup.press('Unlock')
     await expect.poll(popup.text).toContain('ada')
-    await expect.poll(own.text).toContain('Pin Vault')
+    await expect.poll(own.text).toContain('Import')
     await popup.send()
     await expect.poll(third.values).toEqual(['ada', 'first'])
 
