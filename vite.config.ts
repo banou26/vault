@@ -29,7 +29,7 @@ const extension = (browser: 'chrome' | 'firefox') => ({
     // a script that runs in the page of a website is one plain file, so it is built on its own
     carry: {
       consumer: 'client' as const,
-      build: { emptyOutDir: false, rolldownOptions: { input: path('src/extension/carry.ts'), output: { format: 'iife' as const, entryFileNames: '[name].js' } } },
+      build: { emptyOutDir: false, lib: { entry: path('src/extension/carry.ts'), formats: ['iife' as const], name: 'vault', fileName: () => 'carry.js' } },
     },
   },
   builder: {},
