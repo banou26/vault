@@ -1,3 +1,5 @@
+import './extension.css'
+
 import type { Draft, Host } from '../screens/host'
 import type { Vault } from '../vault/vault'
 import type { Background } from './background'
