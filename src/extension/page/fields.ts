@@ -31,19 +31,21 @@ const words = (element: Element | null, names: string[], more: (string | null)[]
 const wordsOf = (field: HTMLInputElement) =>
   words(field, ['type', 'autocomplete', 'name', 'id', 'placeholder', 'aria-label'], Array.from(field.labels ?? [], (label) => label.textContent))
 
+export const isCode = (field: HTMLInputElement) => CODE.test(wordsOf(field))
+
 /** A username that is asked for alone looks like any other address, for example one for a newsletter. */
 const isToSignIn = (field: HTMLInputElement) => {
   const form = closest(field, 'form')
   const buttons = Array.from(form?.querySelectorAll('button, [type=submit]') ?? [], (button) => button.textContent || button.getAttribute('value'))
   const about = words(form, ['id', 'class', 'name', 'action'], [wordsOf(field), ...buttons])
-  return !NEWS.test(about) && SIGN_IN.test([about, location.host, location.pathname].join(' '))
+  return !NEWS.test(about) && SIGN_IN.test([about, location.host, location.pathname, location.hash].join(' '))
 }
 
 /** What the fields of one form are for. The caller leaves out those that do not count, such as decoys. */
 export const kinds = (all: HTMLInputElement[]) => {
-  const fields = all.filter((field) => CODE.test(wordsOf(field)) || !OTHER.test(wordsOf(field)))
+  const fields = all.filter((field) => isCode(field) || !OTHER.test(wordsOf(field)))
   const boxes = fields.filter((field) => field.maxLength === 1)
-  const codes = fields.filter((field) => (boxes.length > 3 && boxes.includes(field)) || (field.type !== 'email' && CODE.test(wordsOf(field))))
+  const codes = fields.filter((field) => (boxes.length > 3 && boxes.includes(field)) || (field.type !== 'email' && isCode(field)))
 
   // a page that shows a password changes the type of its field
   const isPassword = (field: HTMLInputElement) => field.type === 'password' || (field.type === 'text' && /passw|pwd/i.test(field.name + field.id))

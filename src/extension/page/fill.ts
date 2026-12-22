@@ -1,4 +1,4 @@
-import { forms, type Kind, kinds } from './fields'
+import { forms, isCode, type Kind, kinds } from './fields'
 
 export type Values = { [kind in Kind]?: string }
 
@@ -9,10 +9,14 @@ const isInView = (field: HTMLInputElement) => {
   return (field.getRootNode() as Document | ShadowRoot).elementsFromPoint(left + width / 2, top + height / 2).includes(field)
 }
 
+const isOpaque = (element: Element) => element.checkVisibility({ opacityProperty: true })
+
 /** A page hides fields to catch programs, or to get more than somebody meant to give. */
 const isSeen = (field: HTMLInputElement) => {
   const { left, top, right, bottom, width, height } = field.getBoundingClientRect()
-  if (width < 10 || height < 10 || !field.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return false
+  if (width < 10 || height < 10 || !field.checkVisibility({ visibilityProperty: true })) return false
+  // some are transparent, and show a label or the boxes of a code in their place
+  if (![field, ...(field.labels ?? [])].some(isOpaque) && !isCode(field)) return false
   const isScrolledAway = right <= 0 || bottom <= 0 || left >= innerWidth || top >= innerHeight
   return isScrolledAway ? right + scrollX > 0 && bottom + scrollY > 0 : isInView(field)
 }
