@@ -1,0 +1,38 @@
+{
+  "name": "@banou/vault",
+  "version": "0.0.0",
+  "private": true,
+  "description": "A password manager that keeps one locked file on each of your devices.",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "dev": "vp dev --port 4568 --strictPort",
+    "type-check": "tsc --noEmit",
+    "lint": "vp lint src tests",
+    "test": "vp test run tests/unit",
+    "build": "vp build && vp build --mode chrome && vp build --mode firefox",
+    "test:browser": "playwright test",
+    "gate": "npm run type-check && npm run lint && npm test && npm run build && npm run test:browser"
+  },
+  "dependencies": {
+    "preact": "11.3.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.61.1",
+    "@preact/preset-vite": "2.10.5",
+    "@types/chrome": "^0.1.39",
+    "@types/node": "24.13.3",
+    "typescript": "7.0.2",
+    "vite": "npm:@voidzero-dev/vite-plus-core@0.3.3",
+    "vite-plus": "0.3.3",
+    "vitest": "4.1.11"
+  },
+  "overrides": {
+    "vite": "npm:@voidzero-dev/vite-plus-core@0.3.3",
+    "vitest": "4.1.11"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/banou26/vault.git"
+  }
+}
