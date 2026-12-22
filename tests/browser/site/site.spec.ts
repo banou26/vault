@@ -54,7 +54,7 @@ test('a login is added, found, copied and changed', async ({ page }) => {
   await press(page, 'Save')
   await expect(page.getByRole('alert')).toHaveText('Not a website')
   await expect(field(page, 'Website')).toBeFocused()
-  await fill(page, 'Website', 'bakery.example')
+  await fill(page, 'Website', 'bakery.example/?next=https://shop.example')
   await press(page, '+ Website')
   await expect(field(page, 'Website').last()).toBeFocused()
   await page.keyboard.type('javascript://bakery.example/%0aalert(1)')
@@ -69,7 +69,7 @@ test('a login is added, found, copied and changed', async ({ page }) => {
 
   await expect(title(page)).toHaveText('Bäckerei')
   await expect(page.getByRole('link', { name: 'Open' }), 'only what is a website opens').toHaveCount(1)
-  await expect(page.getByRole('link', { name: 'Open' })).toHaveAttribute('href', 'https://bakery.example')
+  await expect(page.getByRole('link', { name: 'Open' })).toHaveAttribute('href', 'https://bakery.example/?next=https://shop.example')
   await expect(page.getByText(/^\d{3} \d{3}$/)).toBeVisible()
   await expect(page.getByText(/^\d+ s$/)).toBeVisible()
   await expect(page.locator('main')).not.toContainText(/Rye|9317/)

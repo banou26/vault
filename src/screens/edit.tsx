@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, useState } from 'preact/hooks'
 
 import { changes, type Login, newLineId, toFields } from '../vault/login'
 import { newPassword } from '../vault/maker'
-import { hostOf } from '../vault/tidy'
+import { addressOf, hostOf } from '../vault/tidy'
 import { useFill } from './fill'
 import { type Item, useHere } from './here'
 import type { Draft } from './host'
@@ -12,7 +12,7 @@ import { back } from './place'
 /** What the person typed as the vault keeps it: whoever wants a thing gone empties its field. */
 const tidied = ({ sites, lines, ...login }: Login): Login => ({
   ...Object.fromEntries(Object.entries(login).filter(([, value]) => value !== '')),
-  sites: sites.map((site) => site.trim()).filter(Boolean).map((site) => (site.includes('://') ? site : `https://${site}`)),
+  sites: sites.map((site) => site.trim()).filter(Boolean).map(addressOf),
   lines: lines.filter(({ name, value }) => name || value),
 })
 
