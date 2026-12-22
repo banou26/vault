@@ -1,0 +1,7 @@
+/carry/*
+  Content-Security-Policy: default-src 'none'; frame-src https://fkn.app; frame-ancestors 'none'
+
+# FKN asks every website for its release, and holds each of its pages back until it may read an answer, for up to 5 seconds. With 404.html beside it
+# the answer is a 404, which stands for none. Without it Cloudflare Pages would send the start page
+/.well-known/fkn-release.json
+  Access-Control-Allow-Origin: *
