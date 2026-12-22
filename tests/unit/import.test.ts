@@ -1,5 +1,6 @@
 // Every file here is made up, in the shape its program writes. Where a shape comes from stands beside it.
-import { argon2Sync, createCipheriv, createHash, createHmac, pbkdf2Sync, randomBytes } from 'node:crypto'
+import '../weak'
+
 import { readFile } from 'node:fs/promises'
 
 import { expect, test } from 'vitest'
@@ -8,13 +9,13 @@ import { toBitwarden } from '../../src/vault/bitwarden'
 import { Refused } from '../../src/vault/file'
 import { readExport } from '../../src/vault/import'
 import type { Fields } from '../../src/vault/items'
-import { newLineId, toFields, toLogin } from '../../src/vault/login'
+import { newId, newLineId, toFields, toLogin } from '../../src/vault/login'
 import { computer } from '../fakes'
 
 const bytes = (text: string) => new TextEncoder().encode(text)
 const refused = (why: Refused['why']) => new Refused(why)
-const found = async (file: string, password?: string) => {
-  const all = await readExport(bytes(file), password)
+const found = async (file: string) => {
+  const all = await readExport(bytes(file))
   if (typeof all === 'string') throw new Error(all)
   return all
 }
@@ -171,40 +172,6 @@ test('a file of a family has shared folders, and one made by hand can lack ids a
   expect(await logins(file)).toEqual([{ name: 'Item 1', username: 'me', password: 'one', folder: 'Home' }])
   const bare = [{ type: 1, login: { uris: [{ uri: 'www.shöp.example:8443/login' }], password: 'one' } }, { type: 1, login: { username: 'me', password: 'two' } }]
   expect((await logins(JSON.stringify({ items: bare }))).map(({ name }) => name)).toEqual(['shöp.example:8443', 'me'])
-})
-
-/** Locks as Bitwarden does, with Node's own functions: libs/legacy-crypto of its clients, and crates/bitwarden-crypto of github.com/bitwarden/sdk-internal. */
-const lock = (text: string, password: string, kdf: { kdfType: 0 | 1, kdfIterations: number, kdfMemory?: number, kdfParallelism?: number }) => {
-  const salt = randomBytes(16).toString('base64')
-  const main = kdf.kdfType === 0
-    ? pbkdf2Sync(password, salt, kdf.kdfIterations, 32, 'sha256')
-    : argon2Sync('argon2id', {
-      message: password,
-      nonce: createHash('sha256').update(salt).digest(),
-      passes: kdf.kdfIterations,
-      memory: kdf.kdfMemory! * 1024,
-      parallelism: kdf.kdfParallelism!,
-      tagLength: 32,
-    })
-  const [aes, mac] = ['enc', 'mac'].map((part) => createHmac('sha256', main).update(part).update(Buffer.from([1])).digest()) as [Buffer, Buffer]
-  const locked = (inside: string) => {
-    const iv = randomBytes(16)
-    const cipher = createCipheriv('aes-256-cbc', aes, iv)
-    const data = Buffer.concat([cipher.update(inside), cipher.final()])
-    return `2.${[iv, data, createHmac('sha256', mac).update(iv).update(data).digest()].map((part) => part.toString('base64')).join('|')}`
-  }
-  return { encrypted: true, passwordProtected: true, salt, ...kdf, encKeyValidation_DO_NOT_EDIT: locked('b2c3d4e5-0000-4000-8000-000000000000'), data: locked(text) }
-}
-
-test('a locked file of Bitwarden opens with its password only', async () => {
-  for (const kdf of [{ kdfType: 0, kdfIterations: 600_000 }, { kdfType: 1, kdfIterations: 2, kdfMemory: 16, kdfParallelism: 4 }] as const) {
-    const file = lock(PLAIN, 'pass wörd', kdf)
-    expect(await found(JSON.stringify(file, null, 2), 'pass wörd')).toEqual(await found(PLAIN))
-    await expect(found(JSON.stringify(file))).rejects.toThrow(refused('password'))
-    await expect(found(JSON.stringify(file), 'another')).rejects.toThrow(refused('password'))
-    const changed = { ...file, data: file.data.replace(/^2\.../, '2.AA') }
-    await expect(found(JSON.stringify(changed), 'pass wörd'), 'the password is right, and the file is not whole').rejects.toThrow(refused('damaged'))
-  }
 })
 
 test('a file that Vault cannot take says what it is', async () => {
@@ -439,8 +406,9 @@ test('what came from Bitwarden goes back as it was', async () => {
 test('what was made or changed here goes out whole', async () => {
   const one = await device(await found(PLAIN))
   const lines = [line('Website', 'no address'), line('Website', 'https://a.field'), line('PIN', '1', true)].map((line, at) => ({ id: `${at}`, ...line }))
-  const own = await one.set(null, toFields({ name: 'Own', username: 'me', sites: ['https://own.example'], lines }))
-  const gone = await one.set(null, { name: 'Gone', password: 'old' })
+  const [own, gone] = [newId(), newId()]
+  await one.set(own, toFields({ name: 'Own', username: 'me', sites: ['https://own.example'], lines }))
+  await one.set(gone, { name: 'Gone', password: 'old' })
   await one.remove(gone)
   await one.set(CARD.id, { 'line 004': line('Valid until', '2034') })
   await one.set(PERSON.id, { password: 'a login now' })
