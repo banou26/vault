@@ -39,6 +39,8 @@ const PART = '0 '
 
 const [LOGIN, NOTE] = [1, 2]
 const [TEXT, HIDDEN, CHECKBOX, LINKED] = [0, 1, 2, 3]
+/** The rule of an address where the login must not be filled. */
+const NEVER = 5
 
 /** Ids and dates that a new account makes anew, and the key that locked an item there. */
 const LEFT_OUT = ['id', 'organizationId', 'key', 'creationDate', 'revisionDate', 'secureNote']
@@ -97,7 +99,8 @@ const fromItem = (item: Item, groups: Map<string | undefined, string>): Fields =
       username,
       password,
       code: totp,
-      sites: uris?.map(({ uri }) => uri ?? ''),
+      sites: uris?.filter(({ match }) => match !== NEVER).map(({ uri }) => uri ?? ''),
+      never: uris?.filter(({ match }) => match === NEVER).map(({ uri }) => uri ?? ''),
       notes,
       folder: groups.get(folderId ?? collectionIds?.[0]),
       favourite: favorite,
@@ -127,8 +130,8 @@ const toItem = (id: string, all: Fields, folderId?: string) => {
   const parts = Object.fromEntries(lines.filter(({ id }) => id.startsWith(PART)).map(({ id, value }) => [id.slice(PART.length), value]))
   // Bitwarden refuses a whole file for one key without its private half
   const isWhole = kind && !isLogin(all) && (kind !== 'sshKey' || parts.privateKey)
-  const addresses = lines.filter(({ name, value }) => isLogin(all) && name === WEBSITE && !hostOf(value))
-  const uris = [...sites, ...addresses.map(({ value }) => value)]
+  const ruleOf = (address: string) => rules.find(({ uri }) => address === uri || address === `https://${uri}`)?.match ?? null
+  const addresses = lines.filter(({ name, value }) => isLogin(all) && name === WEBSITE && (!hostOf(value) || ruleOf(value) === NEVER))
   const rest = lines.filter((line) => !addresses.includes(line) && !(isWhole && line.id.startsWith(PART)))
   return {
     ...others,
@@ -152,7 +155,7 @@ const toItem = (id: string, all: Fields, folderId?: string) => {
           username: login.username ?? null,
           password: login.password ?? null,
           totp: login.code ?? null,
-          uris: uris.map((uri) => ({ uri, match: rules.find((rule) => uri === rule.uri || uri === `https://${rule.uri}`)?.match ?? null })),
+          uris: [...sites, ...addresses.map(({ value }) => value)].map((uri) => ({ uri, match: ruleOf(uri) })),
           fido2Credentials: several(all, 'passkey').map(([, passkey]) => passkey),
         },
       }

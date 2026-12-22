@@ -77,6 +77,7 @@ const LOGIN = {
     { match: null, uri: 'https://shop.example/login?from=a,b' },
     { match: 3, uri: 'https://www.shop.example' },
     { match: 4, uri: '^https://[a-z]+\\.shop\\.example/' },
+    { match: 5, uri: 'https://forum.example' },
   ],
   username: 'me@shop.example',
   password: ' with spaces ',
@@ -131,13 +132,20 @@ test('everything in a file of Bitwarden comes in', async () => {
     notes: 'first line\nsecond line',
     folder: 'Work/Mail',
     favourite: true,
-    lines: [line('Customer', '1234'), line('Newsletter', 'false'), line('PIN', '0042', true), line('Website', '^https://[a-z]+\\.shop\\.example/')],
+    // what is no address, and one where the login must never be filled
+    lines: [
+      line('Customer', '1234'),
+      line('Newsletter', 'false'),
+      line('PIN', '0042', true),
+      line('Website', '^https://[a-z]+\\.shop\\.example/'),
+      line('Website', 'https://forum.example'),
+    ],
     [`passkey ${PASSKEY.credentialId}`]: PASSKEY,
     bitwarden: {
       reprompt: 1,
       passwordHistory: HISTORY,
       login: { httpAuthenticationEnabled: true },
-      rules: [{ match: 3, uri: 'https://www.shop.example' }, { match: 4, uri: '^https://[a-z]+\\.shop\\.example/' }],
+      rules: LOGIN.uris.slice(3),
       fields: [{ name: 'Newsletter', type: 2 }, { name: 'login_field', type: 3, linkedId: 100 }],
     },
   })
@@ -275,9 +283,10 @@ const CSV: Record<string, [end: string, rows: string[], inside: Fields[]]> = {
     '\n',
     [
       'type,name,url,autofillUrls,email,username,password,note,totp,createTime,modifyTime,vault',
-      'login,Shop,https://a.example/,"[{""url"":""https://a.example/"",""mode"":0},{""url"":""https://b.example/"",""mode"":1}]",me,,pw,,,1795031204,1795031204,Home',
+      'login,Shop,https://a.example/,"[{""url"":""https://a.example/"",""mode"":0},{""url"":""https://b.example/"",""mode"":1},{""url"":""https://c.example/"",""mode"":2}]"'
+      + ',me,,pw,,,1795031204,1795031204,Home',
     ],
-    [{ ...LOGIN_ROW, sites: ['https://a.example/', 'https://b.example/'], folder: 'Home' }],
+    [{ ...LOGIN_ROW, sites: ['https://a.example/', 'https://b.example/'], folder: 'Home', lines: [line('Website', 'https://c.example/')] }],
   ],
   'Proton Pass, older': [
     '\r\n',

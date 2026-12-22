@@ -16,6 +16,8 @@ const COLUMNS = {
 }
 const KNOWN = Object.values(COLUMNS).flat()
 const ADDRESSES = ['url', 'login_uri', 'autofillurls']
+/** How Proton Pass marks an address where the login must not be filled. */
+const NEVER = 2
 /** Dates, ids and marks that only say something inside the program they come from. */
 const LEFT_OUT = [
   'type', 'reprompt', 'archived', 'archiveddate', 'icon', 'created', 'last modified', 'createtime', 'modifytime',
@@ -43,13 +45,14 @@ const loginOf = (names: string[], row: string[]) => {
   const others = cells.filter((one) => !taken.some(([, used]) => used === one) && ![...ADDRESSES, ...LEFT_OUT].includes(one.name))
   const { favourite, ...fields } = Object.fromEntries(taken.map(([field, used]) => [field, used?.value]))
   // only this column of Proton Pass has the addresses that a person gave a rule of their own
-  const all = cell('autofillurls')
-  const sites = all ? (JSON.parse(all.value) as { url: string }[]).map(({ url }) => url) : split((cell('url') ?? cell('login_uri'))?.value ?? '')
+  const all = JSON.parse(cell('autofillurls')?.value ?? '[]') as { url: string, mode: number }[]
+  const sites = all.length ? all.filter(({ mode }) => mode !== NEVER).map(({ url }) => url) : split((cell('url') ?? cell('login_uri'))?.value ?? '')
   return tidy({
     ...fields,
     favourite: /^(1|true)$/i.test(favourite ?? ''),
     // LastPass has `http://sn` for a note and `http://` for a login without an address
     sites: sites.filter((site) => !/^https?:\/\/(sn)?$/.test(site)),
+    never: all.filter(({ mode }) => mode === NEVER).map(({ url }) => url),
     lines: others.map(({ name, value }) => ({ name, value, hidden: !KNOWN.includes(name) })),
   })
 }
