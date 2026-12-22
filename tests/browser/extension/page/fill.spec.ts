@@ -26,7 +26,9 @@ inBoth((rig) => {
     const page = rig()
     const before = form.replace('<input', '<input value="eve"')
     for (const html of [before, `<div><template shadowrootmode="open">${before}</template></div>`]) {
-      await page.open(`${html}<script>for (const name of ['beforeinput', 'input', 'change']) addEventListener(name, (event) => { if (!event.isTrusted) event.composedPath()[0].value = '' }, true)</script>`)
+      await page.open(`${html}<script>
+        for (const name of ['beforeinput', 'input', 'change']) addEventListener(name, (event) => { if (!event.isTrusted) event.composedPath()[0].value = '' }, true)
+      </script>`)
       expect(await fill(page)).toEqual(['username', 'password'])
       expect(await inputs(page)).toEqual(both)
     }
@@ -34,7 +36,10 @@ inBoth((rig) => {
 
   test('sets what typing does not bring in whole, and the page hears of it', async () => {
     const page = rig()
-    await page.open('<form><input name="user"><input type="password" maxlength="4"></form><script>heard = []; for (const name of ["input", "change"]) addEventListener(name, ({ type, target }) => heard.push([type, target.value]))</script>')
+    await page.open(`<form><input name="user"><input type="password" maxlength="4"></form><script>
+      heard = []
+      for (const name of ['input', 'change']) addEventListener(name, ({ type, target }) => heard.push([type, target.value]))
+    </script>`)
     expect(await fill(page)).toEqual(['username', 'password'])
     expect(await inputs(page)).toEqual(both)
     expect((await page.evaluate('heard')).slice(-2)).toEqual([['input', login.password], ['change', login.password]])

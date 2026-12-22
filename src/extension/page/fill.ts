@@ -25,7 +25,7 @@ const type = (field: HTMLInputElement, value: string) => {
   field.focus({ preventScroll: true })
   if (field.readOnly || field.disabled) return false
   field.select()
-  // arrives as typing, wherever the keyboard is
+  // arrives like typing, in whatever field has the keyboard
   if (hasKeyboard(field)) document.execCommand('insertText', false, value)
   if (field.value !== value) {
     field.value = value
@@ -39,7 +39,10 @@ const look = () => ({ origin: self.origin, kinds: [...new Set(signIns().flatMap(
 const fill = (address: string, values: Values): Kind[] => {
   if (self.origin !== new URL(address).origin) return []
   const all = signIns()
-  const wanted = all.find((found) => [...found.keys()].some(hasKeyboard)) ?? all.find((found) => [...found.values()].some((kind) => kind !== 'username' && values[kind])) ?? all[0]
+  const wanted =
+    all.find((found) => [...found.keys()].some(hasKeyboard)) ??
+    all.find((found) => [...found.values()].some((kind) => kind !== 'username' && values[kind])) ??
+    all[0]
   if (!wanted) return []
   const hasOld = [...wanted.values()].includes('password')
   const codes = [...wanted.keys()].filter((field) => wanted.get(field) === 'code')

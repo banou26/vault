@@ -26,7 +26,11 @@ inBoth((rig) => {
 
   test('is in the field that has the keyboard, and gone without a trace after', async () => {
     const page = rig()
-    await page.open(`${form}<script>changes = 0; new MutationObserver((all) => { changes += all.length }).observe(document, { subtree: true, childList: true, attributes: true }); addEventListener('focusin', (event) => event.stopImmediatePropagation(), true)</script>`)
+    await page.open(`${form}<script>
+      changes = 0
+      new MutationObserver((all) => { changes += all.length }).observe(document, { subtree: true, childList: true, attributes: true })
+      addEventListener('focusin', (event) => event.stopImmediatePropagation(), true)
+    </script>`)
     const before = await page.evaluate('document.documentElement.outerHTML')
     await wait()
     await isGone(page)
@@ -70,7 +74,10 @@ inBoth((rig) => {
 
   test('opens the popup, and the page hears nothing of it', async () => {
     const page = rig()
-    await page.open(`${form}<script>heard = []; for (const name of ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click', 'blur', 'focus']) document.addEventListener(name, () => heard.push(name), true)</script>`)
+    await page.open(`${form}<script>
+      heard = []
+      for (const name of ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click', 'blur', 'focus']) document.addEventListener(name, () => heard.push(name), true)
+    </script>`)
     await page.press('input')
     await isIn(page, 'input')
     await page.evaluate('heard = []')
@@ -94,7 +101,10 @@ inBoth((rig) => {
 
   test('is not where the Tab key goes', async () => {
     const page = rig()
-    await page.open('<input type="password"><script>heard = []; addEventListener("focusin", ({ target }) => heard.push(target.localName))</script>')
+    await page.open(`<input type="password"><script>
+      heard = []
+      addEventListener('focusin', ({ target }) => heard.push(target.localName))
+    </script>`)
     await page.press('input')
     await isIn(page, 'input')
     await page.key('Shift+Tab')
@@ -126,7 +136,14 @@ inBoth((rig) => {
 
   test('changes nothing in the layout of the page, whose own styles do not reach it', async () => {
     const page = rig()
-    const style = '<style>* { margin: 3px; position: relative } :last-child { padding: 20px } :not(:defined) { display: none !important; visibility: hidden } ::backdrop { background: red } main { position: fixed; inset: 0; z-index: 2147483647 } dialog { display: grid; gap: 9px }</style>'
+    const style = `<style>
+      * { margin: 3px; position: relative }
+      :last-child { padding: 20px }
+      :not(:defined) { display: none !important; visibility: hidden }
+      ::backdrop { background: red }
+      main { position: fixed; inset: 0; z-index: 2147483647 }
+      dialog { display: grid; gap: 9px }
+    </style>`
     for (const html of [`<main>${form}</main>`, `<dialog>${form}</dialog><script>all('dialog')[0].showModal()</script>`]) {
       await page.open(style + html)
       const layout = 'all("body, body *:not(vault-icon)").map(box)'
@@ -137,16 +154,18 @@ inBoth((rig) => {
     }
   })
 
-  for (const [kind, open] of [['dialog', 'dialog>'], ['popover', 'section popover>']]) {
+  for (const [kind, tag, show] of [['dialog', '<dialog id="around">', 'showModal'], ['popover', '<div id="around" popover>', 'showPopover']]) {
     test(`can be pressed in a ${kind}, which stays open`, async () => {
       const page = rig()
-      const name = open!.split(/\W/)[0]
-      await page.open(`<style>${name} { transform: translate(40px, 30px); overflow: hidden }</style><${open}${form}</${name}><script>const around = all('${name}')[0]; around.showModal ? around.showModal() : around.showPopover(); document.addEventListener('pointerdown', ({ target }) => { if (!all('form')[0].contains(target)) around.remove() }, true)</script>`)
+      await page.open(`<style>#around { transform: translate(40px, 30px); overflow: hidden }</style>${tag}${form}<script>
+        around.${show}()
+        document.addEventListener('pointerdown', ({ target }) => { if (!all('form')[0].contains(target)) around.remove() }, true)
+      </script>`)
       await page.press('input')
       await isIn(page, 'input')
       await pressIcon(page)
       await expect.poll(() => presses(page)).toHaveLength(1)
-      expect(await page.evaluate(`all('${name}:is(:modal, :popover-open)').length`)).toBe(1)
+      expect(await page.evaluate('all("#around:is(:modal, :popover-open)").length')).toBe(1)
     })
   }
 
@@ -162,7 +181,8 @@ inBoth((rig) => {
   test('is not in the boxes of a code, nor in fields that are none of our business', async () => {
     const page = rig()
     const hidden = '<div style="visibility: hidden"><input type="password"></div>'
-    await page.open(`${'<input maxlength="1" style="width: 40px">'.repeat(6)}<form><input name="q"></form><form><input type="email"><button>Subscribe</button>${hidden}</form><form><input name="user"><input type="password"></form>`)
+    const others = `<form><input name="q"></form><form><input type="email"><button>Subscribe</button>${hidden}</form>`
+    await page.open(`${'<input maxlength="1" style="width: 40px">'.repeat(6)}${others}<form><input name="user"><input type="password"></form>`)
     for (const selector of ['input', '[name=q]', '[type=email]']) {
       await page.press(selector)
       await wait()

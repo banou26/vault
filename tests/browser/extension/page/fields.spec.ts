@@ -3,6 +3,7 @@ import { expect, test } from '@playwright/test'
 import { inBoth } from './rig'
 
 const values = { username: 'ada@mail.example', password: 'the old one', newPassword: 'the new one', code: '492118' }
+type Field = [gets: keyof typeof values | null, value: string, before: string]
 
 const inRoot = (html: string) => `<div><template shadowrootmode="open">${html}</template></div>`
 const boxes = '<input maxlength="1" inputmode="numeric" gets="code">'.repeat(6)
@@ -69,9 +70,13 @@ inBoth((rig) => {
       const [seen] = await rig().look()
       expect(seen?.kinds ?? []).toEqual(wanted)
       if (seen) expect(await rig().fill(seen, rig().address(''), values)).toEqual(wanted)
-      const all = `all('input').map((field) => [field.getAttribute('gets') ?? 'nothing', field.value])`
-      const right = `all('input').map((field) => { const kind = field.getAttribute('gets'); const value = ${JSON.stringify(values)}[kind]; return [kind ?? 'nothing', value === undefined ? field.defaultValue : all('[gets=code]').length > 1 && kind === 'code' ? value[all('[gets=code]').indexOf(field)] : value] })`
-      expect(await rig().evaluate(all)).toEqual(await rig().evaluate(right))
+      const fields: Field[] = await rig().evaluate('all("input").map((field) => [field.getAttribute("gets"), field.value, field.defaultValue])')
+      const codes = fields.filter(([gets]) => gets === 'code')
+      const right = fields.map((field) => {
+        const [gets, , before] = field
+        return !gets ? before : codes.length > 1 && gets === 'code' ? values.code[codes.indexOf(field)] : values[gets]
+      })
+      expect(fields.map(([, value]) => value)).toEqual(right)
     })
   }
 })

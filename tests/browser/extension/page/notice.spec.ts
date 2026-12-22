@@ -27,17 +27,27 @@ inBoth((rig) => {
     await rig().inside('chrome.storage.session.clear()')
   })
 
+  const fields = '<input name="email"><input type="password">'
+  const pressButton = (page: Rig) => page.press('button')
   const ways: Record<string, [html: string, send?: (page: Rig) => Promise<unknown>]> = {
-    'by its button': [form, (page) => page.press('button')],
-    'by Enter': ['<input name="email"><input type="password" onkeydown="if (event.key === \'Enter\') document.body.replaceChildren()">', (page) => page.key('Enter')],
-    'by the page itself': [form.replace('<form', '<form onsubmit="event.preventDefault(); this.remove()"').replace('type="password"', 'type="password" oninput="if (value === \'secret\') form.requestSubmit()"')],
-    'by a button that takes the form away': [form.replace('<button', '<button type="button" onclick="form.remove()"'), (page) => page.press('button')],
-    'by what only looks like a button': ['<input name="email"><input type="password"><div onclick="document.body.replaceChildren()">Sign in</div>', (page) => page.press('div')],
+    'by its button': [form, pressButton],
+    'by a button that takes the form away': [form.replace('<button', '<button type="button" onclick="form.remove()"'), pressButton],
+    'by what only looks like a button': [`${fields}<div onclick="document.body.replaceChildren()">Sign in</div>`, (page) => page.press('div')],
+    'by Enter': [`${fields}<script>document.onkeydown = ({ key }) => { if (key === 'Enter') document.body.replaceChildren() }</script>`, (page) => page.key('Enter')],
+    'by the page itself': [`<form onsubmit="this.remove(); return false">${fields}</form><script>
+      oninput = ({ target }) => { if (target.value === 'secret') target.form.requestSubmit() }
+    </script>`],
     'by going away': [form, (page) => page.open('')],
-    'in a shadow root': [`<div><template shadowrootmode="open">${form}</template></div>`, (page) => page.press('button')],
-    'beside decoys': [form.replace('<form', '<form><div hidden><input name="user"><input type="password" class="no"></div'), (page) => page.key('Enter')],
-    'after something else': [form.replace('<button', '<textarea></textarea><button'), async (page) => { await page.key('Tab'); await page.type('hello'); await page.press('button') }],
-    'in a page that lets nobody listen': [`${form}<script>for (const name of ['input', 'click', 'submit']) addEventListener(name, (event) => event.stopImmediatePropagation(), true)</script>`, (page) => page.press('button')],
+    'in a shadow root': [`<div><template shadowrootmode="open">${form}</template></div>`, pressButton],
+    'in a page that lets nobody listen': [`${form}<script>
+      for (const name of ['input', 'click', 'submit']) addEventListener(name, (event) => event.stopImmediatePropagation(), true)
+    </script>`, pressButton],
+    'beside decoys': [`<form action="/in"><div hidden><input name="user"><input type="password" class="no"></div>${fields}<button>Sign in</button></form>`, pressButton],
+    'before something else': [`<form action="/in">${fields}<textarea></textarea><button>Sign in</button></form>`, async (page) => {
+      await page.key('Tab')
+      await page.type('hello')
+      await pressButton(page)
+    }],
   }
   for (const [way, [html, send]] of Object.entries(ways)) {
     test(`a sign-in, once, ${way}`, async () => {

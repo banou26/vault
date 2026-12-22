@@ -27,8 +27,11 @@ const typed = new Set<HTMLInputElement>()
 const send = () => {
   const last = [...typed].at(-1)
   if (!last) return
-  const said = [...kinds(formWith(last).filter((field) => field.value))].filter(([field, kind]) => kind === 'username' || (kind !== 'code' && typed.has(field)))
-  if (said.some(([field]) => typed.has(field))) void chrome.runtime.sendMessage({ typed: Object.fromEntries(said.map(([field, kind]) => [kind, field.value])) })
+  const found = [...kinds(formWith(last).filter((field) => field.value))]
+  const said = found.filter(([field, kind]) => kind === 'username' || (kind !== 'code' && typed.has(field)))
+  if (said.some(([field]) => typed.has(field))) {
+    void chrome.runtime.sendMessage({ typed: Object.fromEntries(said.map(([field, kind]) => [kind, field.value])) })
+  }
   typed.clear()
 }
 

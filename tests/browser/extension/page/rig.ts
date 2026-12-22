@@ -13,7 +13,12 @@ import { openFirefox } from '../firefox'
 
 type Evaluate = (expression: string, host?: string) => Promise<any>
 /** A web page in a tab. `host` names a frame in it. */
-type Tab = { evaluate: Evaluate, go: (url: string) => Promise<unknown>, press: (x: number, y: number) => Promise<unknown>, key: (key: string) => Promise<unknown> }
+type Tab = {
+  evaluate: Evaluate
+  go: (url: string) => Promise<unknown>
+  press: (x: number, y: number) => Promise<unknown>
+  key: (key: string) => Promise<unknown>
+}
 /** Sends the background to sleep, as the browser does after 30 seconds. */
 type Sleep = () => Promise<unknown>
 
@@ -50,7 +55,10 @@ const firefox = async (extension: string) => {
       return evaluate(host ? children.find(({ url }: { url: string }) => url.includes(`//${host}`)).context : context, expression)
     },
     go: (url) => send('browsingContext.navigate', { context, url, wait: 'interactive' }),
-    press: (x, y) => act('pointer', [{ type: 'pointerMove', x: Math.round(x), y: Math.round(y) }, { type: 'pointerDown', button: 0 }, { type: 'pointerUp', button: 0 }]),
+    press: (x, y) => {
+      const move = { type: 'pointerMove', x: Math.round(x), y: Math.round(y) }
+      return act('pointer', [move, { type: 'pointerDown', button: 0 }, { type: 'pointerUp', button: 0 }])
+    },
     key: (key) => {
       const keys = key.split('+').map((name) => KEYS[name] ?? name)
       return act('key', [...keys.map((value) => ({ type: 'keyDown', value })), ...keys.toReversed().map((value) => ({ type: 'keyUp', value }))])
@@ -60,15 +68,24 @@ const firefox = async (extension: string) => {
 }
 
 const here = (name: string) => join(import.meta.dirname, name)
-const bundle = (input: string, outDir: string, name: string) =>
-  build({ configFile: false, logLevel: 'error', build: { outDir, emptyOutDir: false, target: 'esnext', rolldownOptions: { input: here(input), output: { entryFileNames: name } } } })
+const bundle = (input: string, outDir: string, name: string) => {
+  const rolldownOptions = { input: here(input), output: { entryFileNames: name } }
+  return build({ configFile: false, logLevel: 'error', build: { outDir, emptyOutDir: false, target: 'esnext', rolldownOptions } })
+}
 
-export const STYLE = '<style>body { margin: 0; font: 15px system-ui } input { display: block; box-sizing: border-box; width: 260px; height: 38px; margin: 10px; padding: 0 12px } iframe { border: 0 }</style>'
+export const STYLE = `<style>
+  body { margin: 0; font: 15px system-ui }
+  input { display: block; box-sizing: border-box; width: 260px; height: 38px; margin: 10px; padding: 0 12px }
+  iframe { border: 0 }
+</style>`
 
 /** Answers `/any/path?<html>` with that html, under every name. */
 const serve = async (folder: string) => {
   await bundle('react.mjs', folder, 'react.js')
-  const scripts: Record<string, string> = { '/react.js': await readFile(join(folder, 'react.js'), 'utf8'), '/tools.js': await readFile(here('tools.js'), 'utf8') }
+  const scripts: Record<string, string> = {
+    '/react.js': await readFile(join(folder, 'react.js'), 'utf8'),
+    '/tools.js': await readFile(here('tools.js'), 'utf8'),
+  }
   const server = createServer(({ url = '' }, response) => {
     const { pathname, search } = new URL(url, 'http://shop.example')
     if (scripts[pathname]) return response.setHeader('content-type', 'text/javascript').end(scripts[pathname])
@@ -78,7 +95,11 @@ const serve = async (folder: string) => {
     response.end(`<!doctype html><title>Shop</title>${STYLE}<script src="/tools.js"></script><body>${decodeURIComponent(search.slice(1))}`)
   })
   await new Promise<void>((done) => server.listen(0, '127.0.0.1', done))
-  return { port: (server.address() as AddressInfo).port, stop: () => new Promise((done) => { server.close(done); server.closeAllConnections() }) }
+  const stop = () => new Promise((done) => {
+    server.close(done)
+    server.closeAllConnections()
+  })
+  return { port: (server.address() as AddressInfo).port, stop }
 }
 
 /** The built extension, with the background of these tests and a page that stands in for the popup. */
@@ -96,7 +117,8 @@ const start = async (browser: 'chrome' | 'firefox') => {
   const { inside, tab, sleep, close } = await (browser === 'chrome' ? chromium : firefox)(folder)
 
   const address = (html: string, { host = 'shop.example', path = '/' } = {}) => `http://${host}:${port}${path}?${encodeURIComponent(html)}`
-  const popup = (expression: string) => inside(`(async (tab) => ${expression})((await chrome.tabs.query({})).find(({ url }) => url?.startsWith('http://')).id)`)
+  const popup = (expression: string) =>
+    inside(`(async (tab) => ${expression})((await chrome.tabs.query({})).find(({ url }) => url?.startsWith('http://')).id)`)
   /** Presses the middle of an element. */
   const press = async (selector: string, host?: string) => {
     const [x, y] = await tab.evaluate(`middle(${JSON.stringify(selector)})`, host)
