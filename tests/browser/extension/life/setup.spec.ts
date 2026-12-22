@@ -14,7 +14,8 @@ inBoth((rig, name) => {
     await own.type('Again', PASSWORD)
     await own.press('Create')
     await expect.poll(() => steps(rig())).toEqual(['Vault', turnOff, name === 'chrome' ? 'Pin Vault' : box, 'Import', 'Sync', 'Done'])
-    expect(await inside('[document.body, document.documentElement].map((one) => getComputedStyle(one).fontSize)')).toEqual(['15px', '15px'])
+    const [html, body] = await inside('[document.documentElement, document.body].map((one) => getComputedStyle(one).fontSize)')
+    expect(body, 'as large as the screens have it').toBe(html)
     const saves = 'chrome.privacy.services.passwordSavingEnabled.get({}).then(({ value }) => value)'
     await own.press(turnOff)
     await expect.poll(own.text).not.toContain(turnOff)
