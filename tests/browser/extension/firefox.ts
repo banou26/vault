@@ -15,11 +15,12 @@ const prefs = {
   'datareporting.policy.dataSubmissionEnabled': false,
 }
 
-/** The built extension in a fresh Firefox profile. Playwright cannot load one there, so this speaks WebDriver BiDi itself. */
-export const openFirefox = async () => {
+/** The built extension in a fresh Firefox profile. Playwright cannot load one there, so this speaks WebDriver BiDi itself. `proxy` is a port. */
+export const openFirefox = async ({ build = 'build/firefox', proxy = 0, more = {} } = {}) => {
   const profile = await mkdtemp(join(tmpdir(), 'vault-'))
-  await writeFile(join(profile, 'user.js'), Object.entries(prefs).map(pref => `user_pref(${pref.map(part => JSON.stringify(part)).join(', ')});`).join('\n'))
-  const browser = spawn(process.env.FIREFOX || firefox.executablePath(), ['--headless', '--no-remote', '--remote-debugging-port=0', '--profile', profile], { stdio: ['ignore', 'ignore', 'pipe'] })
+  const all = { ...prefs, ...(proxy && { 'network.proxy.type': 1, 'network.proxy.ssl': '127.0.0.1', 'network.proxy.ssl_port': proxy }), ...more }
+  await writeFile(join(profile, 'user.js'), Object.entries(all).map(pref => `user_pref(${pref.map(part => JSON.stringify(part)).join(', ')});`).join('\n'))
+  const browser = spawn(process.env.FIREFOX || firefox.executablePath(), ['--headless', '--no-remote', '--remote-debugging-port=0', '--remote-allow-system-access', '--profile', profile], { stdio: ['ignore', 'ignore', 'pipe'] })
   const gone = new Promise<never>((_, reject) => browser.once('error', reject).once('exit', code => reject(Error(`Firefox stopped with ${code}`))))
   gone.catch(() => {})
   const address = await Promise.race([gone, new Promise<string>(done => {
@@ -48,7 +49,7 @@ export const openFirefox = async () => {
   }
 
   await send('session.new', { capabilities: { alwaysMatch: { acceptInsecureCerts: true } } })
-  await send('webExtension.install', { extensionData: { type: 'path', path: resolve('build/firefox') } })
+  await send('webExtension.install', { extensionData: { type: 'path', path: resolve(build) }, 'moz:allowPrivateBrowsing': true })
   return {
     send,
     page: async (name: string) => {
