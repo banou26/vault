@@ -37,6 +37,7 @@ const end = (file: Bytes) => toHex(file.slice(-16))
 export const startDevice = (store: Store, alone: Alone, changed = async () => {}) => {
   // a name of its own for every change: one that is kept would come twice after a browser profile was copied, or a backup opened again
   const by = () => toHex(random(4))
+  const seconds = () => Math.floor(Date.now() / 1000)
   let key: Bytes | undefined
 
   /** The key, if it opens that file. Another window may have gone on with another vault, and then this one is locked. */
@@ -186,11 +187,15 @@ export const startDevice = (store: Store, alone: Alone, changed = async () => {}
       }),
 
     list: async () => logins((await opened(await store.read())).items),
-    /** What a field held before, the newest first. `at` is when it was typed, and a small number where it came from a file. */
-    earlier: async (id: string, field: string) => {
-      const { items } = await opened(await store.read())
-      const writes = left(items[id]?.[field])
-      return writes.slice(1).flatMap(([at, , value], before) => (value === null || equal(value, writes[before]![2]) ? [] : [{ value, at }]))
+    /** What the fields of a login held before, the newest first, also those that were taken away. */
+    earlier: async (id: string) => {
+      const { deleted: _, ...item } = (await opened(await store.read())).items[id] ?? {}
+      const before = Object.entries(item).flatMap(([field, all]) => {
+        const writes = left(all)
+        const others = writes.filter(([, , value], at) => at && value !== null && !equal(value, writes[at - 1]![2]))
+        return others.map(([at, , value]) => ({ field, value, at: at < 1e11 ? at * 1000 : at }))
+      })
+      return before.sort((one, other) => other.at - one.at)
     },
     /**
      * `fields` are those that the person changed: a whole form would turn back what came in from another device meanwhile. The caller makes the id of a new
@@ -205,7 +210,7 @@ export const startDevice = (store: Store, alone: Alone, changed = async () => {}
       edit((items) => {
         const had = (id: string, name: string, value: unknown) => left(items[id]?.[name]).some(([, , before]) => equal(before, value))
         const fresh = Object.entries(many).map(([id, fields]) => [id, Object.fromEntries(Object.entries(fields).filter(([name, value]) => !had(id, name, value)))])
-        return set(items, Object.fromEntries(fresh), by(), 0)
+        return set(items, Object.fromEntries(fresh), by(), seconds())
       }),
 
     /** The locked file itself. */
@@ -220,7 +225,7 @@ export const startDevice = (store: Store, alone: Alone, changed = async () => {}
           const erased = Object.entries(fields).filter(([name]) => !left(both[id]![name]).length)
           return deleted ? [] : [[id, { ...Object.fromEntries(erased), deleted: null }]]
         })
-        return { ...vault, items: set(both, Object.fromEntries(back), by(), 0) }
+        return { ...vault, items: set(both, Object.fromEntries(back), by(), seconds()) }
       }),
   }
 }

@@ -33,8 +33,8 @@ export const shown = (item: Item): Fields =>
   Object.fromEntries(Object.entries(item).flatMap(([name, writes]) => left(writes).slice(0, 1).flatMap(([, , value]) => (value === null ? [] : [[name, value]]))))
 
 /**
- * Writes what differs. `null` takes a field away, and `undefined` says nothing about it. A number is always above those that the field has here. What a
- * person types also counts by the clock. What comes from a file does not, or it would cover what was typed later on another device.
+ * Writes what differs. `null` takes a field away, and `undefined` says nothing about it. A number is always above those that the field has here. `clock`
+ * is in milliseconds for what a person types, and in seconds for what comes from a file. So no file covers what was typed on another device.
  */
 export const set = (items: Items, many: Record<string, Fields>, by: string, clock = Date.now()): Items => {
   const written = Object.entries(many).map(([id, fields]): [string, Item] => {

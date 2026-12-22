@@ -21,6 +21,7 @@ beforeEach(() => {
 const refused = (why: Refused['why']) => new Refused(why)
 const shows = async (device: Device) => Object.fromEntries((await device.list()).filter(({ deleted }) => !deleted).map(({ id, fields }) => [id, fields]))
 const password = async (device: Device, id = 'bank') => (await shows(device))[id]?.password
+const earlier = async (device: Device, id = 'bank', field = 'password') => (await device.earlier(id)).filter((one) => one.field === field).map(({ value }) => value)
 const begin = async (main = PASSWORD, logins: Record<string, Fields> = {}) => {
   const device = computer().window()
   await device.create(main)
@@ -57,13 +58,14 @@ const written = async ({ header, key }: Vault, body: unknown): Promise<Bytes> =>
 test('a field remembers its last ten values', async () => {
   const device = await begin(PASSWORD, { bank: { name: 'Bank' } })
   for (let number = 1; number <= 20; number += 1) await device.set('bank', { name: 'Bank', password: `number ${number}` })
-  const earlier = await device.earlier('bank', 'password')
   expect(await password(device)).toBe('number 20')
-  expect(earlier.map(({ value }) => value)).toEqual(Array.from({ length: 9 }, (_, at) => `number ${19 - at}`))
-  expect(await device.earlier('bank', 'name'), 'what stays the same is not written again').toEqual([])
+  expect(await earlier(device)).toEqual(Array.from({ length: 9 }, (_, at) => `number ${19 - at}`))
+  expect(await earlier(device, 'bank', 'name'), 'what stays the same is not written again').toEqual([])
   await device.set('bank', { password: null })
   expect(await shows(device)).toEqual({ bank: { name: 'Bank' } })
-  expect((await device.earlier('bank', 'password'))[0]!.value).toBe('number 20')
+  expect((await earlier(device))[0], 'also what was taken away').toBe('number 20')
+  await device.set('bank', { password: 'again' })
+  expect((await earlier(device))[0], 'nothing is no value').toBe('number 20')
   const before = await device.backup()
   await device.set('bank', { name: 'Bank', password: undefined, notes: null })
   expect(await device.backup(), 'nothing differs, so nothing is written').toBe(before)
@@ -148,7 +150,20 @@ test('what comes from a file never covers what was typed on another device', asy
   await desktop.join(mine.fkn, PASSWORD, (await mine.fkn.look())!)
   await settle(mine.fkn, desktop, phone, laptop)
   expect(await shows(desktop)).toEqual({ bank: { name: 'Bank', password: 'typed' }, mail: { name: 'Mail', password: 'typed' } })
-  expect((await desktop.earlier('mail', 'password')).map(({ value }) => value), 'a value that stands there twice shows once').toEqual(['from the file'])
+  expect(await earlier(desktop, 'mail'), 'a value that stands there twice shows once').toEqual(['from the file'])
+  expect((await desktop.earlier('mail'))[0]!.at, 'and it has a date').toBeCloseTo(clock.now, -5)
+})
+
+test('of two files the later one shows', async () => {
+  const { mine, laptop, phone } = await pair()
+  for (const id of 'abcdefgh') {
+    clock.skew = 0
+    await laptop.add({ [id]: { password: 'in January' } })
+    clock.skew = 90 * 86_400_000
+    await phone.add({ [id]: { password: 'in March' } })
+  }
+  await settle(mine.fkn, laptop, phone)
+  for (const id of 'abcdefgh') expect(await password(laptop, id)).toBe('in March')
 })
 
 // two devices
@@ -167,7 +182,7 @@ test('of two new passwords the later shows and the other stays', async () => {
   await phone.set('bank', { password: 'on the phone' })
   await settle(mine.fkn, phone, laptop)
   expect(await password(laptop)).toBe('on the phone')
-  expect((await laptop.earlier('bank', 'password')).map(({ value }) => value)).toEqual(['on the laptop', 'a slip', 'first'])
+  expect(await earlier(laptop)).toEqual(['on the laptop', 'a slip', 'first'])
 })
 
 test('what was just typed shows even with a clock far behind', async () => {
@@ -228,7 +243,7 @@ test('no two changes have one stamp, also when a device starts again from a back
   await laptop.startFrom(backup, PASSWORD)
   await laptop.set('bank', { password: 'third' })
   await settle(mine.fkn, laptop, phone)
-  const all = [await password(laptop), ...(await laptop.earlier('bank', 'password')).map(({ value }) => value)]
+  const all = [await password(laptop), ...(await earlier(laptop))]
   expect(all.sort()).toEqual(['first', 'from the future', 'second', 'third'])
 })
 
@@ -242,7 +257,7 @@ test('two copies of one browser profile lose nothing', async () => {
     await twin.set('bank', { password: `twin ${at}` })
   }
   await settle(mine.fkn, ...twins)
-  expect(await twins[0].earlier('bank', 'password')).toHaveLength(2)
+  expect(await earlier(twins[0])).toHaveLength(2)
 })
 
 test('a write that lands in between, and an edit during the upload', async () => {

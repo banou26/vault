@@ -49,7 +49,7 @@ test('one password from two keyboards opens the vault, and nothing is locked twi
 test('what the app writes is in the published format', async () => {
   const empty = await create('first main password', 'a0a0a0a0')
   let items = set({}, { one: { name: 'Café', password: 'first' }, two: { name: 'Shop' } }, 'b1b1b1b1')
-  items = erase(set(items, { one: { name: null, password: 'second' }, file: { name: 'Mail' } }, 'c2c2c2c2', 0), 'two')
+  items = erase(set(items, { one: { name: null, password: 'second' }, file: { name: 'Mail' } }, 'c2c2c2c2', 1), 'two')
   const vault = await changePassword({ ...empty, items }, 'Correct horse battery staple', 'd3d3d3d3')
   const [typed, later] = [[expect.any(Number), 'b1b1b1b1'], [expect.any(Number), 'c2c2c2c2']]
   expect(read(await save(vault), 'Correct horse battery staple')).toEqual({

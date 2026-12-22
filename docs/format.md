@@ -84,8 +84,8 @@ A stamp is a number and a writer. They are ordered by the number, then by the te
 
 - **The number** is the clock in milliseconds since 1970, or one more than the highest one that the field has, if that is higher. So a clock that
   is behind never makes an old value win. The main password counts in the same way.
-- **What comes from a file,** an import or a backup, does not count by the clock. Its number is one more than the highest one that the field has, and
-  1 in a new field. So it goes above what is here, and not above what was typed later on another device.
+- **What comes from a file,** an import or a backup, counts in seconds in place of milliseconds. So a later file goes above an earlier one, and no
+  file goes above what was typed on another device.
 - **The writer** is a random text of 8 hexadecimal digits, which a program draws anew for every change. So no two changes ever have the same
   stamp, and it says nothing about a person's devices.
 
