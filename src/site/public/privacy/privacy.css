@@ -1,0 +1,16 @@
+/* the colours and the width of src/screens/style.css. The app's own file has another name in every build, and this page is not built */
+:root {
+  color-scheme: light dark;
+  font: 100%/1.5 system-ui, sans-serif;
+  background: light-dark(#fff, #121417);
+  color: light-dark(#15181c, #eceef1);
+  -webkit-text-size-adjust: 100%;
+}
+body { max-width: 34rem; margin: 0 auto; padding: 1rem 1rem 4rem }
+h1 { margin: 1.5rem 0 1rem; font-size: 1.5rem; line-height: 1.2 }
+h2 { margin: 2rem 0 .5rem; font-size: 1.0625rem }
+p { margin: 0 }
+ul { margin: 0; padding-left: 1.25rem }
+li + li { margin-top: .5rem }
+a { color: inherit }
+:focus-visible { outline: 2px solid; outline-offset: 2px }
