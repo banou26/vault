@@ -1,14 +1,16 @@
 import { forms, isField, kinds } from './fields'
 import { showIcon } from './icon'
 
-/** What a page tells the background: a press on the icon, or what somebody typed to sign in. The site is `sender.origin`. */
-export type Message = { open: true } | { typed: Typed }
+/** What a page tells the background: to wake up, a press on the icon, or what somebody typed to sign in. The site is `sender.origin`. */
+export type Message = { wake: true } | { open: true } | { typed: Typed }
 export type Typed = { username?: string, password?: string, newPassword?: string }
 
 const formWith = (field: HTMLInputElement) => forms().find((form) => form.includes(field)) ?? []
 
-const offerIcon = async (field: HTMLInputElement) => {
+const getReady = async (field: HTMLInputElement) => {
   if (!kinds(formWith(field).filter((other) => other.checkVisibility({ visibilityProperty: true }))).has(field)) return
+  // a background that still sleeps hears nothing from a page that goes away
+  void chrome.runtime.sendMessage({ wake: true })
   const { icon } = await chrome.storage.local.get({ icon: true })
   if (icon) showIcon(field)
 }
@@ -17,7 +19,7 @@ const onFocus = (event: Event) => {
   const [field, ...around] = event.composedPath()
   // a move inside of a shadow root is not heard outside of it
   for (const node of around) if (node instanceof ShadowRoot) node.addEventListener('focusin', onFocus)
-  if (isField(field)) void offerIcon(field)
+  if (isField(field)) void getReady(field)
 }
 
 const typed = new Set<HTMLInputElement>()
@@ -35,7 +37,7 @@ addEventListener('input', (event) => {
   const [field] = event.composedPath()
   if (!isField(field)) return
   typed.add(field)
-  if (!field.value) void offerIcon(field)
+  if (!field.value) void getReady(field)
 }, true)
 addEventListener('click', (event) => {
   if (!isField(event.composedPath()[0])) send()

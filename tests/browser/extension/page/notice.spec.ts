@@ -47,6 +47,16 @@ inBoth((rig) => {
     })
   }
 
+  test('a sign-in, though the background was asleep and the page is gone', async () => {
+    const page = rig()
+    await page.sleep()
+    expect(await page.inside('(await chrome.runtime.getContexts({ contextTypes: ["BACKGROUND"] })).length')).toBe(0)
+    await page.open(form)
+    await typeAda(page)
+    await page.open('')
+    expect(await said(page)).toEqual([ada])
+  })
+
   test('each attempt with something new in it', async () => {
     const page = rig()
     await page.open(`${form}<script>addEventListener('submit', (event) => event.preventDefault())</script>`)

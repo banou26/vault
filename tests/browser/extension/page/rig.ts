@@ -14,12 +14,17 @@ import { openFirefox } from '../firefox'
 type Evaluate = (expression: string, host?: string) => Promise<any>
 /** A web page in a tab. `host` names a frame in it. */
 type Tab = { evaluate: Evaluate, go: (url: string) => Promise<unknown>, press: (x: number, y: number) => Promise<unknown>, key: (key: string) => Promise<unknown> }
+/** Sends the background to sleep, as the browser does after 30 seconds. */
+type Sleep = () => Promise<unknown>
 
 const chromium = async (extension: string) => {
   const { context, page, close } = await openChromium(extension)
   const wrap = (expression: string) => `(async () => ${expression})()`
   const inside = await page('test.html')
   const web = await context.newPage()
+  const devtools = await context.newCDPSession(inside)
+  await devtools.send('ServiceWorker.enable')
+  const sleep: Sleep = () => devtools.send('ServiceWorker.stopAllWorkers')
   const tab: Tab = {
     evaluate: async (expression, host) => (host ? web.frames().find((frame) => frame.url().includes(`//${host}`))! : web).evaluate(wrap(expression)),
     // again when it was cut off by a form on its way
@@ -27,7 +32,7 @@ const chromium = async (extension: string) => {
     press: (x, y) => web.mouse.click(x, y),
     key: (key) => web.keyboard.press(key),
   }
-  return { inside: (expression: string): Promise<any> => inside.evaluate(wrap(expression)), tab, close }
+  return { inside: (expression: string): Promise<any> => inside.evaluate(wrap(expression)), tab, sleep, close }
 }
 
 const KEYS: Record<string, string> = { Enter: '\uE007', Tab: '\uE004', Backspace: '\uE003' }
@@ -36,6 +41,8 @@ const firefox = async (extension: string) => {
   const { send, evaluate, page, close } = await openFirefox(extension)
   const inside = await page('test.html')
   const [{ context }] = (await send('browsingContext.getTree')).contexts
+  const [{ context: window }] = (await send('browsingContext.getTree', { 'moz:scope': 'chrome' })).contexts
+  const sleep: Sleep = () => evaluate(window, 'WebExtensionPolicy.getByID("vault@fkn.app").extension.terminateBackground()')
   const act = (type: string, actions: object[]) => send('input.performActions', { context, actions: [{ type, id: type, actions }] })
   const tab: Tab = {
     evaluate: async (expression, host) => {
@@ -46,7 +53,7 @@ const firefox = async (extension: string) => {
     press: (x, y) => act('pointer', [{ type: 'pointerMove', x: Math.round(x), y: Math.round(y) }, { type: 'pointerDown', button: 0 }, { type: 'pointerUp', button: 0 }]),
     key: (key) => act('key', [{ type: 'keyDown', value: KEYS[key] ?? key }, { type: 'keyUp', value: KEYS[key] ?? key }]),
   }
-  return { inside: inside.evaluate, tab, close }
+  return { inside: inside.evaluate, tab, sleep, close }
 }
 
 const here = (name: string) => join(import.meta.dirname, name)
@@ -83,7 +90,7 @@ const start = async (browser: 'chrome' | 'firefox') => {
   const folder = await mkdtemp(join(tmpdir(), 'vault-page-'))
   await extend(folder, browser)
   const { port, stop } = await serve(folder)
-  const { inside, tab, close } = await (browser === 'chrome' ? chromium : firefox)(folder)
+  const { inside, tab, sleep, close } = await (browser === 'chrome' ? chromium : firefox)(folder)
 
   const address = (html: string, { host = 'shop.example', path = '/' } = {}) => `http://${host}:${port}${path}?${encodeURIComponent(html)}`
   const popup = (expression: string) => inside(`(async (tab) => ${expression})((await chrome.tabs.query({})).find(({ url }) => url?.startsWith('http://')).id)`)
@@ -106,6 +113,7 @@ const start = async (browser: 'chrome' | 'firefox') => {
     fill: (seen: Seen, site: string, values: object): Promise<string[]> => popup(`await fill(...${JSON.stringify([seen, site, values])})`),
     heard: () => inside('(await chrome.storage.session.get({ heard: [] })).heard'),
     inside,
+    sleep,
     close: async () => {
       await close()
       await stop()
