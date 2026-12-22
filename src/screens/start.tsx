@@ -143,11 +143,12 @@ export const Unlock = () => {
     } catch (error) {
       if (whyOf(error) !== 'password') return 'Not enough memory'
       if (!status.shared) return `Wrong password. ${await since()}`
-      // it may be a new one that this device has not heard of
-      vault.unlockFrom(password).then(refresh, async (error) => {
-        const why = whyOf(error)
-        say(`Wrong password. ${why === 'password' ? await since() : WORDS[why]}`)
-      })
+      // it may be a new one that this device has not heard of. FKN can answer at once, and still speaks after the word below
+      setTimeout(() =>
+        vault.unlockFrom(password).then(refresh, async (error) => {
+          const why = whyOf(error)
+          say(`Wrong password. ${why === 'password' ? await since() : WORDS[why]}`)
+        }))
       return 'Wrong password'
     }
     await refresh()

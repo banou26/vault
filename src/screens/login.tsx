@@ -56,8 +56,7 @@ const LABELS: Record<string, string> = { name: 'Name', username: 'Username', pas
 
 const Before = ({ field, value, at }: Awaited<ReturnType<Vault['earlier']>>[number]) => {
   const line = field.startsWith('line ') && (value as Line)
-  // what came from a file has a small number for its time
-  const label = [line ? line.name : LABELS[field], at > 1e12 && dayOf(at)].filter(Boolean).join(', ')
+  const label = `${line ? line.name : LABELS[field]}, ${dayOf(at)}`
   return line ? <Value label={label} text={line.value} hidden={line.hidden} /> : <Value label={label} text={value as string} hidden={['password', 'code'].includes(field)} />
 }
 

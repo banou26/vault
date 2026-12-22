@@ -56,12 +56,11 @@ export const Settings = () => {
           <>
             <li><label>Icon in login fields<input type="checkbox" role="switch" checked={choices.icon} onChange={() => write({ icon: !choices.icon })} /></label></li>
             <li><label>Offer to save<input type="checkbox" role="switch" checked={choices.offers} onChange={() => write({ offers: !choices.offers })} /></label></li>
-            {choices.never.map((site) => (
-              <li key={site}>
-                <div>Never on {site.replace(/^https?:\/\//, '')}</div>
-                <button type="button" class="quiet" onClick={() => write({ never: choices.never.filter((other) => other !== site) })}>Remove</button>
-              </li>
-            ))}
+            {choices.never.map((site) => {
+              const name = site.replace(/^https?:\/\//, '')
+              const remove = () => write({ never: choices.never.filter((other) => other !== site) })
+              return <li key={site}><div>Never on {name}</div><button type="button" class="quiet" onClick={remove}>Remove<span class="unseen"> {name}</span></button></li>
+            })}
           </>
         )}
       </ul>

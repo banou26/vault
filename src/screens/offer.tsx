@@ -1,5 +1,4 @@
 import { toLogin } from '../vault/login'
-import { hostOf } from '../vault/tidy'
 import { useHere } from './here'
 import { Refusal, Title, useWork } from './parts'
 
@@ -10,8 +9,7 @@ export const Offer = ({ done }: { done: () => void }) => {
   const page = host.page!
   const { id, fields } = page.offer!
   const item = items.find((item) => item.id === id)
-  const all = item ? fields : { name: hostOf(page.origin), [`site ${page.origin}`]: true, ...fields }
-  const { name, username } = toLogin({ ...item?.fields, ...all })
+  const { name, username } = toLogin({ ...item?.fields, ...fields })
 
   const answer = async (never: boolean) => {
     await page.decline(never)
@@ -19,7 +17,7 @@ export const Offer = ({ done }: { done: () => void }) => {
     window.close()
   }
   const save = async () => {
-    await host.vault.set(id, all)
+    await host.vault.set(id, fields)
     await refresh()
     await answer(false)
   }

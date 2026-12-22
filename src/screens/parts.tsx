@@ -55,7 +55,10 @@ export const useKeyboard = <T extends HTMLElement>(wanted = true) => {
   return field
 }
 
-/** One piece of work at a time. It answers what went wrong, or throws, and `said` has the words for it. `run` answers them, too. */
+/**
+ * One piece of work at a time. It answers what went wrong, or throws, and `said` has the words for it. `run` answers them, too, and begins at once:
+ * a browser grants a permission only right after a press.
+ */
 export const useWork = (words = WORDS) => {
   const [busy, setBusy] = useState(false)
   const [said, say] = useState<string>()
@@ -63,8 +66,6 @@ export const useWork = (words = WORDS) => {
     if (busy) return
     setBusy(true)
     say(undefined)
-    // on the website the password step holds up the page, and the button has to look pressed before that
-    await new Promise((done) => setTimeout(done, 20))
     const wrong = await work().catch((error) => words[whyOf(error)] ?? 'Not saved')
     say(wrong || undefined)
     setBusy(false)
@@ -93,8 +94,13 @@ export const Form = ({ button, words, send, children }: {
       onSubmit={async (event) => {
         event.preventDefault()
         const form = event.currentTarget
+        const wrong = await run(async () => {
+          // on the website the password step holds up the page, and the button has to look pressed before that
+          await new Promise((done) => setTimeout(done, 20))
+          return send(say)
+        })
         // what was wrong is typed over. Not after a later word, when somebody already types
-        if (await run(() => send(say))) form.querySelector<HTMLInputElement>('input, textarea')?.select()
+        if (wrong) form.querySelector<HTMLInputElement>('input, textarea')?.select()
       }}
     >
       {children}
