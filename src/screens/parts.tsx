@@ -156,6 +156,8 @@ export const Text = ({ label, beside, value, set, keyboard = false, secret = fal
           id={id}
           ref={field}
           rows={1}
+          autocapitalize={secret ? 'off' : undefined}
+          autocorrect={secret ? 'off' : undefined}
           value={value}
           onKeyDown={(event) => {
             if (!secret || event.key !== 'Enter' || event.isComposing) return

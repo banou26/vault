@@ -78,7 +78,8 @@ export const App = ({ host }: { host: Host }) => {
     : <Place />
   return (
     <Context.Provider value={{ host, status, items, refresh, go, draft, keep, list }}>
-      <div class={host.openTab ? 'app popup' : 'app'}>{screen}</div>
+      {/* some browsers send what stands in a field to a website that checks the spelling */}
+      <div class={host.openTab ? 'app popup' : 'app'} spellcheck={false}>{screen}</div>
     </Context.Provider>
   )
 }

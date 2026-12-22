@@ -42,6 +42,7 @@ test('a login is added, found, copied and changed', async ({ page }) => {
   await begin(page)
   await press(page, 'New login')
   await expect(field(page, 'Name')).toBeFocused()
+  for (const name of ['Name', 'Username', 'Password']) await expect(field(page, name)).toHaveJSProperty('spellcheck', false)
   const first = await field(page, 'Password').inputValue()
   expect(first, 'a new login has a password already').toHaveLength(20)
   await field(page, 'Length').fill('32')
