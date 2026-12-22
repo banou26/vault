@@ -37,17 +37,18 @@ test('the published example says what is written beside it', async () => {
 })
 
 test('one password from two keyboards opens the vault, and nothing is locked twice in the same way', async () => {
-  const vault = await create('Cafe\u0301 no. 1', 'a0a0a0a0')
+  const vault = await create(' Cafe\u0301 no. \uff11 ', 'a0a0a0a0')
   const files = [await save(vault), await save(vault)] as const
-  expect((await open(files[0], 'Caf\u00e9 no. 1')).key).toEqual(vault.key)
+  expect((await open(files[0], ' Caf\u00e9 no. 1 ')).key).toEqual(vault.key)
+  await expect(open(files[0], 'Caf\u00e9 no. 1')).rejects.toThrow('password')
   const [one, two] = files.map((bytes) => toHex(bytes.slice(bytes.indexOf(10) + 1)).slice(0, 24))
   expect(one).not.toBe(two)
 })
 
 test('what the app writes is in the published format', async () => {
   const empty = await create('first main password', 'a0a0a0a0')
-  let items = set({}, 'one', { name: 'Café', password: 'first' }, 'b1b1b1b1')
-  items = remove(set(items, 'one', { password: 'second' }, 'b1b1b1b1'), 'one')
+  let items = set({}, { one: { name: 'Café', password: 'first' } }, 'b1b1b1b1')
+  items = remove(set(items, { one: { password: 'second' } }, 'b1b1b1b1'), 'one')
   const vault = await changePassword({ ...empty, items }, 'Correct horse battery staple', 'b1b1b1b1')
   const at = [expect.any(Number), 'b1b1b1b1']
   expect(read(await save(vault), 'Correct horse battery staple')).toEqual({

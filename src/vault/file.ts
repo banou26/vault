@@ -16,6 +16,9 @@ export class Refused extends Error {
     this.why = why
   }
 }
+const refuse = (why: Refused['why']) => () => {
+  throw new Refused(why)
+}
 
 const FORMAT = 1
 const BLOCK = 4096
@@ -50,11 +53,16 @@ const stretch = (password: string, salt: Bytes) =>
 
 export const nameOf = async (key: Bytes) => toHex(new Uint8Array(await crypto.subtle.digest('SHA-256', key)).subarray(0, 16))
 
-const keyIn = async ({ password: { salt, locked } }: Header, password: string) => unlock(stretch(password, fromHex(salt)), fromHex(locked), nothing)
+const keyIn = async ({ password: { salt, locked } }: Header, password: string) => {
+  const made = stretch(password, fromHex(salt)) // throws where there are no 64 MiB, and that is not a wrong password
+  return unlock(made, fromHex(locked), nothing).catch(refuse('password'))
+}
 const headerFor = async (key: Bytes, password: string, stamp: Stamp): Promise<Header> => {
   const salt = random(16)
   const locked = await lock(stretch(password, salt), key, nothing)
-  return { format: FORMAT, vault: await nameOf(key), password: { stamp, salt: toHex(salt), locked: toHex(locked) } }
+  const header = { format: FORMAT, vault: await nameOf(key), password: { stamp, salt: toHex(salt), locked: toHex(locked) } }
+  await keyIn(header, password) // tried once, before it takes the place of the one that works
+  return header
 }
 
 export const create = async (password: string, by: string): Promise<Vault> => {
@@ -78,20 +86,18 @@ export const read = (file: Bytes) => {
     throw new Refused('damaged')
   }
   if (header?.format > FORMAT) throw new Refused('newer')
-  if (header?.format !== FORMAT) throw new Refused('damaged')
+  const whole = /^[0-9a-f]{32} [0-9a-f]{32} [0-9a-f]{120}$/.test([header?.vault, header?.password?.salt, header?.password?.locked].join(' '))
+  if (header?.format !== FORMAT || !whole) throw new Refused('damaged')
   return { header, line, body: file.subarray(line.length) }
 }
 
 /** With the main password, or with the key that an open vault has. */
 export const open = async (file: Bytes, secret: string | Bytes): Promise<Vault> => {
   const { header, line, body } = read(file)
-  const refuse = (why: Refused['why']) => () => {
-    throw new Refused(why)
-  }
-  const key = typeof secret === 'string' ? await keyIn(header, secret).catch(refuse('password')) : secret
+  const key = typeof secret === 'string' ? await keyIn(header, secret) : secret
   if ((await nameOf(key)) !== header.vault) throw new Refused('other')
   const text = await unlock(key, body, line).catch(refuse('damaged'))
-  return { header, key, items: JSON.parse(decode(text)).items }
+  return { header, key, items: merge(JSON.parse(decode(text)).items, {}) } // in our own form, whichever program wrote it
 }
 
 /** Another file every time. It is opened again before anything is replaced by it. */

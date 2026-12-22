@@ -308,7 +308,8 @@ const live = async (seed: number) => {
     if (found.state === 'other') {
       let joined = false
       for (const password of guesses(computer, all)) {
-        if (!joined && (joined = (await attempt(() => vault.join(connect(window, account), password))) === 'worked')) {
+        const joins = () => connect(window, account)
+        if (!joined && (joined = (await attempt(async () => vault.join(joins(), password, (await vault.other(joins(), password)).version))) === 'worked')) {
           say(computer.name, 'joined with', password)
           computer.right = password
           sets.push(password)

@@ -3,92 +3,32 @@
   "format": 1,
   "stamp": [
     1797939663970,
-    "1dca29fc"
+    "476413a3"
   ],
-  "key": "17f5a8970f4f3e0082671162c96a2d76c45acaafd1882189f3bd6d544bc39689",
+  "key": "43d9d6cee9b5aa3a938b1f2d1a8254ea51ac038a8d803e2621642b5e33872b17",
   "body": {
     "items": {
-      "1dd88c4b525e1398": {
-        "fields": {
-          "extra": [
-            [
-              [
-                {
-                  "name": "Number",
-                  "value": "4242 4242 4242 4242",
-                  "hidden": true
-                },
-                {
-                  "name": "Expires",
-                  "value": "04/2030",
-                  "hidden": false
-                }
-              ],
-              [
-                1797939483970,
-                "1dca29fc"
-              ]
-            ]
-          ],
-          "folder": [
-            [
-              "Money",
-              [
-                1797939483970,
-                "1dca29fc"
-              ]
-            ]
-          ],
+      "0695ecdd1e56b936": {
+        "fields": {},
+        "erased": {
           "name": [
-            [
-              "Card",
-              [
-                1797939483970,
-                "1dca29fc"
-              ]
-            ]
+            1797939603970,
+            "2d3f7a53"
+          ],
+          "password": [
+            1797939603970,
+            "2d3f7a53"
           ]
         }
       },
-      "4714eb8e309ba96b": {
-        "fields": {
-          "favourite": [
-            [
-              true,
-              [
-                1797939423970,
-                "1dca29fc"
-              ]
-            ]
-          ],
-          "name": [
-            [
-              "Wi-Fi",
-              [
-                1797939423970,
-                "1dca29fc"
-              ]
-            ]
-          ],
-          "notes": [
-            [
-              "Network: home\nPassword: café crème",
-              [
-                1797939423970,
-                "1dca29fc"
-              ]
-            ]
-          ]
-        }
-      },
-      "5d68b4cb16cff257": {
+      "455f91c41ddae3c8": {
         "fields": {
           "name": [
             [
               "Old shop",
               [
                 1797939543970,
-                "1dca29fc"
+                "4a96d641"
               ]
             ]
           ],
@@ -97,7 +37,7 @@
               "no longer needed",
               [
                 1797939543970,
-                "1dca29fc"
+                "4a96d641"
               ]
             ]
           ],
@@ -106,7 +46,7 @@
               "someone",
               [
                 1797939543970,
-                "1dca29fc"
+                "4a96d641"
               ]
             ]
           ]
@@ -114,26 +54,105 @@
         "gone": {
           "name": [
             1797939543970,
-            "1dca29fc"
+            "4a96d641"
           ],
           "password": [
             1797939543970,
-            "1dca29fc"
+            "4a96d641"
           ],
           "username": [
             1797939543970,
-            "1dca29fc"
+            "4a96d641"
           ]
         }
       },
-      "82d33102d9d5edd0": {
+      "7c5df6bec070fa02": {
+        "fields": {
+          "folder": [
+            [
+              "Money",
+              [
+                1797939483970,
+                "896c21c3"
+              ]
+            ]
+          ],
+          "line 1": [
+            [
+              {
+                "name": "Number",
+                "value": "4242 4242 4242 4242",
+                "hidden": true
+              },
+              [
+                1797939483970,
+                "896c21c3"
+              ]
+            ]
+          ],
+          "line 2": [
+            [
+              {
+                "name": "Expires",
+                "value": "04/2030",
+                "hidden": false
+              },
+              [
+                1797939483970,
+                "896c21c3"
+              ]
+            ]
+          ],
+          "name": [
+            [
+              "Card",
+              [
+                1797939483970,
+                "896c21c3"
+              ]
+            ]
+          ]
+        }
+      },
+      "8142ce1eb379048b": {
+        "fields": {
+          "favourite": [
+            [
+              true,
+              [
+                1797939423970,
+                "f73446ab"
+              ]
+            ]
+          ],
+          "name": [
+            [
+              "Wi-Fi",
+              [
+                1797939423970,
+                "f73446ab"
+              ]
+            ]
+          ],
+          "notes": [
+            [
+              "Network: home\nPassword: café crème",
+              [
+                1797939423970,
+                "f73446ab"
+              ]
+            ]
+          ]
+        }
+      },
+      "ae43f8ebb1843866": {
         "fields": {
           "code": [
             [
               "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ",
               [
                 1797939303970,
-                "1dca29fc"
+                "d1725737"
               ]
             ]
           ],
@@ -142,7 +161,7 @@
               "Bank",
               [
                 1797939303970,
-                "1dca29fc"
+                "d1725737"
               ]
             ]
           ],
@@ -151,25 +170,23 @@
               "second password",
               [
                 1797939363970,
-                "1dca29fc"
+                "052757b9"
               ]
             ],
             [
               "first password",
               [
                 1797939303970,
-                "1dca29fc"
+                "d1725737"
               ]
             ]
           ],
-          "sites": [
+          "site https://bank.example": [
             [
-              [
-                "https://bank.example"
-              ],
+              true,
               [
                 1797939303970,
-                "1dca29fc"
+                "d1725737"
               ]
             ]
           ],
@@ -178,22 +195,9 @@
               "someone@example.com",
               [
                 1797939303970,
-                "1dca29fc"
+                "d1725737"
               ]
             ]
-          ]
-        }
-      },
-      "f35cb37dd2e5890c": {
-        "fields": {},
-        "erased": {
-          "name": [
-            1797939603970,
-            "1dca29fc"
-          ],
-          "password": [
-            1797939603970,
-            "1dca29fc"
           ]
         }
       }

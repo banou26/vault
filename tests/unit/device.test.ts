@@ -1,49 +1,19 @@
 import '../weak'
 
+import * as argon2 from '@noble/hashes/argon2.js'
 import { expect, test, vi } from 'vitest'
 
-import { type Device, type Fkn, type Kept, startDevice } from '../../src/vault/device'
-import { type Bytes, open, Refused } from '../../src/vault/file'
+import type { Device, Fkn } from '../../src/vault/device'
+import { type Bytes, create, open, Refused, type Vault } from '../../src/vault/file'
 import type { Fields } from '../../src/vault/items'
+import { account, computer } from '../fakes'
 
 const PASSWORD = 'correct horse battery staple'
 const NEW = 'a new main password'
 
-/** One account's file. `race` runs once, just before the next write. */
-const account = (name = 'mine') => {
-  const there = { file: undefined as Bytes | undefined, version: 0, writes: 0, unreadable: false, race: undefined as (() => Promise<unknown>) | undefined }
-  const version = () => (there.file ? `${name} ${there.version}` : null)
-  const put = (file: Bytes) => Object.assign(there, { file, version: there.version + 1, unreadable: false })
-  const fkn: Fkn = {
-    look: async () => version(),
-    read: async () => there.file ? { version: version()!, ...(!there.unreadable && { file: there.file }) } : null,
-    write: async (file, over) => {
-      const { race } = there
-      there.race = undefined
-      await race?.()
-      if (version() !== over) return null
-      put(file)
-      there.writes += 1
-      return version()
-    },
-  }
-  return Object.assign(there, { fkn, put })
-}
-
-/** The windows of one device. */
-const computer = (kept: Kept = {}) => {
-  let turn: Promise<unknown> = Promise.resolve()
-  const disk = { kept }
-  const alone = <T>(work: () => Promise<T>) => {
-    const mine = turn.then(work)
-    turn = mine.catch(() => {})
-    return mine
-  }
-  const store = { read: async () => disk.kept, write: async (next: Kept) => void (disk.kept = next) }
-  return { disk, window: () => startDevice(store, alone) }
-}
-
 const refused = (why: Refused['why']) => new Refused(why)
+/** Edits in the same millisecond run a little ahead of the clock. */
+const aMoment = () => new Promise((resolve) => setTimeout(resolve, 20))
 const shows = async (device: Device) => Object.fromEntries((await device.list()).filter(({ deleted }) => !deleted).map(({ id, fields }) => [id, fields]))
 const password = async (device: Device, id = 'bank') => (await shows(device))[id]?.password
 const begin = async (main = PASSWORD, logins: Record<string, Fields> = {}) => {
@@ -66,6 +36,15 @@ const settle = async (fkn: Fkn, ...devices: Device[]) => {
   for (const device of [...devices, ...devices]) expect((await device.sync(fkn)).state).toBe('done')
   const [first, ...others] = await Promise.all(devices.map((device) => device.backup()))
   for (const other of others) expect(Buffer.compare(other!, first!), 'every device has the same bytes').toBe(0)
+}
+
+const text = (line: string): Bytes => new TextEncoder().encode(line)
+/** A file with whatever is in its body. */
+const written = async ({ header, key }: Vault, body: unknown): Promise<Bytes> => {
+  const [line, iv] = [text(`${JSON.stringify(header)}\n`), crypto.getRandomValues(new Uint8Array(12))]
+  const aes = await crypto.subtle.importKey('raw', key, 'AES-GCM', false, ['encrypt'])
+  const locked = await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: line }, aes, text(JSON.stringify(body)))
+  return new Uint8Array(Buffer.concat([line, iv, new Uint8Array(locked)]))
 }
 
 // what is in a vault
@@ -112,16 +91,34 @@ test('a file that was not saved well replaces nothing', async () => {
   expect(await device.backup()).toBe(before)
 })
 
+test('what another program or a later version wrote is kept, and only logins are shown', async () => {
+  const [mine, at] = [account(), [1766400000000, 'a1b2c3d4']]
+  const vault = await create(PASSWORD, 'a1b2c3d4')
+  const settings = { fields: { kind: [['settings', at]], lockAfter: [[5, at]] } }
+  const body = { items: { shop: { fields: { password: [['secret', at]], notes: [], name: [['Shop', at]] }, gone: {} }, settings } }
+  mine.put(await written(vault, body))
+  const phone = computer().window()
+  await phone.unlockFrom(mine.fkn, PASSWORD)
+  expect(await shows(phone)).toEqual({ shop: { name: 'Shop', password: 'secret' } })
+  mine.put(await written(vault, body))
+  await phone.sync(mine.fkn)
+  expect(mine.writes, 'another form alone is no reason to write').toBe(0)
+  await phone.set('shop', { password: 'changed' })
+  expect((await open((await phone.backup())!, phone.key()!)).items.settings).toEqual(settings)
+})
+
 test('importing a file again changes nothing', async () => {
   const device = await begin()
   const file = { mail: { name: 'Mail', password: 'one' }, note: { name: 'Note' } }
   await device.add(file)
   await device.set('mail', { password: 'changed here' })
   await device.remove('note')
-  const before = await device.backup()
+  const before = (await device.backup())!
   await device.add(file)
   expect(await shows(device)).toEqual({ mail: { name: 'Mail', password: 'changed here' } })
   expect(await device.backup()).toBe(before)
+  const { items } = await open(before, PASSWORD)
+  expect(items.note!.fields.name![0]![1], 'an import is one change').toEqual(items.mail!.fields.name![0]![1])
 })
 
 // two devices
@@ -137,7 +134,7 @@ test('different fields of one login both change', async () => {
 test('of two new passwords the later shows and the other stays', async () => {
   const { mine, laptop, phone } = await pair()
   await laptop.set('bank', { password: 'on the laptop' })
-  await new Promise((resolve) => setTimeout(resolve, 5))
+  await aMoment()
   await phone.set('bank', { password: 'on the phone' })
   await settle(mine.fkn, phone, laptop)
   expect(await password(laptop)).toBe('on the phone')
@@ -168,6 +165,7 @@ test('a deleted login comes back with a change nobody saw, and an erased one sta
   await laptop.restore('bank')
   expect(await password(laptop)).toBe('first')
   await laptop.remove('bank')
+  await aMoment()
   await phone.set('bank', { password: 'third' })
   await settle(mine.fkn, laptop, phone)
   expect(await password(laptop)).toBe('third')
@@ -175,6 +173,21 @@ test('a deleted login comes back with a change nobody saw, and an erased one sta
   await settle(mine.fkn, laptop, phone)
   expect(await phone.list()).toEqual([])
   expect(JSON.stringify((await open(mine.file!, phone.key()!)).items)).not.toContain('third')
+})
+
+test('no two changes have one stamp, also when a device starts again from a backup', async () => {
+  const { mine, laptop, phone } = await pair()
+  const now = vi.spyOn(Date, 'now').mockReturnValue(9_999_999_999_999)
+  await laptop.set('bank', { username: 'me' })
+  now.mockRestore()
+  const backup = (await laptop.backup())!
+  await laptop.set('bank', { password: 'second' })
+  await settle(mine.fkn, laptop, phone)
+  await laptop.forget()
+  await laptop.startFrom(backup, PASSWORD)
+  await laptop.set('bank', { password: 'third' })
+  await settle(mine.fkn, laptop, phone)
+  expect([await password(laptop), ...(await laptop.earlier('bank', 'password')).map(({ value }) => value)].sort()).toEqual(['first', 'second', 'third'])
 })
 
 test('two copies of one browser profile lose nothing', async () => {
@@ -299,6 +312,37 @@ test('of two new main passwords the later stays, whatever the clocks say', async
   }
 })
 
+test('the main password before does not open a device that has a new one', async () => {
+  const { mine, laptop } = await pair()
+  await laptop.changePassword(NEW) // and it does not get to FKN
+  laptop.lock()
+  await expect(laptop.unlockFrom(mine.fkn, PASSWORD)).rejects.toThrow(refused('password'))
+  expect((await laptop.status()).open).toBe(false)
+  await laptop.unlock(NEW)
+})
+
+test('a new main password is tried before it takes the place of the one before', async () => {
+  const device = await begin()
+  const { encrypt } = crypto.subtle
+  vi.spyOn(crypto.subtle, 'encrypt').mockImplementationOnce(async (...args: Parameters<typeof encrypt>) => {
+    const locked = new Uint8Array(await encrypt.apply(crypto.subtle, args))
+    locked[3]! ^= 1
+    return locked.buffer
+  })
+  await expect(device.changePassword(NEW)).rejects.toThrow()
+  device.lock()
+  await device.unlock(PASSWORD)
+})
+
+test('only a wrong password is called one', async () => {
+  const device = await begin()
+  device.lock()
+  vi.mocked(argon2.argon2id).mockImplementationOnce(() => {
+    throw new RangeError('Array buffer allocation failed')
+  })
+  await expect(device.unlock(PASSWORD)).rejects.toThrow(RangeError)
+})
+
 // what may not be written over
 
 test('another vault is left alone until the person says what happens', async () => {
@@ -306,9 +350,12 @@ test('another vault is left alone until the person says what happens', async () 
   const tablet = await begin('another one', { shop: { password: 'shop' } })
   expect((await tablet.sync(mine.fkn)).state).toBe('other')
   await expect(tablet.unlockFrom(mine.fkn, PASSWORD)).rejects.toThrow(refused('other'))
-  await expect(tablet.join(mine.fkn, 'not its password')).rejects.toThrow(refused('password'))
+  await expect(tablet.other(mine.fkn, 'not its password')).rejects.toThrow(refused('password'))
+  const { version, logins } = await tablet.other(mine.fkn, PASSWORD)
+  expect(logins).toEqual([{ id: 'bank', deleted: false, fields: { name: 'Bank', password: 'first' } }])
   expect([mine.writes, await shows(tablet)]).toEqual([1, { shop: { password: 'shop' } }])
-  await tablet.join(mine.fkn, PASSWORD)
+  await expect(tablet.join(mine.fkn, PASSWORD, 'one that nobody looked at')).rejects.toThrow(refused('other'))
+  await tablet.join(mine.fkn, PASSWORD, version)
   await settle(mine.fkn, tablet, laptop)
   expect(Object.keys(await shows(laptop))).toEqual(['bank', 'shop'])
   tablet.lock()
@@ -336,8 +383,7 @@ test('a file that does not open is written over only when the person says so', a
   const { mine, laptop } = await pair()
   const damaged = (await laptop.backup())!.slice()
   damaged[damaged.length - 1]! ^= 1
-  const text = (line: string) => new TextEncoder().encode(`${line}\n`)
-  for (const [file, came] of [[damaged, 'damaged'], [text('nonsense'), 'damaged'], [text('null'), 'damaged'], [text('{"format":1}'), 'other'], [text('{"format":2}'), 'newer']] as const) {
+  for (const [file, came] of [[damaged, 'damaged'], [text('nonsense\n'), 'damaged'], [text('null\n'), 'damaged'], [text('{"format":1}\n'), 'damaged'], [text('{"format":2}\n'), 'newer']] as const) {
     mine.put(file)
     await laptop.set('bank', { username: came })
     expect((await laptop.sync(mine.fkn)).state).toBe(came)
@@ -378,7 +424,7 @@ test('an upload of the vault before says nothing about the one after', async () 
   const own = account('own')
   own.race = async () => {
     await tab.unlock(popup.key()!)
-    await tab.join(theirs.fkn, PASSWORD)
+    await tab.join(theirs.fkn, PASSWORD, (await theirs.fkn.look())!)
   }
   await popup.sync(own.fkn, null)
   expect(disk.kept.seen?.version).toBe(await theirs.fkn.look())

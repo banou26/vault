@@ -59,27 +59,30 @@ up to a multiple of 4096 bytes, so that the size of the file says little.
 
 - **`items`**: every login and note, by an id that never changes.
 - **`fields`**: each field has its last ten values, the newest first, and each value comes with its stamp. `null` as the newest value means that
-  the field was taken away.
+  the field was taken away. A field without values is left out, and an item without fields is shown nowhere.
 - **`gone`** and **`erased`** can be missing. They hold one stamp per field, see [below](#merging-two-copies).
 
 | Field | Value |
 | --- | --- |
 | `name`, `username`, `password`, `notes`, `folder` | text |
-| `sites` | a list of web addresses |
 | `code` | the secret of the one-time codes: Base32 text or a whole `otpauth://totp/` address |
-| `extra` | a list of `{ "name", "value", "hidden" }`: further lines, also those of a card or an identity |
 | `favourite` | `true` |
+| `site <address>` | `true`, one field for each web address |
+| `line <id>` | `{ "name", "value", "hidden" }`, one field for each further line, also those of a card or an identity, in the order of their ids |
 
-A program keeps fields it does not know as they are.
+What a login can have several of is one field for each, so that two devices can add one at the same time and both stay.
+
+A program keeps what it does not know: any other field, and any item with a field `kind`, which is no login and is not shown. Everything else that
+is new, such as another name in the header or beside `fields`, needs a new format number.
 
 ## Stamps
 
 A stamp is a number and a writer. They are ordered by the number, then by the text of the writer.
 
-- **The number** is the clock in milliseconds since 1970, or one more than the highest one in the vault if that is higher. So a clock that is
-  behind never makes an old value win.
-- **The writer** is a random text of 8 hexadecimal digits, which a program draws anew each time it starts. So no two programs ever write the
-  same stamp, and it says nothing about a person's devices.
+- **The number** is the clock in milliseconds since 1970, or one more than the highest one in the vault if that is higher, `gone` and `erased`
+  included. So a clock that is behind never makes an old value win. For the main password it is one more than the stamp before.
+- **The writer** is a random text of 8 hexadecimal digits, which a program draws anew for every change. So no two changes ever have the same
+  stamp, and it says nothing about a person's devices.
 
 ## Merging two copies
 
@@ -87,6 +90,9 @@ A stamp is a number and a writer. They are ordered by the number, then by the te
 2. For each item, take the higher stamp of each name in `gone`, and the same in `erased`.
 3. For each field, put both lists together. Drop what is there twice, and every value whose stamp is not above the field's stamp in `erased`.
    Order by stamp, the newest first, and keep ten.
+
+If the result says the same as one of the two files, that file stays as it is. Two programs that each wrote their own would write over each other
+for ever.
 
 An item is **deleted** when the newest value of every field has a stamp that is not above the field's stamp in `gone`. So a change that the
 deleting device did not see brings the item back. Deleting writes the newest stamps into `gone`. Erasing for good writes them into `erased`.

@@ -53,15 +53,19 @@ const next = (items: Items) =>
     .flatMap((item) => [marks(item), item.gone ?? {}, item.erased ?? {}].flatMap((all) => Object.values(all)))
     .reduce((highest, [at]) => Math.max(highest, at + 1), Date.now())
 
-/** Writes what differs. `null` takes a field away. */
-export const set = (items: Items, id: string, fields: Fields, by: string): Items => {
-  const item = items[id] ?? { fields: {} }
-  const [now, gone, stamp] = [shown(item), isGone(item), [next(items), by] satisfies Stamp]
-  const changed = Object.entries(fields).filter(([name, value]) => gone || !equal(now[name] ?? null, value))
-  return merge(items, { [id]: { fields: Object.fromEntries(changed.map(([name, value]) => [name, [[value, stamp]]])) } })
+/** Writes what differs, all of it with one stamp. `null` takes a field away. */
+export const set = (items: Items, many: Record<string, Fields>, by: string): Items => {
+  const stamp: Stamp = [next(items), by]
+  const written = Object.entries(many).map(([id, fields]): [string, Item] => {
+    const item = items[id] ?? { fields: {} }
+    const [now, gone] = [shown(item), isGone(item)]
+    const changed = Object.entries(fields).filter(([name, value]) => gone || !equal(now[name] ?? null, value))
+    return [id, { fields: Object.fromEntries(changed.map(([name, value]) => [name, [[value, stamp]]])) }]
+  })
+  return merge(items, Object.fromEntries(written))
 }
 
 export const remove = (items: Items, id: string) => merge(items, { [id]: { fields: {}, gone: marks(items[id]) } })
-export const restore = (items: Items, id: string, by: string) => set(items, id, shown(items[id]!), by)
+export const restore = (items: Items, id: string, by: string) => set(items, { [id]: shown(items[id]!) }, by)
 /** For good, on every device that takes this in. */
 export const erase = (items: Items, id: string) => merge(items, { [id]: { fields: {}, erased: marks(items[id]) } })
