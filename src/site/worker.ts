@@ -35,5 +35,6 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(kept().catch(() => undefined).then((build) => build?.page ?? fetch(request)))
     event.waitUntil(refresh().catch(() => {}))
   }
-  if (pathname.startsWith('/assets/')) event.respondWith(caches.match(request).then((file) => file ?? fetch(request)))
+  // the name of a file says what is in it, so a `Vary` of the server changes nothing
+  if (pathname.startsWith('/assets/')) event.respondWith(caches.match(request, { ignoreVary: true }).then((file) => file ?? fetch(request)))
 })

@@ -16,6 +16,8 @@ const headers = () => {
 
 const site = {
   root: path('src/site'),
+  // what is not there is a 404, as Cloudflare has it because of 404.html. With the start page in its place a build would look whole to the worker
+  appType: 'mpa' as const,
   build: {
     target: 'esnext',
     outDir: path('build/site'),
