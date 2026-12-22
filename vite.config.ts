@@ -90,6 +90,6 @@ export default defineConfig(({ mode }) => {
       },
     ],
     // a main password is slow on purpose, and a computer can have other work
-    test: { root: path('.'), include: ['tests/{unit,lives}/**/*.test.ts'], testTimeout: 20_000 },
+    test: { root: path('.'), include: ['tests/{unit,lives,release}/**/*.test.ts'], testTimeout: 20_000 },
   }
 })

@@ -8,14 +8,15 @@
   "scripts": {
     "dev": "vp dev --port 4568 --strictPort",
     "type-check": "tsc --noEmit",
-    "lint": "vp lint src tests",
+    "lint": "vp lint src tests scripts",
     "test": "vp test run tests/unit",
     "test:lives": "vp test run tests/lives",
     "test:mutants": "node tests/mutants.mjs",
     "build": "vp build && vp build --mode chrome && vp build --mode firefox",
     "test:browser": "playwright test",
     "test:signed-in": "playwright test --config tests/signed-in/playwright.config.ts",
-    "gate": "npm run type-check && npm run lint && npm test && npm run test:lives && npm run test:mutants && npm run build && npm run test:browser"
+    "gate": "npm run type-check && npm run lint && npm test && npm run test:lives && npm run test:release && npm run test:mutants && npm run build && npm run test:browser",
+    "test:release": "vp test run tests/release"
   },
   "dependencies": {
     "@fkn/lib": "0.9.105",
