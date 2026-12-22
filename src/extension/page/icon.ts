@@ -2,9 +2,6 @@ import { closest } from './fields'
 
 const SIZE = 20
 
-/** Presses that a page takes for one outside of its dialog, which it would then close. */
-const PRESS = ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'touchstart', 'touchend', 'click']
-
 const make = () => {
   // each piece has its own style, and none is an image, since the rules of a page can forbid style sheets and images
   const lock = document.createElement('span')
@@ -22,20 +19,22 @@ const make = () => {
   const host = document.createElement('vault-icon')
   host.style.setProperty('display', 'contents', 'important')
   host.attachShadow({ mode: 'closed' }).append(button)
-  for (const type of PRESS) {
-    addEventListener(type, (event) => {
-      if (event.composedPath()[0] !== host) return
-      event.stopImmediatePropagation()
-      if (type === 'mousedown') event.preventDefault() // the field keeps the keyboard
-      if (type === 'click' && event.isTrusted) void chrome.runtime.sendMessage({ open: true })
-    }, true)
-  }
   return { host, button }
 }
 
 let icon: ReturnType<typeof make> | undefined
 let [x, y] = [0, 0]
 let frame = 0
+
+// a page would take a press on the icon for one outside of its dialog, and close it. So this listens before any script of the page does
+for (const type of ['pointerdown', 'mousedown', 'touchstart', 'pointerup', 'mouseup', 'touchend', 'click']) {
+  addEventListener(type, (event) => {
+    if (event.composedPath()[0] !== icon?.host) return
+    event.stopImmediatePropagation()
+    if (type === 'mousedown') event.preventDefault() // the field keeps the keyboard
+    if (type === 'click' && event.isTrusted) void chrome.runtime.sendMessage({ open: true })
+  }, true)
+}
 
 /** Puts the icon over the end of a field for as long as the field is empty and has the keyboard. */
 export const showIcon = (field: HTMLInputElement) => {
@@ -44,9 +43,10 @@ export const showIcon = (field: HTMLInputElement) => {
     const { right, top, width, height } = field.getBoundingClientRect()
     if (!field.matches(':focus') || field.value || width < 4 * SIZE) return host.remove()
     // nothing outside of an open dialog can be pressed
-    const home = closest(field, ':modal, :popover-open') ?? document.documentElement
+    const home = closest(field, ':modal, :popover-open') ?? document.body
     if (host.parentNode !== home) {
-      home.prepend(host)
+      // at the end, or React 18 finds something that is not its own and draws the whole page again
+      home.append(host)
       button.showPopover()
     }
     const { borderRightWidth, paddingRight } = getComputedStyle(field)

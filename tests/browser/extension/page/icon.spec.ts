@@ -36,6 +36,7 @@ inBoth((rig) => {
     await isGone(page)
     await page.press('input')
     await isIn(page, 'input')
+    expect(await page.evaluate('icon() === document.body.lastChild')).toBe(true)
     await page.key('Tab')
     await isIn(page, '[type=password]')
     await wait()
@@ -74,17 +75,26 @@ inBoth((rig) => {
 
   test('opens the popup, and the page hears nothing of it', async () => {
     const page = rig()
-    await page.open(`${form}<script>
+    await page.open(`${form}<p>Shop</p><script>
       heard = []
-      for (const name of ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click', 'blur', 'focus']) document.addEventListener(name, () => heard.push(name), true)
+      const names = ['pointerdown', 'mousedown', 'touchstart', 'pointerup', 'mouseup', 'touchend', 'click', 'blur', 'focus']
+      for (const name of names) addEventListener(name, () => heard.push(name), true)
     </script>`)
     await page.press('input')
     await isIn(page, 'input')
-    await page.evaluate('heard = []')
-    await pressIcon(page)
-    await expect.poll(() => presses(page)).toEqual([{ origin: new URL(page.address('')).origin, open: true }])
-    expect(await page.evaluate('[heard, document.activeElement.name]')).toEqual([[], 'email'])
-    await isIn(page, 'input')
+    for (const press of [page.pressAt, page.touchAt]) {
+      await page.evaluate('heard = []')
+      const [left, top] = await place(page, 'input')
+      await press(left + 10, top + 10)
+      await expect.poll(() => presses(page)).toEqual([{ origin: new URL(page.address('')).origin, open: true }])
+      expect(await page.evaluate('[heard, document.activeElement.name]')).toEqual([[], 'email'])
+      await isIn(page, 'input')
+      await page.inside('chrome.storage.session.clear()')
+    }
+    // the page does hear both of them elsewhere
+    const [left, top] = await page.evaluate('middle("p")')
+    await page.touchAt(left, top)
+    await expect.poll(() => page.evaluate('heard')).toEqual(expect.arrayContaining(['touchstart', 'touchend', 'click']))
   })
 
   test('does nothing when the page presses it', async () => {
@@ -127,6 +137,21 @@ inBoth((rig) => {
     await isIn(page, '[type=password]')
   })
 
+  test('has a name, and its own colours where the system sets those of a page', async () => {
+    const page = rig()
+    await page.forceColours(true)
+    try {
+      await page.open(form)
+      await page.press('input')
+      await isIn(page, 'input')
+      const colours = '[button, button.firstChild].map((part) => getComputedStyle(part).backgroundColor)'
+      expect(await page.peek(`[button.ariaLabel, ...${colours}]`)).toEqual(['Vault', 'rgb(21, 24, 28)', 'rgb(243, 244, 246)'])
+      expect(await page.evaluate('matchMedia("(forced-colors: active)").matches')).toBe(true)
+    } finally {
+      await page.forceColours(false)
+    }
+  })
+
   test('is drawn in a page that forbids styles and images', async () => {
     const page = rig()
     await page.open(form, { path: '/strict' })
@@ -138,7 +163,7 @@ inBoth((rig) => {
     const page = rig()
     const style = `<style>
       * { margin: 3px; position: relative }
-      :last-child { padding: 20px }
+      :first-child { padding: 20px }
       :not(:defined) { display: none !important; visibility: hidden }
       ::backdrop { background: red }
       main { position: fixed; inset: 0; z-index: 2147483647 }
@@ -146,10 +171,13 @@ inBoth((rig) => {
     </style>`
     for (const html of [`<main>${form}</main>`, `<dialog>${form}</dialog><script>all('dialog')[0].showModal()</script>`]) {
       await page.open(style + html)
+      // a dialog that opens gives its first field the keyboard
+      await page.evaluate('document.activeElement.blur()')
+      await isGone(page)
       const layout = 'all("body, body *:not(vault-icon)").map(box)'
       const before = await page.evaluate(layout)
       await page.press('input')
-      await isIn(page, 'input')
+      await isIn(page, 'input', 20)
       expect(await page.evaluate(layout)).toEqual(before)
     }
   })
@@ -159,7 +187,7 @@ inBoth((rig) => {
       const page = rig()
       await page.open(`<style>#around { transform: translate(40px, 30px); overflow: hidden }</style>${tag}${form}<script>
         around.${show}()
-        document.addEventListener('pointerdown', ({ target }) => { if (!all('form')[0].contains(target)) around.remove() }, true)
+        addEventListener('pointerdown', ({ target }) => { if (!all('form')[0].contains(target)) around.remove() }, true)
       </script>`)
       await page.press('input')
       await isIn(page, 'input')

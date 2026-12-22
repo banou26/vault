@@ -17,7 +17,10 @@ type Tab = {
   evaluate: Evaluate
   go: (url: string) => Promise<unknown>
   press: (x: number, y: number) => Promise<unknown>
+  touch: (x: number, y: number) => Promise<unknown>
   key: (key: string) => Promise<unknown>
+  /** The system's colours in place of the page's, as in the high contrast of Windows. */
+  forceColours: (on: boolean) => Promise<unknown>
 }
 /** Sends the background to sleep, as the browser does after 30 seconds. */
 type Sleep = () => Promise<unknown>
@@ -35,7 +38,9 @@ const chromium = async (extension: string) => {
     // again when it was cut off by a form on its way
     go: (url) => expect(() => web.goto(url, { waitUntil: 'domcontentloaded' })).toPass(),
     press: (x, y) => web.mouse.click(x, y),
+    touch: (x, y) => web.touchscreen.tap(x, y),
     key: (key) => web.keyboard.press(key),
+    forceColours: (on) => web.emulateMedia({ forcedColors: on ? 'active' : null }),
   }
   return { inside: (expression: string): Promise<any> => inside.evaluate(wrap(expression)), tab, sleep, close }
 }
@@ -48,21 +53,25 @@ const firefox = async (extension: string) => {
   const [{ context }] = (await send('browsingContext.getTree')).contexts
   const [{ context: window }] = (await send('browsingContext.getTree', { 'moz:scope': 'chrome' })).contexts
   const sleep: Sleep = () => evaluate(window, 'WebExtensionPolicy.getByID("vault@fkn.app").extension.terminateBackground()')
-  const act = (type: string, actions: object[]) => send('input.performActions', { context, actions: [{ type, id: type, actions }] })
+  const act = (type: string, actions: object[], pointerType = 'mouse') =>
+    send('input.performActions', { context, actions: [{ type, id: type + pointerType, ...(type === 'pointer' && { parameters: { pointerType } }), actions }] })
+  const press = (x: number, y: number, pointerType?: string) => {
+    const move = { type: 'pointerMove', x: Math.round(x), y: Math.round(y) }
+    return act('pointer', [move, { type: 'pointerDown', button: 0 }, { type: 'pointerUp', button: 0 }], pointerType)
+  }
   const tab: Tab = {
     evaluate: async (expression, host) => {
       const [{ children }] = (await send('browsingContext.getTree', { root: context })).contexts
       return evaluate(host ? children.find(({ url }: { url: string }) => url.includes(`//${host}`)).context : context, expression)
     },
     go: (url) => send('browsingContext.navigate', { context, url, wait: 'interactive' }),
-    press: (x, y) => {
-      const move = { type: 'pointerMove', x: Math.round(x), y: Math.round(y) }
-      return act('pointer', [move, { type: 'pointerDown', button: 0 }, { type: 'pointerUp', button: 0 }])
-    },
+    press: (x, y) => press(x, y),
+    touch: (x, y) => press(x, y, 'touch'),
     key: (key) => {
       const keys = key.split('+').map((name) => KEYS[name] ?? name)
       return act('key', [...keys.map((value) => ({ type: 'keyDown', value })), ...keys.toReversed().map((value) => ({ type: 'keyUp', value }))])
     },
+    forceColours: (on) => evaluate(window, `Services.prefs.setIntPref('browser.display.document_color_use', ${on ? 2 : 0})`),
   }
   return { inside: inside.evaluate, tab, sleep, close }
 }
@@ -130,6 +139,14 @@ const start = async (browser: 'chrome' | 'firefox') => {
     address,
     press,
     pressAt: tab.press,
+    touchAt: tab.touch,
+    /** Looks into the icon, as only an extension can. */
+    peek: (expression: string) =>
+      popup(`(await chrome.scripting.executeScript({ target: { tabId: tab }, func: () => {
+        const host = document.querySelector('vault-icon')
+        const button = (chrome.dom?.openOrClosedShadowRoot(host) ?? host.openOrClosedShadowRoot).firstChild
+        return ${expression}
+      } }))[0].result`),
     open: (html: string, options?: { host?: string, path?: string }) => tab.go(address(html, options)),
     type: async (text: string) => {
       for (const key of text) await tab.key(key)

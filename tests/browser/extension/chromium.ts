@@ -10,6 +10,7 @@ export const openChromium = async ({ build = 'build/chrome', args = [] as string
   const extension = resolve(build)
   const context = await chromium.launchPersistentContext(profile, {
     channel: 'chromium',
+    hasTouch: true,
     args: ['--mute-audio', `--disable-extensions-except=${extension}`, `--load-extension=${extension}`, ...args],
   })
   const worker = context.serviceWorkers()[0] ?? await context.waitForEvent('serviceworker')
