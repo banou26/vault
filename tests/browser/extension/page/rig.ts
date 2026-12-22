@@ -35,7 +35,7 @@ const chromium = async (extension: string) => {
   return { inside: (expression: string): Promise<any> => inside.evaluate(wrap(expression)), tab, sleep, close }
 }
 
-const KEYS: Record<string, string> = { Enter: '\uE007', Tab: '\uE004', Backspace: '\uE003' }
+const KEYS: Record<string, string> = { Enter: '\uE007', Tab: '\uE004', Backspace: '\uE003', Shift: '\uE008' }
 
 const firefox = async (extension: string) => {
   const { send, evaluate, page, close } = await openFirefox(extension)
@@ -51,7 +51,10 @@ const firefox = async (extension: string) => {
     },
     go: (url) => send('browsingContext.navigate', { context, url, wait: 'interactive' }),
     press: (x, y) => act('pointer', [{ type: 'pointerMove', x: Math.round(x), y: Math.round(y) }, { type: 'pointerDown', button: 0 }, { type: 'pointerUp', button: 0 }]),
-    key: (key) => act('key', [{ type: 'keyDown', value: KEYS[key] ?? key }, { type: 'keyUp', value: KEYS[key] ?? key }]),
+    key: (key) => {
+      const keys = key.split('+').map((name) => KEYS[name] ?? name)
+      return act('key', [...keys.map((value) => ({ type: 'keyDown', value })), ...keys.toReversed().map((value) => ({ type: 'keyUp', value }))])
+    },
   }
   return { inside: inside.evaluate, tab, sleep, close }
 }

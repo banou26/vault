@@ -7,9 +7,17 @@ const box = (element) => {
   return { left, top, width, height }
 }
 
+const icon = () => all('vault-icon')[0]
+
 Object.assign(globalThis, {
   all,
   box,
   middle: (selector) => { const { left, top, width, height } = box(all(selector)[0]); return [left + width / 2, top + height / 2] },
-  icon: () => all('div').find(({ style }) => style.zIndex === '2147483647'),
+  icon,
+  // A page cannot look into it, so this asks where a press would meet it: up to each side of its square, and not beyond.
+  isIconAt: (left, top, size) => {
+    const meets = ([x, y]) => document.elementFromPoint(left + x, top + y) === icon()
+    const half = size / 2
+    return [[1, half], [size - 1, half], [half, 1], [half, size - 1]].every(meets) && ![[-1, half], [size + 1, half], [half, -1], [half, size + 1]].some(meets)
+  },
 })
