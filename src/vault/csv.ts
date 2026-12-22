@@ -48,13 +48,14 @@ const mended = (rows: string[][], width: number) =>
   }, [])
 
 /**
- * Bitwarden puts a bare comma between its addresses, and an address can have one itself. So a comma counts before what looks like another address, and in
- * a host, which has none.
+ * The addresses in a cell of Bitwarden, with a bare comma between two. Whoever makes a link to a sign-in page can put commas into the address that gets
+ * saved: behind the host, and into a name in front of it. So a cell with an @ stays whole, and what stands behind the first path is not sure to be one.
  */
-const split = (cell: string) =>
-  cell
-    .split(/,(?=[\w+.-]+:\/\/|[^\s,/]+\.[a-z]{2,}(?:[:/,]|$))/i)
-    .flatMap((piece) => (/^([\w+.-]+:\/\/)?[^/?#]*,/.test(piece) ? piece.split(',') : piece))
+const split = (cell: string) => {
+  const all = cell.includes('@') ? [cell] : cell.split(',')
+  const end = all.findIndex((address) => /[^:/][/?#]/.test(address)) + 1 || all.length
+  return { sure: all.slice(0, end), unsure: all.slice(end) }
+}
 
 const loginOf = (names: string[], row: string[]) => {
   const cells = row.map((value, at) => ({ name: names[at] ?? '', value })).filter(({ value }) => value)
@@ -62,17 +63,18 @@ const loginOf = (names: string[], row: string[]) => {
   const taken = Object.entries(COLUMNS).map(([field, columns]) => [field, columns.flatMap((name) => cell(name) ?? [])[0]] as const)
   const others = cells.filter((one) => !taken.some(([, used]) => used === one) && ![...ADDRESSES, ...LEFT_OUT].includes(one.name))
   const { favourite, ...fields } = Object.fromEntries(taken.map(([field, used]) => [field, used?.value]))
-  // only this column of Proton Pass has the addresses that a person gave a rule of their own
+  // Proton Pass has a comma and a space between two addresses, and no address that a browser saved has a space in it
+  const plain = cell('url')?.value.split(', ') ?? []
+  // and only this column has those with a rule of their own
   const ruled = JSON.parse(cell('autofillurls')?.value ?? '[]') as { url: string, mode: number }[]
-  // its other one has a space behind the comma between two, and no address that a browser saved has a space in it
-  const plain = cell('url')?.value.split(', ') ?? split(cell('login_uri')?.value ?? '')
-  const sites = ruled.length ? ruled.filter(({ mode }) => mode !== NEVER).map(({ url }) => url) : plain
+  const { sure, unsure } = split(cell('login_uri')?.value ?? '')
+  const sites = [...plain, ...ruled.filter(({ mode }) => mode !== NEVER).map(({ url }) => url), ...sure]
   return tidy({
     ...fields,
     favourite: /^(1|true)$/i.test(favourite ?? ''),
     // LastPass has `http://sn` for a note and `http://` for a login without an address
     sites: sites.filter((site) => !/^https?:\/\/(sn)?$/.test(site)),
-    never: ruled.filter(({ mode }) => mode === NEVER).map(({ url }) => url),
+    onlyShown: [...ruled.filter(({ mode }) => mode === NEVER).map(({ url }) => url), ...unsure],
     lines: others.map(({ name, value }) => ({ name, value, hidden: !KNOWN.includes(name) })),
   })
 }

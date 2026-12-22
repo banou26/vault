@@ -5,7 +5,7 @@ import { type Line, type Login, toFields } from './login'
 export const filled = (fields: object): Fields =>
   Object.fromEntries(Object.entries(fields).filter(([, value]) => value && (typeof value !== 'object' || Object.keys(value).length)))
 
-/** What stands among the addresses and is none, or where the login must never be filled, is a line. Its id is this and the text, and no other begins so. */
+/** What stands among the addresses and is no site of the login is a line. Its id is this and the text, and no other line begins so. */
 export const ADDRESS = '1 '
 
 /**
@@ -15,11 +15,11 @@ export const ADDRESS = '1 '
 export const hostOf = (address: string) =>
   URL.canParse(address) ? /^[a-z][\w+.-]*:\/\/(?:[^/?#\\]*@)?(?:www\.)?([\w.:[\]\-\u0080-\uffff]+)(?:[/?#]|$)/i.exec(address)?.[1] : undefined
 
-/** `never` are the addresses where the login must never be filled. */
-type Found = { [name in Exclude<keyof Login, 'lines'>]?: Login[name] | null } & { never?: string[], lines: Omit<Line, 'id'>[] }
+/** `onlyShown` are addresses where the login must not be offered. */
+type Found = { [name in Exclude<keyof Login, 'lines'>]?: Login[name] | null } & { onlyShown?: string[], lines: Omit<Line, 'id'>[] }
 
 /** The fields of what another program wrote, where anything can be missing, `null` or empty. `new URL` takes each address. */
-export const tidy = ({ name, sites, never = [], lines, ...others }: Found): Fields => {
+export const tidy = ({ name, sites, onlyShown = [], lines, ...others }: Found): Fields => {
   const texts = (sites ?? []).map((site) => site.trim()).filter(Boolean)
   const addresses = texts.map((text) => (/^[^/]*:\/\//.test(text) ? text : `https://${text}`))
   const good = addresses.filter(hostOf)
@@ -31,7 +31,7 @@ export const tidy = ({ name, sites, never = [], lines, ...others }: Found): Fiel
     sites: good,
     lines: [
       ...lines.map((line, at) => ({ id: idOf(line.name, at), ...line })),
-      ...[...bad, ...never].map((value) => ({ id: ADDRESS + value, name: 'Website', value, hidden: false })),
+      ...[...bad, ...onlyShown].filter(Boolean).map((value) => ({ id: ADDRESS + value, name: 'Website', value, hidden: false })),
     ],
   })
 }

@@ -69,7 +69,7 @@ const PASSKEY = {
   discoverable: 'true',
   creationDate: '2026-01-01T10:00:00.000Z',
 }
-// addresses and fields in the order of the alphabet, which is the one that a vault keeps
+// addresses and fields in the order that a vault keeps: by the alphabet, and what is no site after the sites
 const LOGIN = {
   uris: [
     { match: null, uri: 'androidapp://example.shop' },
@@ -342,11 +342,11 @@ const CSV: Record<string, [end: string, rows: string[], inside: Fields[]]> = {
     [
       {
         ...LOGIN_ROW,
-        sites: ['https://a.example/', 'https://b.example', 'https://c.example:8443/'],
+        sites: ['https://a.example/'],
         code: OTP,
         folder: 'Home',
         favourite: true,
-        lines: [line('fields', 'Customer: 1234\nPIN: 0042', true)],
+        lines: [line('fields', 'Customer: 1234\nPIN: 0042', true), line('Website', 'b.example'), line('Website', 'https://c.example:8443/')],
       },
       NOTE_ROW,
     ],
@@ -381,18 +381,30 @@ test('what stands in a column or an address that nobody knows is kept as a line'
   ])
 })
 
-test('only what somebody saved is a site of a login, however many commas are in it', async () => {
-  const sites = async (column: string, cell: string) => toLogin(Object.values(await found(`${column},username,password\n"${cell}",me,pw`))[0]!).sites
-  for (const address of ['https://bank.example/login;,other.example', 'https://bank.example/,https://other.example', 'https://shop.example/a,1,index.html']) {
-    expect(await sites('url', address)).toEqual([address])
+test('nobody can bring a login to another site with a comma in a link', async () => {
+  const read = async (column: string, cell: string) => {
+    const { sites, lines } = toLogin(Object.values(await found(`${column},username,password\n"${cell}",me,pw`))[0]!)
+    return [sites, lines.map(({ value }) => value)]
   }
-  for (const [cell, all] of [
-    ['https://shop.example/login?from=a,b', ['https://shop.example/login?from=a,b']],
-    ['https://nas.example,192.168.1.10,nas:8080', ['https://nas.example', 'https://192.168.1.10', 'https://nas:8080']],
-    ['shop.example/login?next=https://shop.example/', ['https://shop.example/login?next=https://shop.example/']],
+  for (const [address, before] of [
+    ['https://bank.example/login?from=,https://other.example', 'https://bank.example/login?from='],
+    ['https://bank.example/,https://other.example', 'https://bank.example/'],
+    ['https://bank.example#,https://other.example', 'https://bank.example#'],
   ] as const) {
-    expect(await sites('login_uri', cell)).toEqual(all)
+    expect(await read('url', address)).toEqual([[address], []])
+    expect(await read('login_uri', address)).toEqual([[before], ['https://other.example']])
   }
+  const named = 'https://other.example,x@bank.example/login'
+  for (const column of ['url', 'login_uri']) expect(await read(column, named), 'the host is behind the name').toEqual([[named], []])
+  expect(await read('login_uri', 'androidapp://example.nas,192.168.1.10,nas:8080,https://nas.example/,b.example'), 'a host has no comma').toEqual([
+    ['androidapp://example.nas', 'https://192.168.1.10', 'https://nas:8080', 'https://nas.example/'],
+    ['b.example'],
+  ])
+})
+
+test('an address can have another one inside', async () => {
+  const link = 'shop.example/login?next=https://shop.example/'
+  expect(await logins(`url,username,password\n${link},me,pw`)).toEqual([{ name: 'shop.example', username: 'me', password: 'pw', sites: [`https://${link}`] }])
 })
 
 test('an address is one in every browser or in none', async () => {

@@ -107,7 +107,7 @@ const fromItem = (item: Item, groups: Map<string | undefined, string>): Fields =
       password,
       code: totp,
       sites: uris?.filter(({ match }) => match !== NEVER).map(({ uri }) => uri ?? ''),
-      never: uris?.filter(({ match }) => match === NEVER).map(({ uri }) => uri ?? ''),
+      onlyShown: uris?.filter(({ match }) => match === NEVER).map(({ uri }) => uri ?? ''),
       notes,
       folder: groups.get(folderId ?? collectionIds?.[0]),
       favourite: favorite,
