@@ -44,6 +44,9 @@ const walk = (format: string, name: string, way: (page: Page, look: (screen: str
             .filter((one) => one.scrollWidth > one.clientWidth + 1 && getComputedStyle(one).overflowX === 'auto')
             .map((one) => one.outerHTML.slice(0, 80)))
         expect.soft(wide, `${screen} scrolls sideways`).toEqual([])
+        const { width, height } = page.viewportSize()!
+        const whole = await page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.scrollHeight])
+        expect.soft(whole, `${screen}: only what is inside of the page scrolls`).toEqual([width, height])
       })
       expect(said).toEqual([])
       await context.close()

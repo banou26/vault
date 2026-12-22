@@ -53,7 +53,9 @@ h1:focus { outline: none }
 }
 .popup { width: 360px; height: 560px }
 
-header, footer { display: flex; flex: none; align-items: center }
+header, footer { display: flex; flex: none; align-items: center; overflow: hidden }
+/* where a scrollbar takes room, the bars above and below leave it free, too */
+header, main, footer { scrollbar-gutter: stable; scrollbar-width: thin }
 header { gap: .25rem; height: 3.5rem; padding-inline: .5rem; border-bottom: 1px solid var(--line) }
 /* the arrow and the wheel stand on the margins of what is below them */
 header > .icon:first-child { margin-left: -.5rem }
@@ -73,12 +75,11 @@ footer {
 }
 footer > .main { flex: 1 }
 main {
+  position: relative; /* or the unseen words below its end make the page itself scroll */
   flex: 1;
   overflow-y: auto;
   padding-bottom: max(1rem, env(safe-area-inset-bottom));
   overscroll-behavior: contain;
-  scrollbar-gutter: stable;
-  scrollbar-width: thin;
 }
 h1 {
   flex: 1;
@@ -164,6 +165,7 @@ input:focus-visible, textarea:focus-visible { outline-width: 1.5px; outline-offs
   border-radius: 1rem;
   background: var(--edge);
   cursor: pointer;
+  forced-color-adjust: none;
 }
 [role=switch]::before {
   content: '';
@@ -210,6 +212,8 @@ section:first-child:not(:has(h2)), main > ul:first-child { padding-top: .5rem }
 /* the row is lit as a whole: under the mouse, for the keyboard, and when Enter in the search would take it */
 .row:hover, .row:active { background: none }
 .app:has([type=search]:focus) .chosen, li:has(> .row:focus-visible) { background: var(--hold) }
+/* shows where the system sets the colours, and a background does not */
+.app:has([type=search]:focus) .chosen { outline: 1px solid transparent; outline-offset: -1px }
 @media (hover: hover) { li:has(> button.row:hover) { background: var(--hold) } }
 .row:focus-visible { outline: none }
 li:has(> .row:focus-visible) { outline: 1.5px solid var(--ink); outline-offset: -1.5px }
