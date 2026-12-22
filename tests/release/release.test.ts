@@ -283,6 +283,39 @@ test.each<[who: string, words: string, meet: Meet, before?: (world: World) => vo
   expect(it.world.sent).toEqual([])
 })
 
+test('publishes nothing before GitHub has checked the new commit, too', async () => {
+  const it = computer()
+  const commits = new Set<string>()
+  const { code, output } = await it.release(undefined, {
+    meet: async (url, answer) => {
+      const commit = url.match(/commits\/(\w+)/)?.[1]
+      if (commit) commits.add(commit)
+      return commit && commits.size > 1 ? { body: { check_runs: [{ conclusion: 'cancelled', html_url: 'there' }] } } : answer()
+    },
+  })
+  expect(output).toContain(`GitHub's check of ${git(it.origin, 'rev-parse', 'v0.1.0^{commit}')} is not green: cancelled, there`)
+  expect(code).toBe(1)
+  expect(it.world.sent).toEqual([])
+})
+
+test.each<[what: string, change: (page: Buffer) => string | Buffer, headers: Record<string, string>]>([
+  ['with something added', (page) => `${page}<script>more()</script>`, { 'content-security-policy': "default-src 'none'" }],
+  ['without its rules', (page) => page, {}],
+  ['with other rules', (page) => page, { 'content-security-policy': "default-src 'self'" }],
+])('goes on to no store when the website comes %s', async (_, change, headers) => {
+  const { world, release } = computer()
+  const { code, output } = await release(undefined, {
+    meet: async (url, answer) => {
+      const said = await answer()
+      return url === 'GET https://vault.fkn.app/' && said.body instanceof Buffer ? { headers, body: Buffer.from(change(said.body)) } : said
+    },
+  })
+  expect(output).toContain('Website: 0.1.0 is not there\n')
+  expect(output).toContain('The website is not through after 10 minutes')
+  expect(code).toBe(1)
+  expect(world.sent).toEqual(['website'])
+})
+
 test('says what is where when an answer is lost, and does not ask for the same thing again', async () => {
   const it = computer()
   const { code, output } = await it.release(undefined, {
