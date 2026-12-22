@@ -39,7 +39,7 @@ export const Settings = () => {
   const save = async () => download(`vault-${today()}.vault`, (await vault.backup())!)
   const deleted = items.filter(({ deleted }) => deleted).length
   return (
-    <Screen title="Settings" back={back} foot={said && <p class="refusal" role="alert">{said}</p>}>
+    <Screen title="Settings" back={back} said={said}>
       <ul class="settings">
         <Go to="sync">Sync<span>{lineOf(status).text}</span></Go>
         <Go to="password">Main password</Go>
@@ -173,7 +173,7 @@ export const Deleted = () => {
   }
   const restore = (id: string) => run(() => change(vault.restore(id)))
   return (
-    <Screen title="Deleted" back={up} foot={said && <p class="refusal" role="alert">{said}</p>}>
+    <Screen title="Deleted" back={up} said={said}>
       {!deleted.length && <p class="none">Nothing deleted</p>}
       <ul>
         {deleted.map((item) => (

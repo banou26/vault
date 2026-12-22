@@ -6,7 +6,7 @@ import type { Line } from '../vault/login'
 import type { Vault } from '../vault/vault'
 import { useFill } from './fill'
 import { dayOf, type Item, useHere } from './here'
-import { Coloured, Copy, Either, Icon, Refusal, Screen, useWork } from './parts'
+import { Coloured, Copy, Either, Icon, Screen, useWork } from './parts'
 import { back } from './place'
 
 /** `shows` is how it reads where that is not what Copy takes. What is `hidden` shows only when somebody asks. */
@@ -85,6 +85,7 @@ export const Login = ({ item }: { item: Item }) => {
       title={name}
       back={back}
       beside={<button type="button" class="quiet" onClick={() => go(`edit/${id}`)}>Edit</button>}
+      said={said}
       foot={fits(login) && (
         <button type="button" class="main" onClick={() => run(async () => ((await fill(id, login, fields)) ? undefined : 'Not filled'))}>Fill</button>
       )}
@@ -112,7 +113,6 @@ export const Login = ({ item }: { item: Item }) => {
           <div class="values">{earlier.map((before) => <Before key={`${before.field} ${before.at}`} {...before} />)}</div>
         </details>
       )}
-      <Refusal>{said}</Refusal>
       <button type="button" class="quiet delete" onClick={() => run(remove)}>Delete</button>
     </Screen>
   )

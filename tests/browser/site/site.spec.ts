@@ -72,8 +72,10 @@ test('a login is added, found, copied and changed', async ({ page }) => {
   await fill(page, 'Website', 'no website')
   await press(page, 'Save')
   await expect(page.getByRole('alert')).toHaveText('Not a website')
-  await expect(field(page, 'Website')).toBeFocused()
+  // on a phone the keyboard covers whatever is further down
+  await expect(page.locator('form > div', { has: page.getByRole('alert') }).getByRole('textbox'), 'the words stand at their field').toBeFocused()
   await fill(page, 'Website', 'bakery.example/?next=https://shop.example')
+  await expect(page.getByRole('alert')).toHaveCount(0)
   await press(page, '+ Website')
   await expect(field(page, 'Website').last()).toBeFocused()
   await page.keyboard.type('javascript://bakery.example/%0aalert(1)')

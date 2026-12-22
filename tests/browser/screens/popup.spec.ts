@@ -53,12 +53,16 @@ test('without a sign-in on the page a login opens', async ({ page }) => {
 
 test('a page that is gone is not filled, and the popup says so', async ({ page }) => {
   await stand(page, '/?popup')
-  await page.evaluate(() => (standIn.fills = false))
+  await page.evaluate(async () => {
+    standIn.fills = false
+    await standIn.vault.set('shop', { notes: 'Ring twice.\n'.repeat(40) })
+  })
   await search(page).press('Enter')
   await expect(page.getByRole('status')).toHaveText('Not filled')
   await press(page, 'Show Shop')
   await press(page, 'Fill')
   await expect(page.getByRole('alert')).toHaveText('Not filled')
+  await expect(page.getByRole('alert'), 'also below a long note').toBeInViewport()
 })
 
 test('an edit goes on after the popup closed, and is saved before it is filled', async ({ page }) => {

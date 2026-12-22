@@ -28,12 +28,13 @@ export const Title = ({ text }: { text: string }) => {
   return <h1 ref={title} tabIndex={-1}>{text}</h1>
 }
 
-/** Every screen has its bar at one height. `beside` stands at its end, and `foot` below what scrolls. */
-export const Screen = ({ title, back, cancel, beside, foot, children }: {
+/** Every screen has its bar at one height, with `beside` at its end. What went wrong is `said` below what scrolls, over the `foot`. */
+export const Screen = ({ title, back, cancel, beside, said, foot, children }: {
   title: string
   back?: () => void
   cancel?: () => void
   beside?: ComponentChildren
+  said?: string
   foot?: ComponentChildren
   children: ComponentChildren
 }) => (
@@ -45,7 +46,7 @@ export const Screen = ({ title, back, cancel, beside, foot, children }: {
       {beside}
     </header>
     <main>{children}</main>
-    {foot && <footer>{foot}</footer>}
+    {(said || foot) && <footer>{said && <p class="refusal" role="alert">{said}</p>}{foot}</footer>}
   </>
 )
 

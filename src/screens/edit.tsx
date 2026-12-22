@@ -32,11 +32,14 @@ export const Edit = ({ id, item }: { id: string, item?: Item }) => {
   const [signs, setSigns] = useState(true)
   // fields that come later get the keyboard
   const [grows, setGrows] = useState(false)
+  /** Which of the sites is no address. */
+  const [wrong, setWrong] = useState(-1)
 
   const set = (to: Partial<Login>) => {
     const next = { id, before, after: { ...after, ...to } }
     show(next)
     keep(next)
+    setWrong(-1)
   }
   const plus = (name: string, to: Partial<Login>) => {
     const grow = () => {
@@ -60,10 +63,10 @@ export const Edit = ({ id, item }: { id: string, item?: Item }) => {
   const login = tidied(after)
   const fills = fits(login)
   const save = async () => {
-    const wrong = sites.findIndex((site) => tidied({ sites: [site], lines: [] }).sites.some((address) => !hostOf(address)))
+    const wrong = sites.findIndex((site) => site.trim() && !hostOf(addressOf(site.trim())))
     if (wrong >= 0) {
       form.current!.querySelectorAll<HTMLInputElement>('[inputmode=url]')[wrong]!.focus()
-      return 'Not a website'
+      return setWrong(wrong)
     }
     await vault.set(id, changes(before, login))
     keep()
@@ -81,7 +84,7 @@ export const Edit = ({ id, item }: { id: string, item?: Item }) => {
         back()
       }}
       beside={<button class="main" form="edit" aria-disabled={busy}>{fills ? 'Save and fill' : 'Save'}</button>}
-      foot={said && <p class="refusal" role="alert">{said}</p>}
+      said={said}
     >
       <form
         id="edit"
@@ -119,6 +122,7 @@ export const Edit = ({ id, item }: { id: string, item?: Item }) => {
           <Field
             key={at}
             label="Website"
+            beside={at === wrong && <span class="refusal" role="alert">Not a website</span>}
             inputmode="url"
             autocapitalize="off"
             value={site}
