@@ -97,6 +97,9 @@ chrome.idle.onStateChanged.addListener(async (state) => {
   await lock()
 })
 
+// Somebody listens, so Firefox takes an update at its next start. It would close the pages of the extension at once, with an unfinished edit in them
+chrome.runtime.onUpdateAvailable.addListener(() => {})
+
 chrome.runtime.onInstalled.addListener(({ reason }) => {
   if (reason === 'install') void chrome.tabs.create({ url: 'tab.html' })
 })

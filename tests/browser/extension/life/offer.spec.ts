@@ -17,7 +17,7 @@ inBoth((rig) => {
     await rig().ask('create', PASSWORD)
   })
 
-  const signIn = async (html = form, texts = { '[name=email]': 'ada', '[type=password]': 'secret' }, host = 'shop.example') => {
+  const signIn = async (html = form, texts: Record<string, string> = { '[name=email]': 'ada', '[type=password]': 'secret' }, host = 'shop.example') => {
     const page = await rig().visit(html, { host })
     await page.fill(texts)
     await page.press('button')
@@ -75,6 +75,19 @@ inBoth((rig) => {
     await expect.poll(popup.text).toContain('Save this login?')
     await popup.press('Save')
     await expect.poll(() => passwords(rig())).toEqual(['right'])
+  })
+
+  test('a username and its password on two pages are one login', async () => {
+    const { popup, ask } = rig()
+    const second = `<form action="/in" method="post"><input type="password"><button>Sign in</button></form>`
+    const page = await signIn(`<form action="/next?${encodeURIComponent(second)}" method="post"><input name="email"><button>Next</button></form>`, { '[name=email]': 'ada' })
+    await expect.poll(() => page.evaluate('document.querySelector("[type=password]")?.type').catch(() => '')).toBe('password')
+    expect([await popup.isOpen(), await page.badge()]).toEqual([false, ''])
+    await page.fill({ '[type=password]': 'secret' })
+    await page.press('button')
+    await expect.poll(popup.text).toContain('Save this login?')
+    await popup.press('Save')
+    await expect.poll(async () => (await ask('list')).value).toMatchObject([{ fields: { username: 'ada', password: 'secret' } }])
   })
 
   test('not now is for this time, and never here is for this website', async () => {

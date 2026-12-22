@@ -27,6 +27,8 @@ type Browser = {
   sleep: () => Promise<unknown>
   /** Runs in the open popup, whose window is `view`, also in a private window. There no other page of the extension gets to it. */
   inPopup?: Evaluate
+  /** Whether an update waits for the next start of the browser. Only Firefox tells. */
+  isUpdateLate?: () => Promise<boolean>
   /** A picture of the open popup, as base64. */
   shoot: () => Promise<string>
   close: () => Promise<void>
@@ -136,6 +138,7 @@ const firefox = async ({ prefs, isAllowed }: Options): Promise<Browser> => {
       await inWindow(`void (gBrowser.selectedTab = gBrowser.addTrustedTab(${EXTENSION}.getURL('tab.html')))`)
     },
     sleep: () => inWindow(`${EXTENSION}.extension.terminateBackground()`),
+    isUpdateLate: () => inWindow(`ChromeUtils.importESModule('resource://gre/modules/AddonManager.sys.mjs').AddonManagerPrivate.hasUpgradeListener('vault@fkn.app')`),
     inPopup: async (expression) => {
       const { value, error } = await inWindow(`new Promise((done) => {
         const { messageManager } = Services.wm.getMostRecentWindow('navigator:browser').document.querySelector('browser[webextension-view-type=popup]')

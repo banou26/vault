@@ -59,6 +59,13 @@ inBoth((rig, name) => {
     await expect.poll(async () => (await ask('list')).value).toEqual([{ id: 'one', deleted: false, fields: { username: 'ada', password: 'secreter', [site]: true } }])
   })
 
+  if (name === 'firefox') test('an update does not come in the middle of an edit', async () => {
+    const { isUpdateLate, sleep } = rig()
+    await expect.poll(isUpdateLate!).toBe(true)
+    await sleep()
+    expect(await isUpdateLate!()).toBe(true)
+  })
+
   test('after an update it is locked, and has all that it had', async () => {
     const { ask, own, popup, restart, visit, originOf } = rig()
     await ask('create', PASSWORD)
