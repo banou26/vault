@@ -250,6 +250,7 @@ export const start = async (name: 'chrome' | 'firefox', options: Options = {}) =
     },
     popup: {
       ...screen(inPopup),
+      evaluate: inPopup,
       isOpen: (): Promise<boolean> => inPopup('!!view').catch(() => false),
       /** As the button in the toolbar opens it. */
       open: () => inside('chrome.action.openPopup()'),

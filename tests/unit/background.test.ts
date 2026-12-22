@@ -43,6 +43,11 @@ const startBrowser = () => {
   return { heard, storage, alarms, ask, isOpen: async () => (await ask('status')).value.open }
 }
 
+const startBackground = () => {
+  vi.resetModules()
+  return import('../../src/extension/background')
+}
+
 let browser: ReturnType<typeof startBrowser>
 beforeEach(async () => {
   vi.useFakeTimers({ toFake: ['Date'] })
@@ -55,13 +60,19 @@ beforeEach(async () => {
     return work({ ...mine.fkn, name: async () => 'Ben' })
   }
   browser = startBrowser()
-  vi.resetModules()
-  await import('../../src/extension/background')
+  await startBackground()
   await browser.ask('create', 'correct horse battery staple')
 })
 afterEach(() => vi.useRealTimers())
 
 const pass = (minutes: number) => vi.setSystemTime(Date.now() + minutes * 60_000)
+
+test('stopped and started again it is as open as before, and whoever asks first waits for that', async () => {
+  const { ask } = browser
+  await ask('set', 'one', { password: 'secret' })
+  await startBackground()
+  expect(await ask('list')).toMatchObject({ value: [{ id: 'one', fields: { password: 'secret' } }] })
+})
 
 test('a computer that slept past the picked time finds it locked, though no alarm came', async () => {
   const { storage, ask, isOpen } = browser
