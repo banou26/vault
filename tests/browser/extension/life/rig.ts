@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process'
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import { createServer as createSecureServer } from 'node:https'
 import type { AddressInfo } from 'node:net'
+import { resolve } from 'node:path'
 
 import { expect as quick, test } from '@playwright/test'
 
@@ -59,8 +60,12 @@ const chromium = async (args: string[], build = 'build/life-chrome'): Promise<Br
   }
 }
 
+const OWN = 'moz-extension://'
 const firefox = async (prefs: object, build = 'build/life-firefox'): Promise<Browser> => {
   const { send, close } = await openFirefox({ build, prefs: { 'network.dns.forceResolve': '127.0.0.1', ...prefs } })
+  // to allow private windows the driver starts an extension twice in a row, so this installs it once more, as a person does
+  await send('webExtension.uninstall', { extension: 'vault@fkn.app' })
+  await send('webExtension.install', { extensionData: { type: 'path', path: resolve(build) } })
   const evaluateIn = async (context: string, expression: string) => {
     const { result, exceptionDetails } = await send('script.evaluate', { target: { context }, awaitPromise: true, expression: `(async () => JSON.stringify(await (${expression})))()` })
     if (exceptionDetails) throw Error(exceptionDetails.text)
@@ -68,11 +73,16 @@ const firefox = async (prefs: object, build = 'build/life-firefox'): Promise<Bro
   }
   const inWindow = async (expression: string) => evaluateIn((await send('browsingContext.getTree', { 'moz:scope': 'chrome' })).contexts[0].context, expression)
   type Context = { context: string, url: string }
-  const tabs = async (): Promise<Context[]> => (await send('browsingContext.getTree')).contexts
+  const search = async (url: string) => {
+    const found = ((await send('browsingContext.getTree')).contexts as Context[]).findLast((tab) => tab.url.startsWith(url))
+    // a tab of the start before stays, and nothing works in it
+    const isAlive = found && (url !== OWN || (await evaluateIn(found.context, 'typeof chrome').catch(() => '')) === 'object')
+    return isAlive ? found.context : undefined
+  }
   return {
     find: async (url) => {
-      await expect.poll(async () => (await tabs()).some((tab) => tab.url.startsWith(url))).toBe(true)
-      const { context } = (await tabs()).findLast((tab) => tab.url.startsWith(url))!
+      await expect.poll(() => search(url)).toBeTruthy()
+      const context = (await search(url))!
       const act = (type: string, actions: object[]) => send('input.performActions', { context, actions: [{ type, id: type, actions }] })
       return {
         evaluate: (expression) => evaluateIn(context, expression),
@@ -137,10 +147,15 @@ const HANDS = `({
 export const start = async (name: 'chrome' | 'firefox', { args = [] as string[], prefs = {}, build = undefined as string | undefined } = {}) => {
   const { originOf, stop } = await serve()
   const browser = await (name === 'chrome' ? chromium(args, build) : firefox(prefs, build))
+  const close = async () => {
+    await browser.close()
+    stop()
+  }
   // the tab that opens by itself after installing
-  const own = await browser.find(name === 'chrome' ? 'chrome-extension://' : 'moz-extension://')
-  // Firefox's driver installs an extension twice, and the tab is still from the first time
-  if (name === 'firefox') await own.go(await own.evaluate('location.href'))
+  const own = await browser.find(name === 'chrome' ? 'chrome-extension://' : OWN).catch(async (error) => {
+    await close()
+    throw error
+  })
   const inside = own.evaluate
 
   const screen = (view: string) => {
@@ -170,7 +185,8 @@ export const start = async (name: 'chrome' | 'firefox', { args = [] as string[],
     ask: (call: string, ...given: unknown[]) => inside(`chrome.runtime.sendMessage(${JSON.stringify({ call, given })})`),
     /** Opens a web page in a new tab in front. */
     visit: async (html: string, { host = 'shop.example', scheme = 'https' as 'http' | 'https' } = {}) => {
-      const url = `${originOf(host, scheme)}/${crypto.randomUUID()}?${encodeURIComponent(html)}`
+      const address = (html: string) => new URL(`${originOf(host, scheme)}/${crypto.randomUUID()}?${encodeURIComponent(html)}`).href
+      const url = address(html)
       const { id, windowId } = await inside(`chrome.tabs.create({ url: ${JSON.stringify(url)} })`)
       const tab = await browser.find(url)
       await expect.poll(() => tab.evaluate('document.readyState').catch(() => '')).toBe('complete')
@@ -184,6 +200,8 @@ export const start = async (name: 'chrome' | 'firefox', { args = [] as string[],
         ...tab,
         id: id as number,
         windowId: windowId as number,
+        /** Another page on the same website. */
+        address,
         press,
         fill: async (texts: Record<string, string>) => {
           for (const [selector, text] of Object.entries(texts)) {
@@ -208,24 +226,23 @@ export const start = async (name: 'chrome' | 'firefox', { args = [] as string[],
         },
       }
     },
-    close: async () => {
-      await browser.close()
-      stop()
-    },
+    close,
   }
 }
 export type Rig = Awaited<ReturnType<typeof start>>
+
 /** The same tests in both browsers, each with a fresh one, where the extension was just installed. */
 export const inBoth = (tests: (rig: () => Rig, name: 'chrome' | 'firefox') => void, options?: Parameters<typeof start>[1]) => {
   for (const name of ['chrome', 'firefox'] as const) {
     test.describe(name, () => {
-      let rig: Rig
-      test.beforeAll(() => {
-        execFileSync('npx', ['vp', 'build', '--config', 'tests/browser/extension/life/build.ts', '--mode', name], { stdio: 'ignore' })
-      })
+      test.describe.configure({ timeout: 90_000 })
+      let rig: Rig | undefined
       test.beforeEach(async () => { rig = await start(name, options) })
-      test.afterEach(() => rig?.close())
-      tests(() => rig, name)
+      test.afterEach(async () => {
+        await rig?.close()
+        rig = undefined
+      })
+      tests(() => rig!, name)
     })
   }
 }

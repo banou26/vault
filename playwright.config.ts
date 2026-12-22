@@ -18,7 +18,8 @@ export default defineConfig({
     },
   ],
   projects: [
-    { name: 'extension', testMatch: 'extension/**/*.spec.ts' },
+    { name: 'build', testMatch: 'extension/life/setup.ts' },
+    { name: 'extension', testMatch: 'extension/**/*.spec.ts', dependencies: ['build'] },
     { name: 'look', testMatch: 'look.spec.ts', use: { browserName: 'chromium', ...chromium } },
     ...(['chromium', 'firefox', 'webkit'] as const).map((browserName) => ({
       name: browserName,
