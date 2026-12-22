@@ -11,8 +11,8 @@ export const openDevice = async (name: 'chrome' | 'firefox', { args, prefs }: Aw
       ? await openChromium({ build: `build/${build}-chrome`, args })
       : // shorter than FKN may take, so that a background that does not stay awake is noticed
         await openFirefox({ build: `build/${build}-firefox`, prefs: { ...prefs, 'extensions.background.idle.timeout': 20_000 } })
-  const popup = await browser.page('popup.html')
-  const evaluate = (expression: string): Promise<any> => popup.evaluate(expression)
+  const page = await browser.page('page.html')
+  const evaluate = (expression: string): Promise<any> => page.evaluate(expression)
   // Playwright knows no page without a tab. Chrome does, and names one twice. The session is in a page that stays when the extension is loaded again
   const session = 'context' in browser ? await browser.context.newCDPSession(browser.context.pages()[0]!) : undefined
   const targets = async () => (await session!.send('Target.getTargets', { filter: [{}] })).targetInfos

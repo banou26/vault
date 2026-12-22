@@ -100,7 +100,7 @@ for (const name of ['chrome', 'firefox'] as const) {
       test('without the permission for the website it leaves no tab behind', async () => {
         const count = () => device.evaluate('browser.tabs.query({}).then(({ length }) => length)')
         const before = await count()
-        await device.evaluate(`browser.permissions.remove({ origins: ['https://vault.fkn.app/carry/*'] })`)
+        await device.evaluate('browser.permissions.getAll().then(({ origins }) => browser.permissions.remove({ origins }))')
         expect(await device.ask('sync')).toEqual(silent)
         expect(await count()).toBe(before)
       })
