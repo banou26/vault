@@ -27,6 +27,8 @@ type Browser = {
   sleep: () => Promise<unknown>
   /** Runs in the open popup, whose window is `view`, also in a private window. There no other page of the extension gets to it. */
   inPopup?: Evaluate
+  /** Puts the button beside the address, as a person does in Chromium. In Firefox it is there by itself. */
+  pin?: () => Promise<unknown>
   /** Whether an update waits for the next start of the browser. Only Firefox tells. */
   isUpdateLate?: () => Promise<boolean>
   /** A picture of the open popup, as base64. */
@@ -58,11 +60,14 @@ const chromium = async ({ args = [], isAllowed }: Options): Promise<Browser> => 
   const { context, documents, page, close } = await openChromium({ build, args: ['--host-resolver-rules=MAP * 127.0.0.1', '--ignore-certificate-errors', ...args] })
   const session = await context.newCDPSession(context.pages()[0]!)
   await session.send('ServiceWorker.enable')
+  const change = async (expression: string) => {
+    const list = await context.newPage()
+    await list.goto('chrome://extensions')
+    await list.evaluate(`(async ({ developerPrivate }) => { ${expression} })(chrome)`)
+    await list.close()
+  }
   // or Chromium switches the extension off when it starts again, since it is not from its store
-  const list = await context.newPage()
-  await list.goto('chrome://extensions')
-  await list.evaluate('chrome.developerPrivate.updateProfileConfiguration({ inDeveloperMode: true })')
-  await list.close()
+  await change('await developerPrivate.updateProfileConfiguration({ inDeveloperMode: true })')
   return {
     documents,
     find: async (url) => {
@@ -80,6 +85,7 @@ const chromium = async ({ args = [], isAllowed }: Options): Promise<Browser> => 
     },
     openOwn: () => expect(() => page('tab.html')).toPass({ timeout: 5000 }),
     sleep: () => session.send('ServiceWorker.stopAllWorkers'),
+    pin: () => change('const [{ id: extensionId }] = await developerPrivate.getExtensionsInfo(); await developerPrivate.updateExtensionConfiguration({ extensionId, pinnedToToolbar: true })'),
     // Playwright does not know the popup as a page
     shoot: async () => {
       const { targetInfos } = await session.send('Target.getTargets')
