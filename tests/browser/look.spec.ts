@@ -44,6 +44,11 @@ const walk = (format: string, name: string, way: (page: Page, look: (screen: str
             .filter((one) => one.scrollWidth > one.clientWidth + 1 && (getComputedStyle(one).overflowX === 'auto' || one.matches('header, footer')))
             .map((one) => one.outerHTML.slice(0, 80)))
         expect.soft(wide, `${screen} is too wide`).toEqual([])
+        const over = await page.evaluate(() =>
+          [...document.querySelectorAll('header > :not(.unseen) + *')]
+            .filter((one) => one.getBoundingClientRect().left < one.previousElementSibling!.getBoundingClientRect().right - 1)
+            .map((one) => one.outerHTML.slice(0, 80)))
+        expect.soft(over, `${screen}: what stands in the bar covers something`).toEqual([])
         const { width, height } = page.viewportSize()!
         const whole = await page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.scrollHeight])
         expect.soft(whole, `${screen}: only what is inside of the page scrolls`).toEqual([width, height])
@@ -273,6 +278,8 @@ walk('popup', 'all of it', async (page, look) => {
   await press(page, 'Back')
   await press(page, 'New login')
   await look('new')
+  await page.evaluate(() => (document.documentElement.style.fontSize = '150%'))
+  await look('new-large')
   await press(page, 'Cancel')
   await page.goto(`${SCREENS}/?popup&offer`)
   await look('offer')

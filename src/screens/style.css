@@ -65,7 +65,8 @@ header > .icon:last-child { margin-right: -.25rem }
 header > .icon + h1 { padding-left: 0 }
 header > .main { margin-right: .5rem }
 /* between two buttons it stands in the middle of the window */
-header:has(> .quiet + h1) { display: grid; grid-template-columns: 1fr auto 1fr; justify-items: start }
+header:has(> .quiet + h1) { display: grid; grid-template-columns: minmax(max-content, 1fr) auto minmax(max-content, 1fr) }
+header > .quiet { justify-self: start }
 header > .quiet + h1 + * { justify-self: end }
 footer {
   box-sizing: content-box;
