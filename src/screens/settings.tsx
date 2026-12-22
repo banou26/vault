@@ -12,7 +12,8 @@ import { Ask, Choose, download, Field, Form, Icon, Refusal, Screen, useWork } fr
 import { back } from './place'
 import { NewPassword, Remove } from './start'
 
-const today = () => new Date().toISOString().slice(0, 10)
+/** Such as `2026-12-22`, which is how Sweden writes a day. */
+const today = () => new Date().toLocaleDateString('sv')
 const up = () => back('settings')
 
 const Go = ({ to, children }: { to: string, children: ComponentChildren }) => {

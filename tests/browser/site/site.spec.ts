@@ -4,6 +4,8 @@ import { expect } from '@playwright/test'
 
 import { add, begin, damage, field, fill, names, PASSWORD, press, search, test, title, unlock } from '../hands'
 
+test.use({ timezoneId: 'Asia/Tokyo' })
+
 const BANK = { Name: 'Bank', Username: '40291177', Password: 'wide-Harbor-41!', Website: 'bank.example' }
 const SHOP = { Name: 'Shop', Username: 'ada', Password: 't7kQ2xRm9VbL!', Website: 'shop.example' }
 
@@ -278,6 +280,8 @@ test('the keyboard alone is enough', async ({ page, browserName }) => {
 })
 
 test('what goes in comes out: import, export and a backup', async ({ page, browser }) => {
+  // the 23rd in Tokyo
+  await page.clock.setFixedTime('2026-12-22T20:00:00Z')
   await begin(page)
   const login = { username: '40291177', password: 'wide-Harbor-41!', uris: [{ uri: 'https://bank.example' }] }
   const bitwarden = { encrypted: false, folders: [{ id: 'f1', name: 'Money' }], items: [
@@ -307,10 +311,10 @@ test('what goes in comes out: import, export and a backup', async ({ page, brows
   await press(page, 'Export')
   await expect(page.getByRole('dialog')).toContainText('This file is not locked.')
   const plain = await saved(() => page.getByRole('dialog').getByRole('button', { name: 'Export' }).click())
-  expect(plain.name).toMatch(/^vault-\d{4}-\d\d-\d\d\.json$/)
+  expect(plain.name, 'the day where the person is').toBe('vault-2026-12-23.json')
   expect(JSON.parse(plain.content.toString()).items.map(({ name }: { name: string }) => name)).toEqual(['Bank', 'Wi-Fi'])
   const backup = await saved(() => press(page, 'Save a backup'))
-  expect(backup.name).toMatch(/^vault-\d{4}-\d\d-\d\d\.vault$/)
+  expect(backup.name).toBe('vault-2026-12-23.vault')
   expect(backup.content.toString()).not.toContain('Bank')
 
   const elsewhere = await browser.newContext()
