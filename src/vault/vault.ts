@@ -18,10 +18,10 @@ export type Reach = <T>(work: (fkn: Fkn & { name: () => Promise<string> }) => Pr
 /** Everything that a screen can ask of the vault. */
 export const startVault = (store: Store, alone: Alone, reach: Reach) => {
   let last: Outcome | undefined
-  const attempt = async (replace?: string | null) => {
+  const attempt = async (over?: string | null) => {
     try {
       last = await reach(async (fkn) => {
-        const met = await device.sync(fkn, replace)
+        const met = await device.sync(fkn, over)
         return met.state === 'empty' ? { ...met, account: await fkn.name() } : met
       })
     } catch (error) {

@@ -1,14 +1,20 @@
 import { type Bytes, changePassword, create, mergeCopies, nameOf, open, random, read, Refused, same, save, toHex, type Vault } from './file'
-import { equal, erase, type Fields, isGone, type Items, merge, remove, restore, set, shown } from './items'
+import { equal, erase, type Fields, type Items, left, merge, set, shown } from './items'
 
-/** All that a device keeps, always written as a whole: its copy of the vault, and which version at FKN is inside it, with how that file ended. */
+/**
+ * All that a device keeps, always written as a whole: its copy of the vault, and which version at FKN is inside it. `end` is how the file of that version
+ * ended. Ours ends otherwise as long as something waits here.
+ */
 export type Kept = { file?: Bytes, seen?: { version: string, end: string } }
 /** Gives back exactly what was written, or throws. */
 export type Store = { read: () => Promise<Kept>, write: (kept: Kept) => Promise<void> }
 /** Runs one piece of work at a time among all windows of the device. */
 export type Alone = <T>(work: () => Promise<T>) => Promise<T>
 
-/** The one file of an FKN account. A `version` tells what is there from what was there before. */
+/**
+ * The one file of an FKN account. A `version` tells what is there from what was there before. It has to change with the account's key as well: after a
+ * reset the same file is there, and nobody can open it.
+ */
 export type Fkn = {
   look: () => Promise<string | null>
   /** `file` is missing when the account's key was reset, and FKN cannot open it with the new one. Any other failure throws. */
@@ -33,8 +39,8 @@ export const startDevice = (store: Store, alone: Alone, changed = async () => {}
   const by = () => toHex(random(4))
   let key: Bytes | undefined
 
-  /** Another window may have gone on with another vault, and then this one is locked. */
-  const keyOf = async (file?: Bytes) => (file && key && (await nameOf(key)) === read(file).header.vault ? key : undefined)
+  /** The key, if it opens that file. Another window may have gone on with another vault, and then this one is locked. */
+  const keyOf = async (file?: Bytes, own = key) => (file && own && (await nameOf(own)) === read(file).header.vault ? own : undefined)
   const opened = async ({ file }: Kept) => {
     const own = await keyOf(file)
     if (!file || !own) throw new Refused('password')
@@ -59,68 +65,80 @@ export const startDevice = (store: Store, alone: Alone, changed = async () => {}
       key = vault.key
     })
 
-  /** Takes in a copy from FKN. Whoever learns nothing from ours keeps those bytes, or two devices could write over each other for ever. */
-  const take = (theirs: Vault, bytes: Bytes, version: string, own = theirs.key) =>
+  /**
+   * Takes in a copy from FKN. `own` opens the vault that is on this device, and nothing happens once that one was taken off or exchanged. Without it there
+   * is none yet, or another copy of theirs. Whoever learns nothing from ours keeps those bytes, or two devices could write over each other for ever.
+   */
+  const take = (theirs: Vault, bytes: Bytes, version: string, own?: Bytes) =>
     alone(async () => {
       const { file } = await store.read()
-      const both = file ? mergeCopies(await open(file, own), theirs) : theirs
+      if (own && !(await keyOf(file, own))) return undefined
+      const both = file ? mergeCopies(await open(file, own ?? theirs.key), theirs) : theirs
       await store.write({ file: same(both, theirs) ? bytes : await save(both), seen: { version, end: end(bytes) } })
       return both
     })
 
   /**
-   * Brings this device's copy and the one at FKN together. A locked device only sends. `replace` is the version that the person wants this vault to take
-   * the place of, once they were asked about an `empty` account, an `other` vault or a `damaged` file.
+   * Brings this device's copy and the one at FKN together. A locked device only sends. `over` is the version that the person wants this vault to take the
+   * place of, once they were asked about an `empty` account, an `other` vault or a `damaged` file.
    */
-  const sync = async (fkn: Fkn, replace?: string | null): Promise<Synced> => {
+  const sync = async (fkn: Fkn, over?: string | null): Promise<Synced> => {
     let version: string | null = null
     for (let round = 0; round < 5; round += 1) {
       version = await fkn.look()
-      if (version === null && replace !== null) return { state: 'empty', version }
-      if (version !== null && version !== replace && version !== (await store.read()).seen?.version) {
-        const own = key
+      if (version === null && over !== null) return { state: 'empty', version }
+      const before = await store.read()
+      if (version !== null && version !== over && version !== before.seen?.version) {
+        const own = await keyOf(before.file)
         if (!own) return { state: 'locked', version }
         const there = await fkn.read()
         if (there?.version !== version) continue
+        let theirs: Vault
         try {
           if (!there.file) throw new Refused('damaged')
-          await take(await open(there.file, own), there.file, version)
+          theirs = await open(there.file, own)
         } catch (error) {
           if (error instanceof Refused && error.why !== 'password') return { state: error.why, version }
           throw error
         }
+        if (!(await take(theirs, there.file, version, own))) continue // the next round says why
       }
       const { file, seen } = await store.read()
       if (!file || (seen?.version === version && seen?.end === end(file))) return { state: 'done', version }
+      if (version !== over && version !== seen?.version) continue // another window went on with a copy that this version is not in
       const landed = await fkn.write(file, version)
       if (!landed) continue
-      const now = await alone(async () => {
+      const sent = await alone(async () => {
         const kept = await store.read()
-        // not if this device went on with another vault meanwhile
-        if (kept.file && read(kept.file).header.vault === read(file).header.vault) await store.write({ ...kept, seen: { version: landed, end: end(file) } })
-        return kept.file
+        // after an edit, or with another copy here by now, the next round looks once more
+        if (!kept.file || end(kept.file) !== end(file)) return false
+        await store.write({ file, seen: { version: landed, end: end(file) } })
+        return true
       })
-      if (now && end(now) === end(file)) return { state: 'done', version: landed }
+      if (sent) return { state: 'done', version: landed }
     }
     return { state: 'busy', version }
   }
 
   const there = async (fkn: Fkn, password: string) => {
     const found = await fkn.read()
-    if (!found?.file) throw new Refused(found ? 'damaged' : 'password')
+    if (!found?.file) throw new Refused(found ? 'damaged' : 'empty')
     return { file: found.file, version: found.version, vault: await open(found.file, password) }
   }
   const goOnWith = async ({ file, version, vault }: Awaited<ReturnType<typeof there>>, own?: Bytes) => {
-    const { header } = await take(vault, file, version, own)
+    const both = await take(vault, file, version, own)
     // the copy at FKN still opens with the main password before, until the new one gets there
-    if (!equal(header, vault.header)) throw new Refused('password')
+    if (!equal(both?.header, vault.header)) throw new Refused('password')
     key = vault.key
   }
 
+  /** An item with a `kind` is no login, and one is gone when nothing is left of it. */
   const logins = (items: Items) =>
-    Object.entries(items)
-      .filter(([, { fields }]) => Object.keys(fields).length && !fields.kind)
-      .map(([id, item]) => ({ id, deleted: isGone(item), fields: shown(item) }))
+    Object.entries(items).flatMap(([id, item]) => {
+      const { deleted = false, ...fields } = shown(item)
+      const there = Object.entries(item).some(([name, writes]) => name !== 'deleted' && left(writes).length)
+      return there && !item.kind ? [{ id, deleted: deleted === true, fields }] : []
+    })
 
   return {
     sync,
@@ -160,7 +178,6 @@ export const startDevice = (store: Store, alone: Alone, changed = async () => {}
       if (found.version !== version) throw new Refused('other')
       await goOnWith(found, own)
     },
-    stopSync: () => alone(async () => store.write({ file: (await store.read()).file })),
     /** Takes the vault off this device. */
     forget: () =>
       alone(async () => {
@@ -169,25 +186,26 @@ export const startDevice = (store: Store, alone: Alone, changed = async () => {}
       }),
 
     list: async () => logins((await opened(await store.read())).items),
-    /** What a field held before, newest first. */
+    /** What a field held before, the newest first. `at` is when it was typed, and a small number where it came from a file. */
     earlier: async (id: string, field: string) => {
       const { items } = await opened(await store.read())
-      return (items[id]?.fields[field] ?? []).slice(1).map(([value, [at]]) => ({ value, at }))
+      const writes = left(items[id]?.[field])
+      return writes.slice(1).flatMap(([at, , value], before) => (value === null || equal(value, writes[before]![2]) ? [] : [{ value, at }]))
     },
-    set: async (id: string | null, fields: Fields) => {
-      const name = id ?? toHex(random(8))
-      await edit((items) => set(items, { [name]: fields }, by()))
-      return name
-    },
-    remove: (id: string) => edit((items) => remove(items, id)),
-    restore: (id: string) => edit((items) => restore(items, id, by())),
+    /**
+     * `fields` are those that the person changed: a whole form would turn back what came in from another device meanwhile. The caller makes the id of a new
+     * login when its form opens, so that saving it once more after a lost answer makes no second one. A deleted login comes back.
+     */
+    set: (id: string, fields: Fields) => edit((items) => set(items, { [id]: { ...fields, deleted: null } }, by())),
+    remove: (id: string) => edit((items) => set(items, { [id]: { deleted: true } }, by())),
+    restore: (id: string) => edit((items) => set(items, { [id]: { deleted: null } }, by())),
     erase: (id: string) => edit((items) => erase(items, id)),
     /** Only writes values that a field never had, so that importing one file again changes nothing. */
     add: (many: Record<string, Fields>) =>
       edit((items) => {
-        const had = (id: string, name: string, value: unknown) => items[id]?.fields[name]?.some(([before]) => equal(before, value))
+        const had = (id: string, name: string, value: unknown) => left(items[id]?.[name]).some(([, , before]) => equal(before, value))
         const fresh = Object.entries(many).map(([id, fields]) => [id, Object.fromEntries(Object.entries(fields).filter(([name, value]) => !had(id, name, value)))])
-        return set(items, Object.fromEntries(fresh), by())
+        return set(items, Object.fromEntries(fresh), by(), 0)
       }),
 
     /** The locked file itself. */
@@ -197,8 +215,12 @@ export const startDevice = (store: Store, alone: Alone, changed = async () => {}
       change(async (vault) => {
         const { items } = await open(backup, password ?? vault.key)
         const both = merge(vault.items, items)
-        const gone = Object.entries(items).filter(([id, item]) => !isGone(item) && isGone(both[id]!))
-        return { ...vault, items: set(both, Object.fromEntries(gone.map(([id, item]) => [id, { ...shown(item), ...shown(both[id]!) }])), by()) }
+        const back = Object.entries(items).flatMap(([id, item]) => {
+          const { deleted, ...fields } = shown(item)
+          const erased = Object.entries(fields).filter(([name]) => !left(both[id]![name]).length)
+          return deleted ? [] : [[id, { ...Object.fromEntries(erased), deleted: null }]]
+        })
+        return { ...vault, items: set(both, Object.fromEntries(back), by(), 0) }
       }),
   }
 }

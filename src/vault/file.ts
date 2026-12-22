@@ -8,9 +8,9 @@ export type Bytes = Uint8Array<ArrayBuffer>
 type Header = { format: number, vault: string, password: { stamp: Stamp, salt: string, locked: string } }
 export type Vault = { header: Header, key: Bytes, items: Items }
 
-/** Why a vault did not open: a wrong password or none yet, another vault, a file by a newer version of the app, or a file that is not whole. */
+/** Why a vault did not open: a wrong password or none yet, an account without a vault, another vault, a file by a newer version of the app, or one that is not whole. */
 export class Refused extends Error {
-  why: 'password' | 'other' | 'newer' | 'damaged'
+  why: 'password' | 'empty' | 'other' | 'newer' | 'damaged'
   constructor(why: Refused['why']) {
     super(why)
     this.why = why
@@ -70,10 +70,9 @@ export const create = async (password: string, by: string): Promise<Vault> => {
   return { header: await headerFor(key, password, [Date.now(), by]), key, items: {} }
 }
 
-export const changePassword = async ({ header, key, items }: Vault, password: string, by: string): Promise<Vault> => ({
-  header: await headerFor(key, password, [Math.max(Date.now(), header.password.stamp[0] + 1), by]),
-  key,
-  items,
+export const changePassword = async (vault: Vault, password: string, by: string): Promise<Vault> => ({
+  ...vault,
+  header: await headerFor(vault.key, password, [Math.max(Date.now(), vault.header.password.stamp[0] + 1), by]),
 })
 
 /** The first line can be read without the password. */
@@ -106,7 +105,7 @@ export const save = async (vault: Vault): Promise<Bytes> => {
   const text = encode(JSON.stringify({ items: vault.items }))
   const spaces = new Uint8Array(BLOCK - (text.length % BLOCK)).fill(32) // they hide how long it really is
   const file = join(line, await lock(vault.key, join(text, spaces), line))
-  if (!same(await open(file, vault.key), vault)) throw new Error('a saved vault opens as it was')
+  if (!same(await open(file, vault.key), vault)) throw new Error('the saved vault does not open as it was')
   return file
 }
 

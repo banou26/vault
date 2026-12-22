@@ -16,5 +16,8 @@ test('one-time codes as RFC 6238 has them', async () => {
 })
 
 test('no code for what is no secret', async () => {
-  for (const nonsense of ['', 'no secret!', 'otpauth://totp/x', 'otpauth://totp/x?secret=GEZDGNBV&algorithm=MD5']) await expect(code(nonsense), nonsense).rejects.toThrow()
+  const address = 'otpauth://totp/x?secret=GEZDGNBV'
+  for (const nonsense of ['', 'no secret!', 'otpauth://totp/x', `${address}&algorithm=MD5`, `${address}&digits=`, `${address}&period=x`, address.replace('totp', 'hotp')]) {
+    await expect(code(nonsense), nonsense).rejects.toThrow()
+  }
 })

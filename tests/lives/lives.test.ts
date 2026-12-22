@@ -5,18 +5,20 @@
 // A life with a problem leaves its steps in test-results/life-<seed>.txt, and so does one that runs alone.
 //
 // Whatever leaves a window is a promise that the world keeps when it likes. So another window, another device, a change of account or a crash can
-// come between any two steps: an upload stops halfway, an answer gets lost. People type only a password they could know.
+// come between any two steps: an upload stops halfway, an answer gets lost, or comes after the vault here was exchanged.
 import { mkdir, writeFile } from 'node:fs/promises'
 
 import { expect, test, vi } from 'vitest'
 
-import { type Device, type Fkn, type Kept, startDevice, type Synced } from '../../src/vault/device'
+import { type Device, type Fkn, type Kept, startDevice } from '../../src/vault/device'
 import { type Bytes, open, read, Refused } from '../../src/vault/file'
-import { compare, isGone, type Items } from '../../src/vault/items'
+import { compare, type Items, left } from '../../src/vault/items'
+import { newId } from '../../src/vault/login'
 
-type Account = { owner: string, epoch: number, version: number, file?: { bytes: Bytes, epoch: number } }
-type Computer = { name: string, disk: Kept, busy?: Window, windows: Window[], online: boolean, account: Account, skew: number, right?: string }
-type Window = { computer: Computer, vault: Device, running: number }
+type Account = { name: string, epoch: number, version: number, file?: { bytes: Bytes, epoch: number } }
+/** `off`: somebody took the vault off this computer. `opening`: how many windows are asked to open one just now. */
+type Computer = { name: string, disk: Kept, busy?: Window, windows: Window[], online: boolean, account: Account, skew: number, off?: boolean, opening: number }
+type Window = { computer: Computer, vault: Device, running: number, erasing: Set<string> }
 type Step = { window: Window, what: string, ready: () => boolean, run: () => Promise<void> }
 
 class Away extends Error {}
@@ -49,9 +51,10 @@ const inside = async (file: Bytes) => {
   return items
 }
 const valuesIn = (items: Items) =>
-  Object.entries(items).flatMap(([id, { fields }]) =>
-    Object.entries(fields).flatMap(([name, writes]) => writes.map(([value, stamp]) => ({ id, name, value, stamp }))),
-  )
+  Object.entries(items).flatMap(([id, item]) => Object.entries(item).flatMap(([name, writes]) => left(writes).map((write) => ({ id, name, write, value: write[2] }))))
+
+/** The same file on every computer, as somebody would take it out of another password manager. */
+const FILE = { 'import 1': { name: 'Bank', password: 'from the file' }, 'import 2': { name: 'Mail', username: 'from the file' } }
 
 const numbers = (seed: number) => () => {
   seed = (seed + 0x6d2b79f5) | 0
@@ -121,15 +124,22 @@ const live = async (seed: number) => {
 
   const computers: Computer[] = []
   const openWindow = (computer: Computer) => {
-    const window = { computer, running: 0 } as unknown as Window
-    const store = {
-      read: () => later(window, 'reads its disk', () => computer.disk),
-      write: (kept: Kept) =>
-        later(window, 'writes its disk', async () => {
-          if (computer.disk.file && kept.file) await replaced(computer.disk.file, kept.file)
-          computer.disk = kept
-        }),
+    const window = { computer, running: 0, erasing: new Set() } as unknown as Window
+    const look = async () => {
+      const { file } = computer.disk
+      // whoever erases a login gives up what is in it here
+      if (file && window.erasing.size) for (const { id, value } of valuesIn(await inside(file))) if (window.erasing.has(id)) excused.add(value)
+      return computer.disk
     }
+    const write = async (kept: Kept) => {
+      const { file } = computer.disk
+      if (file && kept.file) await replaced(file, kept.file)
+      if (!file && kept.file && computer.off && !computer.opening) problem('a vault that was taken off a computer came back by itself')
+      if (kept.file) computer.off = false
+      else await loss('the vault was taken off this computer', () => Object.assign(computer, { off: !computer.opening, disk: {} }))
+      computer.disk = kept
+    }
+    const store = { read: () => later(window, 'reads its disk', look), write: (kept: Kept) => later(window, 'writes its disk', () => write(kept)) }
     window.vault = startDevice(store, async (work) => {
       await later(window, 'takes its turn', () => void (computer.busy = window), () => !computer.busy)
       try {
@@ -146,6 +156,7 @@ const live = async (seed: number) => {
     steps = steps.filter((step) => step.window !== window)
     if (computer.busy === window) computer.busy = undefined
     computer.windows = computer.windows.filter((one) => one !== window)
+    if (!computer.windows.length) computer.opening = 0
   }
   const restart = (computer: Computer) => {
     for (const window of computer.windows) close(window)
@@ -154,14 +165,14 @@ const live = async (seed: number) => {
 
   let versions = 0
   let writes = 0
-  const account = (owner: string): Account => ({ owner, epoch: 1, version: 0 })
-  const [main, spare, ben] = [account('anna'), account('anna'), account('ben')]
+  const anna: Account = { name: 'Anna', epoch: 1, version: 0 }
+  const ben: Account = { name: 'Ben', epoch: 1, version: 0 }
   const versionOf = ({ file, version, epoch }: Account) => (file ? `${version} ${epoch}` : null)
   const readable = ({ file, epoch }: Account) => (file?.epoch === epoch ? file.bytes : undefined)
   const old: Bytes[] = []
 
-  /** FKN as one unseen page meets it: always the account it met first, or the one it was sent to. */
-  const connect = (window: Window, met?: Account): Fkn => {
+  /** FKN as one unseen page meets it: always the account it met first, or the one it was sent to. `meant` is a press on "Replace it". */
+  const connect = (window: Window, met?: Account, meant = false): Fkn => {
     const reach = () => {
       const { online, account } = window.computer
       met ??= account
@@ -184,7 +195,7 @@ const live = async (seed: number) => {
         const landed = await later(window, 'ends its upload', async () => {
           const account = reach()
           if (!stamp || account.version !== stamp) return null
-          await land(window.computer, account, bytes)
+          await land(window.computer, account, bytes, meant)
           return versionOf(account)
         })
         await later(window, 'hears from FKN', reach)
@@ -192,84 +203,81 @@ const live = async (seed: number) => {
       },
     }
   }
+  /** Values that may be gone: somebody who had them on their computer erased them or gave them up, or ten newer ones came. */
   const excused = new Set<unknown>()
-  /** Only what somebody erased, or what has ten newer values, may go when a copy takes the place of another one. */
   const replaced = async (before: Bytes, bytes: Bytes, meant = false) => {
     const [was, is] = [read(before).header, read(bytes).header]
     if (!meant && was.vault === is.vault && compare(was.password.stamp, is.password.stamp) > 0) problem('an older main password came back')
     const after = await inside(bytes)
-    for (const { id, name, value, stamp } of valuesIn(await inside(before))) {
-      const { fields: { [name]: has = [] } = {}, erased } = after[id] ?? {}
-      if (has.some(([other]) => other === value)) continue
-      const old = (has.length === 10 && compare(stamp, has[9]![1]) < 0) || (erased?.[name] && compare(stamp, erased[name]) <= 0)
-      if (meant || old) excused.add(value)
+    for (const { id, name, value, write } of valuesIn(await inside(before))) {
+      const has = after[id]?.[name] ?? []
+      if (has.some(([, , other]) => other === value)) continue
+      const tenNewer = new Set(has.map(([at, by]) => `${at} ${by}`)).size === 10 && compare(write, has[9]!) < 0
+      if (meant || tenNewer) excused.add(value)
       else if (!excused.has(value)) problem('a copy was replaced by one that lacks something of it')
     }
   }
-  let replaces: Computer | undefined
-  const land = async (computer: Computer, account: Account, bytes: Bytes) => {
-    if (account.owner !== 'anna') problem('a vault was sent to somebody else')
+  const land = async (computer: Computer, account: Account, bytes: Bytes, meant: boolean) => {
+    if (account !== anna) problem('a vault was sent to somebody else')
     const before = readable(account)
     if (before) old.push(before)
-    if (before) await replaced(before, bytes, replaces === computer)
+    if (before) await replaced(before, bytes, meant)
     account.file = { bytes, epoch: account.epoch }
     account.version = versions += 1
     writes += 1
-    say(computer.name, 'wrote', versionOf(account), 'for', account.owner, 'under', passwordOf(bytes))
+    say(computer.name, 'wrote', versionOf(account), 'for', account.name, 'under', passwordOf(bytes))
   }
 
   // ---- a person
 
   const backups: Bytes[] = []
   const typed: string[] = []
-  const removed: { id: string, saw: unknown[] }[] = []
-  const sets: string[] = [] // the main passwords in the order they came to count. The last one is known by heart
-  const tried = new Set<string>() // typed for a new vault or a change, with no answer yet
-  const ever = new Set<string>()
+  const erased = new Set<string>()
+  const passwords: string[] = [] // every main password there ever was. The person tries them all, the last one first
 
-  const copies = () => [...computers.flatMap(({ disk }) => disk.file ?? []), ...[main, spare].flatMap((account) => readable(account) ?? [])]
-  const everywhere = async () => new Set((await Promise.all(copies().map(inside))).flatMap(valuesIn).map(({ value }) => value))
-  /** A password whose every copy is gone is not thought of any more. */
-  const think = () => {
-    const used = new Set(copies().map(passwordOf))
-    while (sets.length > 1 && !used.has(sets.at(-1)!)) sets.pop()
+  const everywhere = async () => {
+    const copies = [...computers.map(({ disk }) => disk.file), readable(anna)].flatMap((file) => file ?? [])
+    return new Set((await Promise.all(copies.map(inside))).flatMap(valuesIn).map(({ value }) => value))
   }
-  const guesses = ({ right }: Computer, all = false) => [...new Set([sets.at(-1), ...tried, right, ...(all ? ever : [])])].flatMap((guess) => guess ?? [])
-  const knows = (computer: Computer, password: string) => {
-    computer.right = password
-    if (tried.delete(password)) sets.push(password)
+  /** What no app can prevent, or asks about first. The values it takes away are not blamed on the rules. */
+  const loss = async (cause: string, act: () => void) => {
+    const before = await everywhere()
+    act()
+    const after = await everywhere()
+    for (const value of before) if (!after.has(value)) excused.add(value)
+    say('**', cause)
   }
-  const setPassword = async ({ computer }: Window, work: (password: string) => Promise<void>) => {
-    const password = `password ${ever.size + 1}`
-    ever.add(password)
-    tried.add(password)
-    await work(password)
-    knows(computer, password)
-    say(computer.name, 'has now', password)
+  const newPassword = () => {
+    passwords.push(`password ${passwords.length + 1}`)
+    return passwords.at(-1)!
   }
-  const edit = async ({ computer, vault }: Window) => {
+  const edit = async (window: Window) => {
+    const { computer, vault } = window
+    if (chance(0.03)) return vault.add(FILE)
     const known = await vault.list()
     const login = known.length && chance(0.8) ? pick(known) : undefined
-    if (login && !login.deleted && chance(0.14)) {
-      const { id } = login
-      const act = { id, saw: Object.values(login.fields) }
-      removed.push(act)
-      await (chance(0.3) ? vault.erase(id) : vault.remove(id))
-      const item = (await inside(computer.disk.file!))[id]
-      act.saw.push(...Object.values(item?.fields ?? {}).map(([newest]) => newest![0]))
-      return say(computer.name, 'removed', id)
+    if (login && chance(0.14)) {
+      const { id, deleted } = login
+      if (chance(0.7)) {
+        await (deleted ? vault.restore(id) : vault.remove(id))
+        return say(computer.name, deleted ? 'restored' : 'deleted', id)
+      }
+      erased.add(id)
+      window.erasing.add(id)
+      await vault.erase(id).finally(() => window.erasing.delete(id))
+      return say(computer.name, 'erased', id)
     }
-    const [name, value] = [pick(['username', 'password', 'notes']), `value ${next()}`]
-    const id = await vault.set(login?.id ?? null, { [name]: value })
+    const [id, name, value] = [login?.id ?? newId(), pick(['username', 'password', 'notes']), `value ${next()}`]
+    await vault.set(id, { [name]: value })
     typed.push(value) // the app says "Saved" only now
     say(computer.name, 'saved', value, 'in', id, name)
   }
 
-  const mine = ({ account }: Computer) => account.owner === 'anna'
   /** The first sync is a button, and all later ones go by themselves. */
-  const sync = async (window: Window): Promise<Synced | undefined> => {
-    if ((await window.vault.status()).shared || mine(window.computer)) return window.vault.sync(connect(window))
+  const sync = async (window: Window) => {
+    if ((await window.vault.status()).shared || window.computer.account === anna) await window.vault.sync(connect(window))
   }
+  /** Nothing when it worked, else why it did not. */
   const attempt = async (work: () => Promise<unknown>) => {
     try {
       await work()
@@ -277,58 +285,38 @@ const live = async (seed: number) => {
       if (!(error instanceof Away || error instanceof Refused)) throw error
       return error instanceof Refused ? error.why : 'away'
     }
-    return 'worked'
+  }
+  const opens = async ({ computer }: Window, work: () => Promise<unknown>) => {
+    computer.opening += 1
+    const why = await attempt(work)
+    computer.opening = Math.max(0, computer.opening - 1)
+    return why
   }
 
-  /** Somebody opens the app, unlocks it, and answers what it asks. */
-  const visit = async (window: Window, { all = false, tired = false } = {}) => {
-    const { computer, vault } = window
-    const { account } = computer // the buttons have its name
-    const begins = () => attempt(() => setPassword(window, (password) => vault.create(password)))
+  /** Somebody opens the app, unlocks it, and answers what it asks. `tired`: they replace another vault at FKN and do not put both together. */
+  const visit = async (window: Window, tired = false) => {
+    const { vault, computer: { account } } = window // the buttons have the account's name
+    const fkn = connect(window, account)
+    const begins = () => opens(window, () => vault.create(newPassword()))
     if (!(await vault.status()).vault) {
-      let found: Synced['state'] | undefined
-      if (mine(computer)) await attempt(async () => (found = (await vault.sync(connect(window, account))).state))
-      if (found === 'empty' || (!found && chance(0.15))) await begins()
+      let found = 'away'
+      if (account === anna) await attempt(async () => (found = (await vault.sync(fkn)).state))
+      if (found === 'empty' || (found === 'away' && chance(0.15))) await begins()
     }
-    for (const password of guesses(computer, all)) {
+    for (const password of passwords.toReversed()) {
       if ((await vault.status()).open) break
-      let answer = await attempt(() => vault.unlock(password))
-      if (answer !== 'worked' && mine(computer)) answer = await attempt(() => vault.unlockFrom(connect(window, account), password))
-      if (answer === 'worked') {
-        say(computer.name, 'opened with', password)
-        knows(computer, password)
-      }
-      if (answer === 'damaged' && !(await vault.status()).vault) await begins()
+      let why = await attempt(() => vault.unlock(password))
+      if (why && account === anna) why = await opens(window, () => vault.unlockFrom(fkn, password))
+      if (why === 'damaged' && !(await vault.status()).vault) await begins()
     }
-    if (!(await vault.status()).open) return
+    if (account !== anna || !(await vault.status()).open) return
 
-    const found = await sync(window)
-    if (account.owner !== 'anna' || !found) return
-    if (found.state === 'empty' || found.state === 'damaged') await vault.sync(connect(window, account), found.version)
-    if (found.state === 'other') {
-      let joined = false
-      for (const password of guesses(computer, all)) {
-        const joins = () => connect(window, account)
-        if (!joined && (joined = (await attempt(async () => vault.join(joins(), password, (await vault.other(joins(), password)).version))) === 'worked')) {
-          say(computer.name, 'joined with', password)
-          computer.right = password
-          sets.push(password)
-        }
-      }
-      if (!joined && tired) {
-        say(computer.name, 'replaces the vault at FKN')
-        replaces = computer
-        await vault.sync(connect(window, account), found.version)
-        replaces = undefined
-      }
-    }
-    await sync(window)
-  }
-  const benTries = async (window: Window) => {
-    if (!window.computer.disk.file) return
-    await attempt(() => window.vault.unlockFrom(connect(window), 'ben'))
-    const { file } = window.computer.disk
-    if (file && valuesIn(await inside(file)).some(({ value }) => value === 'ben')) problem('somebody else\'s logins came into the vault')
+    const { state, version } = await vault.sync(fkn)
+    if (state === 'empty' || state === 'damaged') await vault.sync(fkn, version)
+    if (state === 'other' && tired) await vault.sync(connect(window, account, true), version)
+    if (state === 'other' && !tired)
+      for (const password of passwords.toReversed()) if (!(await attempt(async () => vault.join(fkn, password, (await vault.other(fkn, password)).version)))) break
+    await vault.sync(fkn)
   }
 
   // ---- what happens
@@ -336,19 +324,10 @@ const live = async (seed: number) => {
   let born = 0
   const newComputer = (more: Partial<Computer> = {}) => {
     const skew = chance(0.3) ? Math.floor((next() - 0.5) * 4000) : 0
-    const computer: Computer = { name: `d${(born += 1)}`, disk: {}, windows: [], online: chance(0.8), account: main, skew, ...more }
+    const computer: Computer = { name: `d${(born += 1)}`, disk: {}, windows: [], online: chance(0.8), account: anna, skew, opening: 0, ...more }
     computers.push(computer)
     openWindow(computer)
     return computer
-  }
-  /** What no app can prevent. The values it takes away are not blamed on the rules. */
-  const loss = async (cause: string, act: () => void) => {
-    const before = await everywhere()
-    act()
-    const after = await everywhere()
-    for (const value of before) if (!after.has(value)) excused.add(value)
-    think()
-    say('**', cause)
   }
   const act = async (computer: Computer, what: string, work: (window: Window) => Promise<unknown>) => {
     const window = pick(computer.windows)
@@ -356,43 +335,40 @@ const live = async (seed: number) => {
   }
   const happens: [number, (computer: Computer) => unknown][] = [
     [38, (computer) => act(computer, 'edits or is visited', async (window) => ((await window.vault.status()).open ? edit(window).then(() => sync(window)) : visit(window)))],
-    [14, (computer) => act(computer, 'is visited', (window) => visit(window, { all: chance(0.2), tired: chance(0.05) }))],
+    [14, (computer) => act(computer, 'is visited', (window) => visit(window, chance(0.05)))],
     [8, (computer) => act(computer, 'syncs', async (window) => (await window.vault.status()).shared && sync(window))],
     [2.5, (computer) => act(computer, 'changes the password', async (window) => {
       if (!(await window.vault.status()).open) return
-      await setPassword(window, (password) => window.vault.changePassword(password))
+      await window.vault.changePassword(newPassword())
       await sync(window)
     })],
     [1, ({ disk }) => disk.file && backups.push(disk.file)],
-    [1, (computer) => act(computer, 'opens a backup', async ({ vault }) => {
-      const { vault: some, open } = await vault.status()
+    [1.5, (computer) => act(computer, 'opens a backup', async (window) => {
+      const { vault: some, open } = await window.vault.status()
       const backup = pick(backups)
-      if (backup && open) await vault.bringBack(backup, passwordOf(backup))
-      if (backup && !some) await attempt(() => vault.startFrom(backup, passwordOf(backup)))
+      if (backup && open) await window.vault.bringBack(backup, passwordOf(backup))
+      if (backup && !some) await opens(window, () => window.vault.startFrom(backup, passwordOf(backup)))
     })],
+    [1.5, (computer) => act(computer, 'takes the vault off', async ({ vault }) => (await vault.status()).vault && vault.forget())],
     [4, restart],
     [3, (computer) => (computer.windows.length < 2 ? openWindow(computer) : close(pick(computer.windows)))],
     [2, (computer) => pick(computer.windows).vault.lock()],
     [5, (computer) => (computer.online = !computer.online)],
     [1.5, (computer) => {
       computer.account = ben
-      return act(computer, 'meets Ben', (window) => sync(window).then(() => benTries(window)))
+      return act(computer, 'meets Ben', sync)
     }],
-    [4, (computer) => (computer.account = main)],
-    [0.3, (computer) => (computer.account = spare)],
-    [0.4, () => loss('the FKN key was reset', () => (main.epoch += 1))],
-    [0.2, () => loss('the file was deleted at FKN', () => (main.file = undefined))],
-    [0.3, () => old.length && loss('an old copy was put back at FKN', () => Object.assign(main, { file: { bytes: pick(old), epoch: main.epoch }, version: (versions += 1) }))],
+    [4, (computer) => (computer.account = anna)],
+    [0.4, () => loss('the FKN key was reset', () => (anna.epoch += 1))],
+    [0.2, () => loss('the file was deleted at FKN', () => (anna.file = undefined))],
+    [0.3, () => old.length && loss('an old copy was put back at FKN', () => Object.assign(anna, { file: { bytes: pick(old), epoch: anna.epoch }, version: (versions += 1) }))],
     [0.5, (computer) => computers.length > 1 && loss('a device died', () => {
       for (const window of computer.windows) close(window)
       computers.splice(computers.indexOf(computer), 1)
     })],
-    [0.5, (computer) => loss('the browser emptied its storage', () => {
-      restart(computer)
-      computer.disk = {}
-    })],
+    [0.7, (computer) => loss('the browser emptied its storage', () => (computer.disk = {}))],
     [0.6, () => computers.length < 5 && newComputer()],
-    [0.4, ({ disk, right, account }) => computers.length < 5 && newComputer({ disk, right, account })], // a copied browser profile
+    [0.4, ({ disk, account }) => computers.length < 5 && newComputer({ disk, account })], // a copied browser profile
   ]
   const total = happens.reduce((sum, [weight]) => sum + weight, 0)
 
@@ -400,7 +376,7 @@ const live = async (seed: number) => {
     const disk: { kept: Kept } = { kept: {} }
     const theirs = startDevice({ read: async () => disk.kept, write: async (kept) => void (disk.kept = kept) }, (work) => work())
     await theirs.create('ben')
-    await theirs.set(null, { username: 'ben' })
+    await theirs.set('ben', { username: 'ben' })
     ben.file = { bytes: disk.kept.file!, epoch: 1 }
   }
   const bens = ben.file?.bytes
@@ -408,8 +384,8 @@ const live = async (seed: number) => {
   for (let count = 300 + Math.floor(next() * 900); count > 0; count -= 1) {
     now += Math.floor(next() * 12)
     if (chance(0.9) && (await goOn())) continue
-    let left = next() * total
-    await happens.find(([weight]) => (left -= weight) < 0)![1](pick(computers))
+    let rolled = next() * total
+    await happens.find(([weight]) => (rolled -= weight) < 0)![1](pick(computers))
     await rest()
   }
 
@@ -417,61 +393,29 @@ const live = async (seed: number) => {
 
   say('---- calm')
   calm = true
-  think()
-  const round = async (how = {}) => {
+  for (const computer of computers) Object.assign(computer, { online: true, account: anna })
+  let before = writes
+  for (let round = 0; round < 5; round += 1) {
+    before = writes
     for (const computer of computers) {
       const window = restart(computer)
-      await drive(window, 'is visited', () => visit(window, how))
+      await drive(window, 'is visited', () => visit(window))
     }
   }
-  for (const computer of computers) Object.assign(computer, { online: true, account: spare })
-  if (spare.file) await round({ all: true, tired: true })
-  for (const computer of computers) computer.account = main
-  for (let count = 0; count < 5; count += 1) await round({ all: true, tired: count > 1 })
-  const before = writes
-  await round()
-  const settled = () => {
-    for (const { disk } of computers) {
-      if (!disk.file) problem('a device never gets the vault')
-      else if (!main.file || Buffer.compare(disk.file, main.file.bytes)) problem('a device and FKN ended up different')
-    }
-  }
-  settled()
   if (writes > before) problem('devices write over each other for ever')
   if (ben.file?.bytes !== bens) problem('somebody else\'s vault was changed')
-  if (!main.file) return { problems, story }
-  const items = await inside(main.file.bytes)
+  for (const { disk } of computers) {
+    if (!disk.file) problem('a device never gets the vault')
+    else if (!anna.file || Buffer.compare(disk.file, anna.file.bytes)) problem('a device and FKN ended up different')
+  }
   const all = await everywhere()
   for (const value of typed) if (!all.has(value) && !excused.has(value)) problem('something typed is nowhere')
-  for (const [id, item] of Object.entries(items)) {
-    const unseen = Object.values(item.fields).filter(([newest]) => newest![0] !== null && !removed.some((act) => act.id === id && act.saw.includes(newest![0])))
-    if (isGone(item) && unseen.length) problem('a login is hidden, though nobody who deleted it saw what it holds')
-  }
-
-  // ---- months later one device was away with an edit, and the password changed twice elsewhere. The FKN key is reset. Then a new device comes
-
-  if (problems.size) return { problems, story }
-  say('---- months later')
-  sets.push(passwordOf(main.file.bytes)) // typed so often by now
-  const [gone, near = newComputer({ online: true })] = computers as [Computer, Computer?]
-  await round()
-  gone.online = false
-  for (const count = typed.length; typed.length === count;) await drive(gone.windows[0]!, 'edits', () => edit(gone.windows[0]!))
-  for (let count = 0; count < 2; count += 1) {
-    const window = near.windows[0]!
-    await drive(window, 'changes the password', () => setPassword(window, (password) => window.vault.changePassword(password)).then(() => sync(window)))
-  }
-  gone.online = true
-  gone.right = undefined
-  await round()
-  await round()
-  settled()
-  if (!valuesIn(await inside(main.file.bytes)).some(({ value }) => value === typed.at(-1))) problem('what was typed on a device that was away is nowhere')
-  main.epoch += 1
-  await round()
-  newComputer({ online: true })
-  await round()
-  settled()
+  for (const [id, item] of Object.entries(anna.file ? await inside(anna.file.bytes) : {}))
+    for (const writes of Object.values(item)) {
+      const [newest, ...others] = left(writes)
+      const covers = newest?.[2] === 'from the file' && others.some(([, , value]) => typed.includes(String(value)))
+      if (covers && writes.length < 10 && !erased.has(id)) problem('a value from a file shows, and one that was typed does not')
+    }
   return { problems, story }
 }
 

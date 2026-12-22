@@ -5,7 +5,7 @@ import { readFile } from 'node:fs/promises'
 import { expect, test } from 'vitest'
 
 import { type Bytes, changePassword, create, open, save, toHex } from '../../src/vault/file'
-import { remove, set, shown } from '../../src/vault/items'
+import { erase, set, shown } from '../../src/vault/items'
 
 const file: Bytes = new Uint8Array(await readFile(new URL('../../docs/example.vault', import.meta.url)))
 const example = JSON.parse(await readFile(new URL('../../docs/example.json', import.meta.url), 'utf8'))
@@ -43,18 +43,19 @@ test('one password from two keyboards opens the vault, and nothing is locked twi
   await expect(open(files[0], 'Caf\u00e9 no. 1')).rejects.toThrow('password')
   const [one, two] = files.map((bytes) => toHex(bytes.slice(bytes.indexOf(10) + 1)).slice(0, 24))
   expect(one).not.toBe(two)
+  expect((await changePassword(vault, 'the same', 'a0a0a0a0')).header.password.salt).not.toBe(vault.header.password.salt)
 })
 
 test('what the app writes is in the published format', async () => {
   const empty = await create('first main password', 'a0a0a0a0')
-  let items = set({}, { one: { name: 'Café', password: 'first' } }, 'b1b1b1b1')
-  items = remove(set(items, { one: { password: 'second' } }, 'b1b1b1b1'), 'one')
-  const vault = await changePassword({ ...empty, items }, 'Correct horse battery staple', 'b1b1b1b1')
-  const at = [expect.any(Number), 'b1b1b1b1']
+  let items = set({}, { one: { name: 'Café', password: 'first' }, two: { name: 'Shop' } }, 'b1b1b1b1')
+  items = erase(set(items, { one: { name: null, password: 'second' }, file: { name: 'Mail' } }, 'c2c2c2c2', 0), 'two')
+  const vault = await changePassword({ ...empty, items }, 'Correct horse battery staple', 'd3d3d3d3')
+  const [typed, later] = [[expect.any(Number), 'b1b1b1b1'], [expect.any(Number), 'c2c2c2c2']]
   expect(read(await save(vault), 'Correct horse battery staple')).toEqual({
     format: 1,
-    stamp: at,
+    stamp: [expect.any(Number), 'd3d3d3d3'],
     key: toHex(vault.key),
-    body: { items: { one: { fields: { name: [['Café', at]], password: [['second', at], ['first', at]] }, gone: { name: at, password: at } } } },
+    body: { items: { file: { name: [[1, 'c2c2c2c2', 'Mail']] }, one: { name: [[...later, null], [...typed, 'Café']], password: [[...later, 'second'], [...typed, 'first']] }, two: { name: [typed] } } },
   })
 })

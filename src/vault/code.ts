@@ -9,8 +9,9 @@ const fromBase32 = (text: string) => {
 
 /** A one-time code (RFC 6238) and how many seconds it has left. `secret` is Base32 text or a whole `otpauth://totp/` address. Throws for anything else. */
 export const code = async (secret: string, seconds = Date.now() / 1000) => {
-  const given = /^otpauth:/i.test(secret.trim()) ? new URL(secret.trim()).searchParams : new URLSearchParams({ secret })
+  const given = /^otpauth:\/\/totp\//i.test(secret.trim()) ? new URL(secret.trim()).searchParams : new URLSearchParams({ secret })
   const [digits, period] = [Number(given.get('digits') ?? 6), Number(given.get('period') ?? 30)]
+  if (!digits || !period) throw new Error('not a secret for one-time codes')
   const hash = (given.get('algorithm') ?? 'SHA1').toUpperCase().replace(/^SHA-?/, 'SHA-')
   const key = await crypto.subtle.importKey('raw', fromBase32(given.get('secret') ?? ''), { name: 'HMAC', hash }, false, ['sign'])
   const count = new DataView(new ArrayBuffer(8))

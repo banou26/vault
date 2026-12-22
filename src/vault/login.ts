@@ -31,6 +31,8 @@ export const toFields = ({ sites, lines, ...others }: Login): Fields => ({
   ...Object.fromEntries(lines.map(({ id, ...line }) => [`line ${id}`, line])),
 })
 
+export const newId = () => toHex(random(8))
+
 /** Lines stand in the order of their ids, so that a new one goes to the end. */
 export const newLineId = () => `${Date.now().toString(36)}${toHex(random(2))}`
 

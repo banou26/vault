@@ -30,7 +30,7 @@ with `extra` as the additional data of AES-GCM. Opening it needs the same key an
 { "format": 1, "vault": "<name>", "password": { "stamp": [1766400000000, "<writer>"], "salt": "<16 bytes>", "locked": "<60 bytes>" } }
 ```
 
-- **`format`**: a higher number is a newer format. A program that does not know it says so, and never writes over that file.
+- **`format`**: a higher number is a newer format. A program that does not know it says so, and never writes over that file by itself.
 - **`vault`**: the vault's name, the first 16 bytes of the SHA-256 of its key. Two files with the same name are copies of one vault.
 - **`password`**: the vault's key, locked with a key that is made from the main password, without extra bytes. The [stamp](#stamps) says when
   that password was set.
@@ -49,51 +49,53 @@ up to a multiple of 4096 bytes, so that the size of the file says little.
 {
   "items": {
     "<id>": {
-      "fields": { "password": [["the newest", [1766400000000, "<writer>"]], ["the one before", [1766300000000, "<writer>"]]] },
-      "gone": { "password": [1766400000000, "<writer>"] },
-      "erased": { "password": [1766200000000, "<writer>"] }
+      "password": [[1766400000000, "<writer>", "the newest"], [1766300000000, "<writer>", "the one before"], [1766200000000, "<writer>"]]
     }
   }
 }
 ```
 
-- **`items`**: every login and note, by an id that never changes.
-- **`fields`**: each field has its last ten values, the newest first, and each value comes with its stamp. `null` as the newest value means that
-  the field was taken away. A field without values is left out, and an item without fields is shown nowhere.
-- **`gone`** and **`erased`** can be missing. They hold one stamp per field, see [below](#merging-two-copies).
+Every login and note is an item, under an id that never changes. An item has fields, and a field has its last ten values, the newest first. Each
+value comes after its [stamp](#stamps), a number and a writer.
+
+- **`null`** as a value says that the field was taken away.
+- **A stamp alone**, without a value, is a value that was erased for good.
+
+An item shows the newest value of each field that was not erased, and nothing where that is `null`. An item is shown nowhere once nothing but
+`deleted` is left of it.
 
 | Field | Value |
 | --- | --- |
 | `name`, `username`, `password`, `notes`, `folder` | text |
 | `code` | the secret of the one-time codes: Base32 text or a whole `otpauth://totp/` address |
 | `favourite` | `true` |
+| `deleted` | `true`: the item stands under the deleted ones, until somebody restores or erases it |
 | `site <address>` | `true`, one field for each web address |
 | `line <id>` | `{ "name", "value", "hidden" }`, one field for each further line, also those of a card or an identity, in the order of their ids |
 
 What a login can have several of is one field for each, so that two devices can add one at the same time and both stay.
 
 A program keeps what it does not know: any other field, and any item with a field `kind`, which is no login and is not shown. Everything else that
-is new, such as another name in the header or beside `fields`, needs a new format number.
+is new, such as another name in the header or beside `items`, needs a new format number.
 
 ## Stamps
 
 A stamp is a number and a writer. They are ordered by the number, then by the text of the writer.
 
-- **The number** is the clock in milliseconds since 1970, or one more than the highest one in the vault if that is higher, `gone` and `erased`
-  included. So a clock that is behind never makes an old value win. For the main password it is one more than the stamp before.
+- **The number** is the clock in milliseconds since 1970, or one more than the highest one that the field has, if that is higher. So a clock that
+  is behind never makes an old value win. The main password counts in the same way.
+- **What comes from a file,** an import or a backup, does not count by the clock. Its number is one more than the highest one that the field has, and
+  1 in a new field. So it goes above what is here, and not above what was typed later on another device.
 - **The writer** is a random text of 8 hexadecimal digits, which a program draws anew for every change. So no two changes ever have the same
   stamp, and it says nothing about a person's devices.
 
 ## Merging two copies
 
 1. The `password` with the higher stamp stays.
-2. For each item, take the higher stamp of each name in `gone`, and the same in `erased`.
-3. For each field, put both lists together. Drop what is there twice, and every value whose stamp is not above the field's stamp in `erased`.
-   Order by stamp, the newest first, and keep ten.
+2. For each field of each item, put both lists together and order them by stamp, the newest first. Of two with the same stamp one stays, the erased
+   one if there is one. Keep ten.
 
 If the result says the same as one of the two files, that file stays as it is. Two programs that each wrote their own would write over each other
 for ever.
 
-An item is **deleted** when the newest value of every field has a stamp that is not above the field's stamp in `gone`. So a change that the
-deleting device did not see brings the item back. Deleting writes the newest stamps into `gone`. Erasing for good writes them into `erased`.
-Restoring writes the newest values again, with a new stamp.
+Erasing an item takes the value from every stamp that the item has. What another device typed meanwhile has a stamp of its own, and stays.

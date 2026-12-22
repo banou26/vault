@@ -13,8 +13,8 @@ export type Settings = {
   never: string[]
 }
 
-/** An edit that is not finished. `id` is `null` for a new login. */
-export type Draft = { id: string | null, before: Login, after: Login }
+/** An edit that is not finished. A new login has an id that the vault does not know yet, from the moment its form opens. */
+export type Draft = { id: string, before: Login, after: Login }
 
 /** The web page beside the popup. */
 export type Page = {
@@ -26,8 +26,8 @@ export type Page = {
   isNear: (address: string) => boolean
   /** Fills it and closes the popup. Answers `false` when that page is gone, and then nothing was filled. */
   fill: (fields: Fields) => Promise<boolean>
-  /** What somebody typed there that the vault does not have. `id` is the login it belongs to, or `null` for a new one. */
-  offer?: { id: string | null, fields: Fields }
+  /** What somebody typed there that the vault does not have. `id` is the login it belongs to, or one that the vault does not know yet. */
+  offer?: { id: string, fields: Fields }
   /** Drops the offer, for now or for this site for ever. */
   decline: (never: boolean) => Promise<void>
 }
