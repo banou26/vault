@@ -157,6 +157,8 @@ export const Unlock = () => {
       return 'Wrong password'
     }
     await refresh()
+    // the list does it by itself, but the person may be at a login
+    if (status.shared) vault.sync().then(refresh, () => {})
   }
 
   return (

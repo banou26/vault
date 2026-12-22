@@ -12,7 +12,7 @@ export const ROWS = 100
 const GROUPS = ['here', 'near', 'other'] as const
 
 export const List = () => {
-  const { host: { page }, items, list, go } = useHere()
+  const { host: { page }, items, list, draft, go } = useHere()
   const { group, fits, fill } = useFill()
   const [{ query, rows }, show] = useState(list.current)
   const [said, say] = useState<string>()
@@ -44,6 +44,9 @@ export const List = () => {
     if (!fits(login)) go(`login/${id}`)
     else if (!(await fill(id, login, fields))) say('Not filled')
   }
+
+  /** Goes on with a new login that was left unfinished. */
+  const add = () => go(`edit/${draft && !items.some(({ id }) => id === draft.id) ? draft.id : newId()}`)
 
   /** The arrows move through the rows, and what somebody types always goes to the search. */
   const walk = (event: KeyboardEvent) => {
@@ -83,7 +86,7 @@ export const List = () => {
             }}
           />
         </form>
-        <button type="button" class="icon" aria-label="New login" onClick={() => go(`edit/${newId()}`)}><Icon of="plus" /></button>
+        <button type="button" class="icon" aria-label="New login" onClick={add}><Icon of="plus" /></button>
         <button type="button" class="icon" aria-label="Settings" onClick={() => go('settings')}><Icon of="settings" /></button>
       </header>
       <main

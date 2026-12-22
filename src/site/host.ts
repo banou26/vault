@@ -47,11 +47,14 @@ for (const type of ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchmove
 document.addEventListener('visibilitychange', lockLater)
 setInterval(lockLater, MINUTE / 6)
 
-const syncLater = async () => {
+/** What waits here goes out also while the vault is locked. */
+const send = async () => {
   const { shared, unsent } = await vault.status()
   if (shared && unsent) await vault.sync()
 }
-setInterval(() => syncLater().then(tell, () => {}), 15 * MINUTE)
+const sendLater = () => send().then(tell, () => {})
+sendLater()
+setInterval(sendLater, 15 * MINUTE)
 
 let draft: Draft | undefined
 

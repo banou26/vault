@@ -38,6 +38,21 @@ test('the first visit makes a vault', async ({ page }) => {
   await expect(page.getByText('No logins yet')).toBeVisible()
 })
 
+test('the browser is asked once to keep the vault, and not before there is one', async ({ page }) => {
+  await page.addInitScript(() => {
+    navigator.storage.persist = async () => {
+      document.documentElement.dataset.asked = `${Number(document.documentElement.dataset.asked ?? 0) + 1}`
+      return true
+    }
+  })
+  await page.goto('/')
+  await expect(page.getByRole('button', { name: 'Create a vault' })).toBeVisible()
+  await expect(page.locator('html')).not.toHaveAttribute('data-asked')
+  await begin(page)
+  await add(page, SHOP)
+  await expect(page.locator('html')).toHaveAttribute('data-asked', '1')
+})
+
 test('a login is added, found, copied and changed', async ({ page }) => {
   await begin(page)
   await press(page, 'New login')
@@ -202,6 +217,15 @@ test("the browser's own way back works, and an address opens again", async ({ pa
   await expect(title(page)).toHaveText('Shop')
   await press(page, 'Back')
   await expect(names(page)).toHaveText(['Bank', 'Shop'])
+  await press(page, 'New login')
+  await page.keyboard.type('Cinema')
+  await page.goBack()
+  await press(page, 'New login')
+  await expect(field(page, 'Name'), 'what somebody typed is not lost on the way back').toHaveValue('Cinema')
+  await press(page, 'Cancel')
+  await press(page, 'New login')
+  await expect(field(page, 'Name')).toHaveValue('')
+  await press(page, 'Cancel')
   await page.goto('/#login/nobody')
   await expect(names(page), 'a login that is not there').toHaveText(['Bank', 'Shop'])
 })

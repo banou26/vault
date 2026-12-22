@@ -169,6 +169,22 @@ test('a main password from another device opens this one by itself', async ({ pa
   await expect(line(page)).toHaveText('Synced')
 })
 
+test('after unlocking it brings in what changed elsewhere, also at a login', async ({ page }) => {
+  await share(page)
+  await page.getByRole('button', { name: 'Shop ada', exact: true }).click()
+  await page.evaluate(async (password) => {
+    const other = standIn.computer()
+    await other.unlockFrom(standIn.mine.fkn, password)
+    await other.set('shop', { username: 'ada@work.example' })
+    await other.sync(standIn.mine.fkn)
+    standIn.vault.lock()
+    standIn.tell()
+  }, PASSWORD)
+  await unlock(page)
+  await expect(title(page)).toHaveText('Shop')
+  await expect(page.locator('main')).toContainText('Usernameada@work.example')
+})
+
 test('a late answer of FKN leaves alone what somebody types meanwhile', async ({ page }) => {
   await share(page)
   await page.evaluate(() => {
