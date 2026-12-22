@@ -10,7 +10,7 @@
     "jsx": "react-jsx",
     "jsxImportSource": "preact",
     "skipLibCheck": true,
-    "types": ["node", "chrome", "vite/client"]
+    "types": ["node", "chrome", "firefox-webext-browser", "vite/client"]
   },
   "include": ["src", "tests", "vite.config.ts", "playwright.config.ts"]
 }

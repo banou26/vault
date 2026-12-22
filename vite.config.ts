@@ -15,16 +15,24 @@ const site = {
 const extension = (browser: 'chrome' | 'firefox') => ({
   root: path('src/extension'),
   base: './',
-  build: {
-    target: 'esnext',
-    outDir: path(`build/${browser}`),
-    emptyOutDir: true,
-    modulePreload: false,
-    rolldownOptions: {
-      input: [path('src/extension/popup.html'), path('src/extension/background.ts')],
-      output: { entryFileNames: '[name].js', chunkFileNames: '[name]-[hash].js', assetFileNames: '[name][extname]' },
+  build: { target: 'esnext', outDir: path(`build/${browser}`), modulePreload: false },
+  environments: {
+    client: {
+      build: {
+        emptyOutDir: true,
+        rolldownOptions: {
+          input: [path('src/extension/popup.html'), path('src/extension/background.ts')],
+          output: { entryFileNames: '[name].js', chunkFileNames: '[name]-[hash].js', assetFileNames: '[name][extname]' },
+        },
+      },
+    },
+    // a script that runs in the page of a website is one plain file, so it is built on its own
+    carry: {
+      consumer: 'client' as const,
+      build: { emptyOutDir: false, rolldownOptions: { input: path('src/extension/carry.ts'), output: { format: 'iife' as const, entryFileNames: '[name].js' } } },
     },
   },
+  builder: {},
 })
 
 export default defineConfig(({ mode }) => {

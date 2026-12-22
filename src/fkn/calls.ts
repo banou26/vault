@@ -18,7 +18,7 @@ const reasons: [Unreached['why'], RegExp][] = [
 /** Half a minute lets a slow line send a vault, and Chrome gives the extension's page one minute for all of its calls. */
 const call =
   <Asked extends unknown[], Answer>(work: (...asked: Asked) => Promise<Answer>) =>
-  async (...asked: Asked) => {
+  async (...asked: Asked): Promise<Answer> => {
     const late = new Promise<never>((_, reject) => setTimeout(reject, 30_000, new Unreached('silent')))
     try {
       return await Promise.race([work(...asked), late])
