@@ -1,0 +1,56 @@
+import { forms, type Kind, kinds } from './fields'
+
+export type Values = { [kind in Kind]?: string }
+
+const hasKeyboard = (field: HTMLInputElement) => (field.getRootNode() as Document | ShadowRoot).activeElement === field
+
+const isInView = (field: HTMLInputElement) => {
+  const { left, top, width, height } = field.getBoundingClientRect()
+  return (field.getRootNode() as Document | ShadowRoot).elementsFromPoint(left + width / 2, top + height / 2).includes(field)
+}
+
+/** A page hides fields to catch programs, or to get more than somebody meant to give. */
+const isSeen = (field: HTMLInputElement) => {
+  const { left, top, right, bottom, width, height } = field.getBoundingClientRect()
+  if (width < 10 || height < 10 || !field.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return false
+  const isScrolledAway = right <= 0 || bottom <= 0 || left >= innerWidth || top >= innerHeight
+  return isScrolledAway ? right + scrollX > 0 && bottom + scrollY > 0 : isInView(field)
+}
+
+const signIns = () => forms().map((form) => kinds(form.filter(isSeen))).filter((found) => found.size)
+
+const type = (field: HTMLInputElement, value: string) => {
+  field.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' })
+  if (!isInView(field)) return false
+  field.focus({ preventScroll: true })
+  if (field.readOnly || field.disabled) return false
+  field.select()
+  // arrives as typing, wherever the keyboard is
+  if (hasKeyboard(field)) document.execCommand('insertText', false, value)
+  if (field.value !== value) {
+    field.value = value
+    for (const name of ['input', 'change']) field.dispatchEvent(new Event(name, { bubbles: true, composed: true }))
+  }
+  return true
+}
+
+const look = () => ({ origin: self.origin, kinds: [...new Set(signIns().flatMap((found) => [...found.values()]))] })
+
+const fill = (address: string, values: Values): Kind[] => {
+  if (self.origin !== new URL(address).origin) return []
+  const all = signIns()
+  const wanted = all.find((found) => [...found.keys()].some(hasKeyboard)) ?? all.find((found) => [...found.values()].some((kind) => kind !== 'username' && values[kind])) ?? all[0]
+  if (!wanted) return []
+  const fields = [...wanted]
+  const codes = fields.filter(([, kind]) => kind === 'code')
+  const filled = fields.filter(([field, kind]) => {
+    const value = values[kind] ?? (kind === 'newPassword' && !fields.some(([, other]) => other === 'password') ? values.password : undefined)
+    return value && type(field, codes.length === value.length && kind === 'code' ? value[codes.findIndex(([box]) => box === field)]! : value)
+  })
+  return [...new Set(filled.map(([, kind]) => kind))]
+}
+
+declare global {
+  var vault: { look: typeof look, fill: typeof fill }
+}
+globalThis.vault = { look, fill }

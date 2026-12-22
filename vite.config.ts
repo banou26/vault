@@ -12,6 +12,12 @@ const site = {
   build: { target: 'esnext', outDir: path('build/site'), emptyOutDir: true },
 }
 
+/** Runs in a web page, where a file cannot import another one, so each of these is built on its own. */
+const inPage = (file: string, name: string) => ({
+  consumer: 'client' as const,
+  build: { emptyOutDir: false, lib: { entry: path(`src/extension/${file}`), formats: ['iife' as const], name: 'vault', fileName: () => `${name}.js` } },
+})
+
 const extension = (browser: 'chrome' | 'firefox') => ({
   root: path('src/extension'),
   base: './',
@@ -26,11 +32,8 @@ const extension = (browser: 'chrome' | 'firefox') => ({
         },
       },
     },
-    // a script that runs in the page of a website is one plain file, so it is built on its own
-    carry: {
-      consumer: 'client' as const,
-      build: { emptyOutDir: false, lib: { entry: path('src/extension/carry.ts'), formats: ['iife' as const], name: 'vault', fileName: () => 'carry.js' } },
-    },
+    fill: inPage('page/fill.ts', 'fill'),
+    carry: inPage('carry.ts', 'carry'),
   },
   // no left-over: without it only the part called client is built, and nothing says so
   builder: {},
@@ -44,6 +47,7 @@ export default defineConfig(({ mode }) => {
       preact(),
       browser && {
         name: 'manifest',
+        applyToEnvironment: ({ name }) => name === 'client',
         generateBundle() {
           this.emitFile({ type: 'asset', fileName: 'manifest.json', source: JSON.stringify(manifest(browser), null, 2) })
         },
