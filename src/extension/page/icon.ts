@@ -8,13 +8,15 @@ const PRESS = ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'touchstart',
 const make = () => {
   // each piece has its own style, and none is an image, since the rules of a page can forbid style sheets and images
   const lock = document.createElement('span')
-  lock.style.cssText = 'width: 16px; height: 16px; background: #f3f4f6; clip-path: path(evenodd, "M4 7V5a4 4 0 0 1 8 0v2h1v7H3V7zm2 0h4V5a2 2 0 0 0-4 0z")'
+  lock.style.cssText = `width: 16px; height: 16px; background: #f3f4f6;
+    clip-path: path(evenodd, "M4 7V5a4 4 0 0 1 8 0v2h1v7H3V7zm2 0h4V5a2 2 0 0 0-4 0z")`
   const button = document.createElement('button')
   button.ariaLabel = 'Vault'
   button.tabIndex = -1
   // lies above everything in the page
   button.popover = 'manual'
-  button.style.cssText = `all: initial; position: fixed; top: 0; left: 0; display: grid; place-items: center; width: ${SIZE}px; height: ${SIZE}px; border-radius: 5px; background: #15181c; cursor: pointer`
+  button.style.cssText = `all: initial; position: fixed; top: 0; left: 0; display: grid; place-items: center; width: ${SIZE}px; height: ${SIZE}px;
+    border-radius: 5px; background: #15181c; forced-color-adjust: none; cursor: pointer`
   button.append(lock)
   // a name that no style and no script of a page asks for
   const host = document.createElement('vault-icon')
