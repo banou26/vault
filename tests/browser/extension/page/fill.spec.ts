@@ -84,13 +84,14 @@ inBoth((rig) => {
   test('fills the one document that was looked at', async () => {
     const page = rig()
     const frame = (host: string, attributes = '') => `<iframe src="${page.address(form, { host })}" ${attributes}></iframe>`
-    await page.open(frame('login.shop.example') + frame('bank.example') + frame('app.shop.example', 'sandbox="allow-scripts"'))
-    await expect.poll(async () => (await page.look()).length).toBe(3)
-    const seen = await page.look()
-    const { port } = new URL(page.address(''))
-    expect(seen.map(({ origin }) => origin).sort()).toEqual([`http://bank.example:${port}`, `http://login.shop.example:${port}`, 'null'])
+    await page.open(frame('login.shop.example') + frame('bank.example') + frame('app.shop.example', 'sandbox="allow-scripts"') + form)
+    await expect.poll(async () => (await page.look()).length).toBe(4)
+    const [first, ...frames] = await page.look()
+    const { port, origin } = new URL(page.address(''))
+    expect(first!.origin).toBe(origin)
+    expect(frames.map(({ origin }) => origin).sort()).toEqual([`http://bank.example:${port}`, `http://login.shop.example:${port}`, 'null'])
 
-    const at = (origin: string) => seen.find((other) => other.origin.includes(origin))!
+    const at = (name: string) => frames.find((frame) => frame.origin.includes(name))!
     expect(await page.fill(at('bank'), at('login').origin, login)).toEqual([])
     expect(await page.fill(at('null'), page.address('', { host: 'app.shop.example' }), login)).toEqual([])
     expect(await page.fill(at('login'), at('login').origin, login)).toEqual(['username', 'password'])
