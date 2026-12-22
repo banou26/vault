@@ -31,8 +31,6 @@ type Browser = {
   pin?: () => Promise<unknown>
   /** Whether an update waits for the next start of the browser. Only Firefox tells. */
   isUpdateLate?: () => Promise<boolean>
-  /** A picture of the open popup, as base64. */
-  shoot: () => Promise<string>
   close: () => Promise<void>
 }
 
@@ -41,23 +39,16 @@ export const PASSWORD = 'correct horse battery staple'
 /** What stands in the fields of a page. */
 export const VALUES = `[...document.querySelectorAll('input')].map(({ value }) => value)`
 
-type Options = {
-  /** For Chromium. */
-  args?: string[]
-  /** For Firefox. */
-  prefs?: object
-  /** Nobody can press the browser's own question in a test, so it has its answer already. */
-  isAllowed?: boolean
-}
+// Nobody can press the browser's own question in a test, so with `isAllowed` it has its answer already
 
-const chromium = async ({ args = [], isAllowed }: Options): Promise<Browser> => {
+const chromium = async (isAllowed: boolean): Promise<Browser> => {
   let build = 'build/life-chrome'
   if (isAllowed) {
     cpSync(build, (build += '-allowed'), { recursive: true })
     const manifest = JSON.parse(readFileSync(`${build}/manifest.json`, 'utf8'))
     writeFileSync(`${build}/manifest.json`, JSON.stringify({ ...manifest, permissions: [...manifest.permissions, ...manifest.optional_permissions], optional_permissions: [] }))
   }
-  const { context, documents, page, close } = await openChromium({ build, args: ['--host-resolver-rules=MAP * 127.0.0.1', '--ignore-certificate-errors', ...args] })
+  const { context, documents, page, close } = await openChromium({ build, args: ['--host-resolver-rules=MAP * 127.0.0.1', '--ignore-certificate-errors'] })
   const session = await context.newCDPSession(context.pages()[0]!)
   await session.send('ServiceWorker.enable')
   const change = async (expression: string) => {
@@ -86,26 +77,17 @@ const chromium = async ({ args = [], isAllowed }: Options): Promise<Browser> => 
     openOwn: () => expect(() => page('tab.html')).toPass({ timeout: 5000 }),
     sleep: () => session.send('ServiceWorker.stopAllWorkers'),
     pin: () => change('const [{ id: extensionId }] = await developerPrivate.getExtensionsInfo(); await developerPrivate.updateExtensionConfiguration({ extensionId, pinnedToToolbar: true })'),
-    // Playwright does not know the popup as a page
-    shoot: async () => {
-      const { targetInfos } = await session.send('Target.getTargets')
-      const { targetId } = targetInfos.find(({ url }) => url.endsWith('/popup.html'))!
-      const { sessionId } = await session.send('Target.attachToTarget', { targetId })
-      const answer = new Promise<string>((done) => session.on('Target.receivedMessageFromTarget', ({ message }) => done(JSON.parse(message).result.data)))
-      await session.send('Target.sendMessageToTarget', { sessionId, message: JSON.stringify({ id: 1, method: 'Page.captureScreenshot' }) })
-      return answer
-    },
     close,
   }
 }
 
 const OWN = 'moz-extension://'
 const EXTENSION = 'WebExtensionPolicy.getByID("vault@fkn.app")'
-const firefox = async ({ prefs, isAllowed }: Options): Promise<Browser> => {
+const firefox = async (isAllowed: boolean): Promise<Browser> => {
   const build = 'build/life-firefox'
   const { send, documents, close } = await openFirefox({
     build,
-    prefs: { 'network.dns.forceResolve': '127.0.0.1', 'extensions.webextOptionalPermissionPrompts': !isAllowed, ...prefs },
+    prefs: { 'network.dns.forceResolve': '127.0.0.1', 'extensions.webextOptionalPermissionPrompts': !isAllowed },
   })
   const evaluateIn = async (context: string, expression: string) => {
     const { result, exceptionDetails } = await send('script.evaluate', { target: { context }, awaitPromise: true, expression: `(async () => JSON.stringify(await (${expression})))()` })
@@ -156,14 +138,6 @@ const firefox = async ({ prefs, isAllowed }: Options): Promise<Browser> => {
       if (error) throw Error(error)
       return value
     },
-    shoot: () =>
-      inWindow(`(async () => {
-        const { browsingContext, clientWidth, clientHeight } = document.querySelector('browser[webextension-view-type=popup]')
-        const picture = await browsingContext.currentWindowGlobal.drawSnapshot(new DOMRect(0, 0, clientWidth, clientHeight), 1, 'white')
-        const canvas = new OffscreenCanvas(picture.width, picture.height)
-        canvas.getContext('2d').drawImage(picture, 0, 0)
-        return new Uint8Array(await (await canvas.convertToBlob()).arrayBuffer()).toBase64()
-      })()`),
     close,
   }
 }
@@ -209,9 +183,9 @@ const HANDS = `({
 })`
 const MIDDLE = '(({ x, y, width, height }) => [x + width / 2, y + height / 2])'
 
-export const start = async (name: 'chrome' | 'firefox', options: Options = {}) => {
+const start = async (name: 'chrome' | 'firefox', isAllowed: boolean) => {
   const { originOf, stop } = await serve()
-  const browser = await { chrome: chromium, firefox }[name](options)
+  const browser = await { chrome: chromium, firefox }[name](isAllowed)
   const close = async () => {
     await browser.close()
     stop()
@@ -312,12 +286,12 @@ export const start = async (name: 'chrome' | 'firefox', options: Options = {}) =
 export type Rig = Awaited<ReturnType<typeof start>>
 
 /** The same tests in both browsers, each with a fresh one, where the extension was just installed. */
-export const inBoth = (tests: (rig: () => Rig, name: 'chrome' | 'firefox') => void, options?: Options) => {
+export const inBoth = (tests: (rig: () => Rig, name: 'chrome' | 'firefox') => void, isAllowed = false) => {
   for (const name of ['chrome', 'firefox'] as const) {
     test.describe(name, () => {
       test.describe.configure({ timeout: 90_000 })
       let rig: Rig | undefined
-      test.beforeEach(async () => { rig = await start(name, options) })
+      test.beforeEach(async () => { rig = await start(name, isAllowed) })
       test.afterEach(async () => {
         await rig?.close()
         rig = undefined
