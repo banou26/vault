@@ -71,6 +71,7 @@ const mutants = [
   ['our own file is one of another program', 'import', "if (isBackup(file)) return 'backup'", ''],
   ['a wrong password is a broken file', 'bitwarden', 'throw new Refused(why)', "throw new Refused('damaged')"],
   ['a changed file opens', 'bitwarden', "if (!(await crypto.subtle.verify('HMAC', seal, tag, join(iv, text)))) throw new Refused(why)", ''],
+  ['the page stands still while a file opens', 'bitwarden', '{ argon2idAsync }', '{ argon2id }', 'await argon2idAsync(', 'argon2id('],
   ['a file for one account is read as it is', 'bitwarden', "if (encrypted) return 'account'", ''],
   ['a file of another program is one of Bitwarden', 'bitwarden', "if (!items.every(({ type }) => typeof type === 'number')) throw new Refused('damaged')", ''],
   ['a key goes back without its private half', 'bitwarden', "(kind !== 'sshKey' || parts.privateKey)", 'true'],

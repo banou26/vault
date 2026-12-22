@@ -1,5 +1,5 @@
 // Bitwarden's JSON export, as libs/common/src/models/export of https://github.com/bitwarden/clients has it.
-import { argon2id } from '@noble/hashes/argon2.js'
+import { argon2idAsync } from '@noble/hashes/argon2.js'
 
 import { type Bytes, encode, join, Refused } from './file'
 import type { Fields } from './items'
@@ -59,7 +59,8 @@ const stretch = async ({ kdfType, kdfIterations, kdfMemory, kdfParallelism, ...f
     return new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations: kdfIterations }, key, 256))
   }
   const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', salt))
-  return new Uint8Array(argon2id(encode(password), hash, { m: kdfMemory! * 1024, t: kdfIterations, p: kdfParallelism!, dkLen: 32 }))
+  // the page goes on meanwhile: the file has the numbers, and the largest that Bitwarden allows take minutes
+  return new Uint8Array(await argon2idAsync(encode(password), hash, { m: kdfMemory! * 1024, t: kdfIterations, p: kdfParallelism!, dkLen: 32 }))
 }
 
 const unlock = async (file: Locked, password: string) => {

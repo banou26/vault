@@ -43,3 +43,19 @@ test('it opens with its password only', async () => {
     await expect(open(changed, 'pass wörd'), 'the password is right, and the file is not whole').rejects.toThrow(refused('damaged'))
   }
 })
+
+test('the page goes on while it opens', async () => {
+  const file = lock('pass wörd', { kdfType: 1, kdfIterations: 3, kdfMemory: 64, kdfParallelism: 4 })
+  const start = performance.now()
+  let [last, longest] = [start, 0]
+  const look = () => {
+    const now = performance.now()
+    longest = Math.max(longest, now - last)
+    last = now
+  }
+  const timer = setInterval(look)
+  await open(file, 'pass wörd')
+  clearInterval(timer)
+  look()
+  expect(longest).toBeLessThan((last - start) / 2)
+})
