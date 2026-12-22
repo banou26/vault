@@ -33,7 +33,6 @@ const site = {
 /** The popup and the extension's tab in a normal page, for the tests. */
 const screens = {
   root: path('tests/browser/screens'),
-  resolve: { alias: { '@noble/hashes/argon2.js': path('tests/browser/screens/weak.ts') } },
   build: { target: 'esnext', outDir: path('build/screens'), emptyOutDir: true },
 }
 

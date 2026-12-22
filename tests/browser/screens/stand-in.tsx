@@ -16,6 +16,10 @@ const standIn = {
   why: 'signed out' as Unreached['why'] | undefined,
   /** What `signIn` makes of it. */
   whyThen: undefined as Unreached['why'] | undefined,
+  /** FKN answers after this. */
+  wait: Promise.resolve(),
+  /** Has the screens look again, as after a change in another window. */
+  tell: () => {},
   /** Every call that leaves the screens. */
   calls: [] as unknown[][],
   fills: true,
@@ -27,8 +31,10 @@ declare global {
   var standIn: StandIn
 }
 globalThis.standIn = standIn
+globalThis.close = () => void standIn.calls.push(['close'])
 
 const reach: Reach = async (work) => {
+  await standIn.wait
   if (standIn.why) throw new Unreached(standIn.why)
   return work({ ...mine.fkn, name: async () => 'Ben' })
 }
@@ -55,12 +61,17 @@ const page: Page = {
     return standIn.fills
   },
   decline: async (never) => void standIn.calls.push(['decline', never]),
-  ...(asked.has('offer') && { offer: { id: asked.get('offer') || 'offered', fields: { username: 'ada', password: 'q8Xw-new-3Lm!' } } }),
+  ...(asked.has('offer') && { offer: asked.get('offer') ?
+    { id: asked.get('offer')!, fields: { password: 'q8Xw-new-3Lm!' } } :
+    { id: 'offered', fields: { name: new URL(origin).host, username: 'ada', password: 'q8Xw-new-3Lm!', [`site ${origin}`]: true } } }),
 }
 
 const host: Host = {
   vault,
-  listen: () => () => {},
+  listen: (heard) => {
+    standIn.tell = heard
+    return () => {}
+  },
   signIn: async () => {
     standIn.calls.push(['signIn'])
     standIn.why = standIn.whyThen
@@ -70,7 +81,13 @@ const host: Host = {
   draft: { read: async () => (await draft.read()) ?? undefined, write: draft.write },
   ...(asked.has('popup') && { page: asked.has('alone') ? undefined : page, openTab: async (place) => void standIn.calls.push(['openTab', place]) }),
   ...(asked.has('tab') && {
-    steps: async () => standIn.steps.map((name) => ({ name, ...(name !== 'Pin Vault' && { start: async () => void (standIn.steps = standIn.steps.filter((other) => other !== name)) }) })),
+    steps: async () => standIn.steps.map((name) => ({
+      name,
+      ...(name !== 'Pin Vault' && { start: async () => {
+        // a browser grants a permission only inside of the press
+        if (event?.type === 'click') standIn.steps = standIn.steps.filter((other) => other !== name)
+      } }),
+    })),
   }),
 }
 

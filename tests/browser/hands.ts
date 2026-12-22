@@ -1,5 +1,7 @@
 import { expect, type Page, test as base } from '@playwright/test'
 
+import { LOGINS } from './logins'
+
 export const PASSWORD = 'seven small lamps in the attic'
 
 /** Every test fails when a page says that something went wrong, also when it broke a rule of its headers. */
@@ -30,6 +32,16 @@ export const begin = async (page: Page, address = '/') => {
   await press(page, 'Create')
   await expect(title(page)).toHaveText('Sync')
   await press(page, 'Not now')
+}
+
+/** The extension's popup or tab with a vault in it, by the stand-in in screens/. */
+export const stand = async (page: Page, address: string, logins = LOGINS) => {
+  await page.goto(address)
+  await page.evaluate(async ({ password, logins }) => {
+    await standIn.vault.create(password)
+    await standIn.vault.add(logins)
+  }, { password: PASSWORD, logins })
+  await page.reload()
 }
 
 export const unlock = async (page: Page, password = PASSWORD) => {

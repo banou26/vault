@@ -2,7 +2,7 @@
 import { type BrowserContextOptions, expect, type Page, test } from '@playwright/test'
 import axe from 'axe-core'
 
-import { fill, PASSWORD, press } from './hands'
+import { fill, PASSWORD, press, stand } from './hands'
 import { LOGINS } from './logins'
 
 const [SITE, SCREENS] = ['http://localhost:4569', 'http://localhost:4570']
@@ -154,12 +154,7 @@ for (const format of ['phone', 'website']) {
   })
 
   walk(format, 'what is long', async (page, look) => {
-    await page.goto(`${SCREENS}/`)
-    await page.evaluate(async ({ password, logins }) => {
-      await standIn.vault.create(password)
-      await standIn.vault.add(logins)
-    }, { password: PASSWORD, logins: { ...LOGINS, long: LONG } })
-    await page.goto(`${SCREENS}/`)
+    await stand(page, `${SCREENS}/`, { ...LOGINS, long: LONG })
     await page.getByRole('searchbox').fill('society')
     await look('40-list-long')
     await page.goto(`${SCREENS}/#login/long`)
@@ -183,19 +178,10 @@ test('an iPhone outside of its Home Screen', async ({ browser }) => {
   await context.close()
 })
 
-const begin = async (page: Page, query: string) => {
-  await page.goto(`${SCREENS}/?${query}`)
-  await page.evaluate(async ({ password, logins }) => {
-    await standIn.vault.create(password)
-    await standIn.vault.add(logins)
-  }, { password: PASSWORD, logins: LOGINS })
-  await page.goto(`${SCREENS}/?${query}`)
-}
-
 walk('popup', 'all of it', async (page, look) => {
   await page.goto(`${SCREENS}/?popup`)
   await look('start')
-  await begin(page, 'popup')
+  await stand(page, `${SCREENS}/?popup`)
   await look('list')
   await page.keyboard.press('ArrowDown')
   await look('list-arrow')
@@ -225,7 +211,7 @@ walk('popup', 'all of it', async (page, look) => {
 })
 
 walk('website', "the extension's tab", async (page, look) => {
-  await begin(page, 'tab')
+  await stand(page, `${SCREENS}/?tab`)
   await page.goto(`${SCREENS}/?tab#ready`)
   await expect(page.getByText('Pin Vault')).toBeVisible()
   await look('50-tab-ready')

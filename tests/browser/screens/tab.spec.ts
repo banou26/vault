@@ -1,0 +1,242 @@
+import { expect, type Page } from '@playwright/test'
+
+import { field, fill, names, PASSWORD, press, search, stand, test, title, unlock } from '../hands'
+import { LOGINS } from '../logins'
+
+test.use({ baseURL: 'http://localhost:4570' })
+
+const OTHER = 'another main password'
+const line = (page: Page) => page.getByRole('status')
+const writes = (page: Page) => page.evaluate(() => standIn.mine.writes)
+/** The person comes back to this window, when no sync runs that began before. */
+const comeBack = (page: Page) =>
+  page.evaluate(async () => {
+    await standIn.vault.sync()
+    document.dispatchEvent(new Event('visibilitychange'))
+  })
+const fknIs = (page: Page, why?: typeof standIn.why) => page.evaluate((why) => void (standIn.why = why), why)
+
+/** The vault of `stand`, once it is at FKN. */
+const share = async (page: Page) => {
+  await stand(page, '/?tab')
+  await press(page, 'Sync')
+  await press(page, 'Sign in to FKN')
+  await press(page, 'Sync with Ben')
+  await expect(line(page)).toHaveText('Synced')
+  await press(page, 'Done')
+}
+/** Another vault is in the account, with these logins in it. */
+const putOther = (page: Page, ...names: string[]) =>
+  page.evaluate(async ({ password, names }) => {
+    const other = standIn.computer()
+    await other.create(password)
+    for (const name of names) await other.set(name, { name, password: 'made up' })
+    standIn.mine.put((await other.backup())!)
+  }, { password: OTHER, names })
+
+test('setup goes step by step', async ({ page }) => {
+  await page.goto('/?tab')
+  await press(page, 'Create a vault')
+  await fill(page, 'Main password', PASSWORD)
+  await fill(page, 'Again', PASSWORD)
+  await press(page, 'Create')
+  await expect(page.locator('main li')).toHaveText(["Turn off Chrome's password saving", 'Pin Vault', 'Import', 'Sync'])
+  await press(page, "Turn off Chrome's password saving")
+  await expect(page.locator('main li')).toHaveText(['Pin Vault', 'Import', 'Sync'])
+  await press(page, 'Import')
+  await press(page, 'Back')
+  await press(page, 'Done')
+  await expect(page.getByText('No logins yet')).toBeVisible()
+})
+
+test('an empty account gets nothing before the person said whose it is', async ({ page }) => {
+  await stand(page, '/?tab')
+  await expect(line(page)).toHaveText('Only on this device')
+  await press(page, 'Sync')
+  await press(page, 'Sign in to FKN')
+  await expect(page.getByRole('button', { name: 'Sync with Ben' })).toBeVisible()
+  expect(await writes(page)).toBe(0)
+  await press(page, 'Sync with Ben')
+  await expect(line(page)).toHaveText('Synced')
+  await expect(page.getByRole('link', { name: 'Save a recovery code for FKN' })).toHaveAttribute('href', 'https://fkn.app/account/security/encryption')
+  await press(page, 'Done')
+  await page.getByRole('button', { name: 'Shop ada', exact: true }).click()
+  await press(page, 'Delete')
+  await expect(line(page)).toHaveText('Synced')
+  expect(await writes(page), 'from then on a change goes out by itself').toBe(2)
+})
+
+test('it says why FKN was not asked, and what to do', async ({ page }) => {
+  await share(page)
+  for (const [why, text, button] of [['signed out', 'Signed out of FKN', 'Sign in'], ['shut', 'FKN is locked', 'Unlock'], ['silent', 'Not synced yet', 'Try again']] as const) {
+    await fknIs(page, why)
+    await comeBack(page)
+    await expect(line(page)).toHaveText(text)
+    await page.evaluate((id) => standIn.vault.remove(id), Object.keys(LOGINS)[(await writes(page)) - 1]!)
+    if (why === 'silent') await fknIs(page)
+    await press(page, button)
+    await expect(line(page)).toHaveText('Synced')
+  }
+  expect(await writes(page), 'each change that waited').toBe(4)
+})
+
+test('another vault is looked at before both are put together', async ({ page }) => {
+  await stand(page, '/?tab')
+  await putOther(page, 'Bakery')
+  await press(page, 'Sync')
+  await press(page, 'Sign in to FKN')
+  await expect(line(page)).toHaveText('Another vault in this account')
+  await press(page, 'Open it')
+  await fill(page, 'Its main password', PASSWORD)
+  await press(page, 'Open')
+  await expect(page.getByRole('alert')).toHaveText('Wrong password')
+  await fill(page, 'Its main password', OTHER)
+  await press(page, 'Open')
+  await expect(page.locator('main')).toContainText('1 loginBakery')
+  await putOther(page, 'Swimming pool', 'Tax office')
+  await press(page, 'Put both together')
+  await expect(page.getByRole('alert')).toHaveText('It was just changed')
+  await expect(page.locator('main')).toContainText('2 loginsSwimming poolTax office')
+  expect(await writes(page), 'nothing of ours is there before the person said so').toBe(0)
+  await press(page, 'Put both together')
+  await expect(line(page)).toHaveText('Synced')
+  await search(page).fill('t')
+  await expect(names(page).filter({ hasText: /Tax|Trains/ })).toHaveText(['Tax office', 'Trains'])
+  await page.reload()
+  await page.evaluate(() => {
+    standIn.vault.lock()
+    standIn.tell()
+  })
+  await unlock(page, OTHER)
+  await expect(search(page), 'it is the other vault now, with its main password').toBeVisible()
+})
+
+test('another vault is replaced only after a second yes', async ({ page }) => {
+  await stand(page, '/?tab')
+  await putOther(page, 'Bakery')
+  await press(page, 'Sync')
+  await press(page, 'Sign in to FKN')
+  await press(page, 'Open it')
+  await press(page, 'Replace it')
+  await expect(page.getByRole('dialog')).toContainText('The other vault will be gone.')
+  expect(await writes(page)).toBe(0)
+  await page.getByRole('dialog').getByRole('button', { name: 'Replace it' }).click()
+  await expect(line(page)).toHaveText('Synced')
+  expect(await page.evaluate(async (password) => (await standIn.computer().other(standIn.mine.fkn, password)).logins.length, PASSWORD)).toBe(Object.keys(LOGINS).length)
+})
+
+test('a copy at FKN that does not open is replaced only by the person', async ({ page }) => {
+  await share(page)
+  await page.evaluate(() => {
+    standIn.mine.put(new Uint8Array(5000))
+  })
+  await comeBack(page)
+  await expect(line(page)).toHaveText('The copy at FKN does not open')
+  expect(await writes(page)).toBe(1)
+  await press(page, 'Replace it')
+  await expect(line(page)).toHaveText('Synced')
+  await page.evaluate(() => {
+    standIn.mine.put(new TextEncoder().encode('{"format":2}\n'))
+  })
+  await comeBack(page)
+  await expect(line(page)).toHaveText('Update Vault to sync')
+  await expect(page.locator('footer').getByRole('button'), 'an older app never writes over a newer file').toHaveCount(0)
+  expect(await writes(page)).toBe(2)
+})
+
+test('a main password from another device opens this one by itself', async ({ page }) => {
+  await share(page)
+  await page.evaluate(async ({ password, next }) => {
+    const other = standIn.computer()
+    await other.unlockFrom(standIn.mine.fkn, password)
+    await other.changePassword(next)
+    await other.sync(standIn.mine.fkn)
+    standIn.vault.lock()
+    standIn.tell()
+  }, { password: PASSWORD, next: OTHER })
+  await unlock(page, 'not this one')
+  await expect(page.getByRole('alert')).toHaveText(/^Wrong password\. It is from \d+ \w{3}$/)
+  await fknIs(page, 'silent')
+  await unlock(page, OTHER)
+  await expect(page.getByRole('alert')).toHaveText('Wrong password. FKN was not reached')
+  await fknIs(page)
+  await unlock(page, OTHER)
+  await expect(line(page)).toHaveText('Synced')
+})
+
+test('a late answer of FKN leaves alone what somebody types meanwhile', async ({ page }) => {
+  await share(page)
+  await page.evaluate(() => {
+    standIn.vault.lock()
+    standIn.tell()
+    standIn.wait = new Promise((done) => addEventListener('answer', () => done(), { once: true }))
+  })
+  await unlock(page, 'not this one')
+  await expect(page.getByRole('alert')).toHaveText('Wrong password')
+  await expect(field(page, 'Main password')).toBeFocused()
+  await page.keyboard.type('seven')
+  await expect(field(page, 'Main password'), 'what was wrong is typed over').toHaveValue('seven')
+  await page.evaluate(() => void dispatchEvent(new Event('answer')))
+  await expect(page.getByRole('alert')).toHaveText(/It is from/)
+  await page.keyboard.type(' small')
+  await expect(field(page, 'Main password')).toHaveValue('seven small')
+})
+
+test('a new device opens the vault of the account', async ({ page }) => {
+  await page.goto('/?tab')
+  await press(page, 'Open my vault')
+  await page.evaluate(() => void (standIn.whyThen = 'signed out'))
+  await press(page, 'Sign in to FKN')
+  await expect(title(page), 'the person closed it').toHaveText('Open my vault')
+  await page.evaluate(() => void (standIn.whyThen = undefined))
+  await press(page, 'Sign in to FKN')
+  await expect(page.getByRole('alert')).toHaveText('No vault in this account')
+  await putOther(page, 'Bakery')
+  await press(page, 'Sign in to FKN')
+  await fill(page, 'Main password', PASSWORD)
+  await press(page, 'Open')
+  await expect(page.getByRole('alert')).toHaveText('Wrong password')
+  await fill(page, 'Main password', OTHER)
+  await press(page, 'Open')
+  await expect(page.locator('main li')).toHaveText(["Turn off Chrome's password saving", 'Pin Vault', 'Import'])
+  await press(page, 'Done')
+  await expect(names(page)).toHaveText(['Bakery'])
+  await expect(line(page)).toHaveText('Synced')
+  expect(await writes(page)).toBe(0)
+})
+
+test('it sends what waits before it says what is lost', async ({ page }) => {
+  await share(page)
+  await page.evaluate(async () => {
+    standIn.why = 'silent'
+    await standIn.vault.set('shop', { username: 'ada@work.example' })
+    standIn.tell()
+  })
+  await press(page, 'Settings')
+  await press(page, 'Remove from this device')
+  await expect(page.getByRole('dialog')).toContainText('The last changes are only on this device. They will be gone.')
+  await press(page, 'Cancel')
+  await fknIs(page)
+  await press(page, 'Remove from this device')
+  await expect(page.getByRole('dialog')).toContainText('The vault stays at FKN.')
+  expect(await writes(page)).toBe(2)
+  await press(page, 'Remove')
+  await expect(page.getByRole('button', { name: 'Create a vault' })).toBeVisible()
+})
+
+test('the choices of this browser stay', async ({ page }) => {
+  await stand(page, '/?tab#settings')
+  await page.getByRole('switch', { name: 'Offer to save' }).uncheck()
+  await page.getByRole('combobox', { name: 'Lock after' }).selectOption('1 hour')
+  await expect(page.getByText('Never on news.example')).toBeVisible()
+  await press(page, 'Remove news.example')
+  await expect(page.getByText('Never on')).toBeHidden()
+  await page.reload()
+  await expect(page.getByRole('switch', { name: 'Offer to save' })).not.toBeChecked()
+  await expect(page.getByRole('switch', { name: 'Icon in login fields' })).toBeChecked()
+  await expect(page.getByRole('combobox', { name: 'Lock after' })).toHaveValue('60')
+  await expect(page.getByText('Never on')).toBeHidden()
+  await page.getByRole('combobox', { name: 'Lock after' }).selectOption('Browser closes')
+  await page.reload()
+  await expect(page.getByRole('combobox', { name: 'Lock after' })).toHaveValue('')
+})
