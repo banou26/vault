@@ -65,12 +65,13 @@ test('an edit goes on after the popup closed, and is saved before it is filled',
   await stand(page, '/?popup')
   await press(page, 'New login')
   await expect(field(page, 'Username')).toBeFocused()
-  await page.keyboard.type('ada')
   const password = await field(page, 'Password').inputValue()
+  await page.goto('/?popup')
+  await expect(field(page, 'Password'), 'it may be in use before anything is typed').toHaveValue(password)
+  await page.keyboard.type('ada')
   await page.goto('/?popup')
   await expect(title(page)).toHaveText('New login')
   await expect(field(page, 'Username')).toHaveValue('ada')
-  await expect(field(page, 'Password'), 'it may be in use already').toHaveValue(password)
 
   // the disk is full, and then there is room again
   await page.evaluate(() => {
@@ -106,6 +107,7 @@ test('it offers to save what somebody typed', async ({ page }) => {
   await expect(title(page)).toHaveText('Save this login?')
   await press(page, 'Not now')
   await expect(search(page)).toBeVisible()
+  expect(await calls(page)).toEqual([['decline', false], ['close']])
   await page.goto('/?popup&offer')
   await press(page, 'Never here')
   await expect(search(page)).toBeVisible()

@@ -239,4 +239,6 @@ test('the choices of this browser stay', async ({ page }) => {
   await page.getByRole('combobox', { name: 'Lock after' }).selectOption('Browser closes')
   await page.reload()
   await expect(page.getByRole('combobox', { name: 'Lock after' })).toHaveValue('')
+  await press(page, 'Back')
+  await expect(search(page), 'the way back for somebody whom the popup sent here').toBeVisible()
 })
