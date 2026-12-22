@@ -38,6 +38,7 @@ const startBrowser = () => {
       onAlarm: on('alarm'),
     },
     idle: { onStateChanged: on('idle') },
+    action: { setBadgeBackgroundColor: async () => {} },
   })
   const ask = (call: string, ...given: unknown[]) => heard.message!({ call, given }, { origin: 'chrome-extension://vault' }) as Promise<{ value: { open: boolean } }>
   return { heard, storage, alarms, ask, isOpen: async () => (await ask('status')).value.open }

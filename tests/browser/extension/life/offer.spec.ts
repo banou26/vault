@@ -4,7 +4,7 @@ import { expect, inBoth, PASSWORD, type Rig } from './rig'
 
 const fields = '<input name="email"><input type="password"><button>Sign in</button>'
 const form = `<form action="/in" method="post">${fields}</form>`
-const DOT = '•'
+const DOT = '\u00a0'
 
 const wait = (time: number) => new Promise((done) => setTimeout(done, time))
 /** What is typed on a page still waits in the memory of the browser. */

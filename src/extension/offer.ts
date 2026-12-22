@@ -30,12 +30,17 @@ export const compare = (typed: Omit<Waiting, 'turn'>, logins: Awaited<ReturnType
   return known ? { id: known.id, fields } : { id, fields: { name: hostOf(site), username, ...fields } }
 }
 
+/** A badge without a word. An ordinary space would leave a thin line of it in Firefox. */
+const DOT = '\u00a0'
 const nameOf = (tabId: number) => `typed ${tabId}`
 const read = async (tabId: number) => (await chrome.storage.session.get<Record<string, Waiting | undefined>>(nameOf(tabId)))[nameOf(tabId)]
 const drop = (tabId: number) => chrome.storage.session.remove(nameOf(tabId))
 
 /** What somebody typed to sign in waits in memory for five minutes, one sign-in for each tab. */
 export const startOffers = (vault: Pick<Vault, 'key' | 'list'>) => {
+  // Firefox would make it red, and nothing is wrong
+  void chrome.action.setBadgeBackgroundColor({ color: '#2a5cab' })
+
   /** Nothing while the vault is locked, and what it has already does not wait any longer. */
   const offer = async (tabId: number) => {
     const typed = await read(tabId)
@@ -51,7 +56,7 @@ export const startOffers = (vault: Pick<Vault, 'key' | 'list'>) => {
     for (let calm = 0; (await read(tabId))?.turn === turn; await new Promise((done) => setTimeout(done, 1000))) {
       const tab = await chrome.tabs.get(tabId).catch(() => undefined)
       if (!tab) return drop(tabId)
-      await chrome.action.setBadgeText({ tabId, text: '•' }) // a browser takes it away when the tab goes on to another page
+      await chrome.action.setBadgeText({ tabId, text: DOT }) // a browser takes it away when the tab goes on to another page
       if (!opens) continue
       const isReady = tab.active && tab.status === 'complete' && (await look(tabId)).every(({ kinds }) => kinds.every((kind) => kind === 'username'))
       calm = isReady ? calm + 1 : 0
