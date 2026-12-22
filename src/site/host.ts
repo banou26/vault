@@ -65,7 +65,9 @@ export const host: Host = {
   // FKN's frame is there all the time, and shows only while the person wants it: see site.css
   signIn: async () => {
     document.documentElement.classList.add('fkn')
-    return signIn().finally(() => document.documentElement.classList.remove('fkn'))
+    await signIn().finally(() => document.documentElement.classList.remove('fkn'))
+    const { state } = await vault.sync()
+    return !['signed out', 'shut', 'silent'].includes(state)
   },
   settings: {
     read: async () => read(),
