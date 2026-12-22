@@ -9,7 +9,8 @@ export const manifest = (browser: 'chrome' | 'firefox') => ({
   description,
   version,
   icons,
-  action: { default_popup: 'popup.html', default_icon: icons },
+  // Firefox puts the button beside the address by itself when asked, Chrome leaves that to the person
+  action: { default_popup: 'popup.html', default_icon: icons, ...(browser === 'firefox' && { default_area: 'navbar' }) },
   // Firefox opens its downloads with the first one on Linux. On a Mac both browsers take Ctrl for Command
   commands: { _execute_action: { suggested_key: { default: 'Ctrl+Shift+Y', ...(browser === 'firefox' && { linux: 'Ctrl+Shift+U' }) } } },
   permissions: ['storage', 'unlimitedStorage', 'alarms', 'idle', 'scripting', 'publicSuffix', browser === 'chrome' ? 'identity' : 'tabHide'],
