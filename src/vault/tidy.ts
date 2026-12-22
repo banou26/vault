@@ -5,8 +5,8 @@ import { type Line, type Login, toFields } from './login'
 export const filled = (fields: object): Fields =>
   Object.fromEntries(Object.entries(fields).filter(([, value]) => value && (typeof value !== 'object' || Object.keys(value).length)))
 
-/** The line for what stands among the addresses and is none, or is one where the login must never be filled. */
-export const WEBSITE = 'Website'
+/** What stands among the addresses and is none, or where the login must never be filled, is a line. Its id is this and the text, and no other begins so. */
+export const ADDRESS = '1 '
 
 /**
  * Without `www.`, and nothing when it is no address. Stricter than `URL.canParse`, where browsers differ: the ids of a list come from its addresses and
@@ -24,11 +24,14 @@ export const tidy = ({ name, sites, never = [], lines, ...others }: Found): Fiel
   const addresses = texts.map((text) => (/^[^/]*:\/\//.test(text) ? text : `https://${text}`))
   const good = addresses.filter(hostOf)
   const bad = texts.filter((_, at) => !hostOf(addresses[at]!))
-  const all = [...lines, ...[...bad, ...never].map((value) => ({ name: WEBSITE, value, hidden: false }))]
+  // by its name, so that a line that comes in later changes no other. All of them stand before those that a person adds
+  const idOf = (name: string, at: number) => `0${lines.slice(0, at).filter((line) => line.name === name).length} ${name}`
   return toFields({
     ...filled({ name: name?.trim() || hostOf(good[0] ?? '') || others.username, ...others }),
     sites: good,
-    // known by their names, so that a line that comes in later changes no other, and before those that a person adds
-    lines: all.map((line, at) => ({ id: `0${all.slice(0, at).filter(({ name }) => name === line.name).length} ${line.name}`, ...line })),
+    lines: [
+      ...lines.map((line, at) => ({ id: idOf(line.name, at), ...line })),
+      ...[...bad, ...never].map((value) => ({ id: ADDRESS + value, name: 'Website', value, hidden: false })),
+    ],
   })
 }

@@ -76,8 +76,9 @@ const LOGIN = {
     { match: null, uri: 'pay.shop.example' },
     { match: null, uri: 'https://shop.example/login?from=a,b' },
     { match: 3, uri: 'https://www.shop.example' },
-    { match: 4, uri: 'https?://[a-z]+\\.shop\\.example/' },
     { match: 5, uri: 'https://forum.example' },
+    { match: 4, uri: 'https?://[a-z]+\\.shop\\.example/' },
+    { match: null, uri: 'no address' },
   ],
   username: 'me@shop.example',
   password: ' with spaces ',
@@ -137,15 +138,16 @@ test('everything in a file of Bitwarden comes in', async () => {
       line('Customer', '1234'),
       line('Newsletter', 'false'),
       line('PIN', '0042', true),
-      line('Website', 'https?://[a-z]+\\.shop\\.example/'),
       line('Website', 'https://forum.example'),
+      line('Website', 'https?://[a-z]+\\.shop\\.example/'),
+      line('Website', 'no address'),
     ],
     [`passkey ${PASSKEY.credentialId}`]: PASSKEY,
     bitwarden: {
       reprompt: 1,
       passwordHistory: HISTORY,
       login: { httpAuthenticationEnabled: true },
-      rules: LOGIN.uris.slice(3),
+      rules: LOGIN.uris.filter(({ match }) => match),
       fields: [{ name: 'Newsletter', type: 2 }, { name: 'login_field', type: 3, linkedId: 100 }],
     },
   })
@@ -375,7 +377,7 @@ for (const [program, [end, rows, inside]] of Object.entries(CSV)) {
 
 test('what stands in a column or an address that nobody knows is kept as a line', async () => {
   expect(await logins('name,password,url,Security Question,\nShop,pw,"https://sh op.example",First pet?,beyond\n')).toEqual([
-    { name: 'Shop', password: 'pw', lines: [line('', 'beyond', true), line('Website', 'https://sh op.example'), line('security question', 'First pet?', true)] },
+    { name: 'Shop', password: 'pw', lines: [line('', 'beyond', true), line('security question', 'First pet?', true), line('Website', 'https://sh op.example')] },
   ])
 })
 
@@ -478,24 +480,26 @@ test('what came from Bitwarden goes back as it was', async () => {
 
 test('what was made or changed here goes out whole', async () => {
   const one = await device(await found(PLAIN))
-  const lines = [line('Website', 'no address'), line('Website', 'https://a.field'), line('PIN', '1', true)].map((line, at) => ({ id: `${at}`, ...line }))
+  const lines = [line('Website', 'of my own'), line('PIN', '1', true)].map((line, at) => ({ id: `${at}`, ...line }))
   const [own, gone] = [newId(), newId()]
   await one.set(own, toFields({ name: 'Own', username: 'me', sites: ['https://own.example'], lines }))
   await one.set(gone, { name: 'Gone', password: 'old' })
   await one.remove(gone)
   await one.set(CARD.id, { 'line 0 brand': null, 'line 0 expYear': line('Valid until', '2034') })
   await one.set(PERSON.id, { password: 'a login now' })
+  await one.set(SHOP.id, { 'line 00 Newsletter': line('Newsletter', 'on Fridays') })
   await one.set(KEY.id, { 'line 0 privateKey': null })
   const items = Object.fromEntries((await out(one)).items.map((item) => [item.id, item]))
   expect(items[gone]).toBeUndefined()
   expect(items[own]).toMatchObject({
     type: 1,
-    fields: [{ name: 'Website', value: 'https://a.field', type: 0 }, { name: 'PIN', value: '1', type: 1 }],
-    login: { username: 'me', password: null, uris: [{ uri: 'https://own.example', match: null }, { uri: 'no address', match: null }] },
+    fields: [{ name: 'Website', value: 'of my own', type: 0 }, { name: 'PIN', value: '1', type: 1 }],
+    login: { username: 'me', password: null, uris: [{ uri: 'https://own.example', match: null }] },
   })
   const { brand: _, ...others } = PARTS
   expect(items[CARD.id]).toMatchObject({ type: 3, card: { ...others, expYear: '2034' }, fields: [{ name: 'Number', value: 'of the bank', type: 0 }] })
   expect(items[CARD.id]!.card).not.toHaveProperty('brand')
+  expect(items[SHOP.id]!.fields).toContainEqual({ name: 'Newsletter', value: 'on Fridays', type: 0 })
   expect(items[PERSON.id]).toMatchObject({ type: 1, login: { password: 'a login now' } })
   expect(items[PERSON.id]!.fields).toHaveLength(5)
   expect(items[KEY.id]).toMatchObject({ type: 2, fields: [{ name: 'Key fingerprint', type: 0 }, { name: 'Public key', value: 'ssh-ed25519 AAAA', type: 0 }] })

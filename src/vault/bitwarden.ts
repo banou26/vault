@@ -4,7 +4,7 @@ import { argon2idAsync } from '@noble/hashes/argon2.js'
 import { type Bytes, encode, join, Refused } from './file'
 import type { Fields } from './items'
 import { isLogin, type Line, several, toLogin } from './login'
-import { filled, hostOf, tidy, WEBSITE } from './tidy'
+import { ADDRESS, filled, hostOf, tidy } from './tidy'
 
 type Field = { name?: string | null, value?: string | null, type: number, linkedId?: number | null }
 type Uri = { uri?: string | null, match?: number | null }
@@ -144,7 +144,7 @@ const toItem = (id: string, all: Fields, folderId?: string) => {
   // Bitwarden refuses a whole file for one key without its private half
   const isWhole = kind && !isLogin(all) && (kind !== 'sshKey' || parts.privateKey)
   const ruleOf = (address: string) => rules.find(({ uri }) => address === uri || address === `https://${uri}`)?.match ?? null
-  const isAddress = ({ name, value }: Line) => isLogin(all) && name === WEBSITE && (!hostOf(value) || ruleOf(value) === NEVER)
+  const isAddress = ({ id, value }: Line) => isLogin(all) && id.startsWith(ADDRESS) && (!hostOf(value) || ruleOf(value) === NEVER)
   const uris = [...sites, ...lines.filter(isAddress).map(({ value }) => value)]
   const rest = lines.filter((line) => !isAddress(line) && !(isWhole && isPart(line)))
   return {
@@ -156,7 +156,8 @@ const toItem = (id: string, all: Fields, folderId?: string) => {
     favorite: !!login.favourite,
     fields: [
       ...rest.map(({ name, value, hidden }) => {
-        const isCheckbox = fields.some((field) => field.type === CHECKBOX && field.name === name)
+        // one with any other text would show nothing there
+        const isCheckbox = /^(true|false)$/.test(value) && fields.some((field) => field.type === CHECKBOX && (field.name ?? '') === name)
         return { name, value, type: hidden ? HIDDEN : isCheckbox ? CHECKBOX : TEXT }
       }),
       ...fields.filter(({ type }) => type === LINKED),
