@@ -35,8 +35,8 @@ const withIds = async (found: { id?: string | null, fields: Fields }[]): Promise
 export const readExport = async (file: Bytes, password = ''): Promise<Record<string, Fields> | 'backup' | 'account'> => {
   if (isBackup(file)) return 'backup'
   try {
-    const text = new TextDecoder('utf-8', { fatal: true }).decode(file)
-    const found = text.trimStart().startsWith('{') ? await fromBitwarden(JSON.parse(text), password) : fromCsv(text).map((fields) => ({ fields }))
+    const text = new TextDecoder('utf-8', { fatal: true }).decode(file).trimStart()
+    const found = text.startsWith('{') ? await fromBitwarden(JSON.parse(text), password) : fromCsv(text).map((fields) => ({ fields }))
     return found === 'account' ? found : await withIds(found)
   } catch (error) {
     throw error instanceof Refused ? error : new Refused('damaged')

@@ -16,7 +16,7 @@ const COLUMNS = {
 }
 const KNOWN = Object.values(COLUMNS).flat()
 const ADDRESSES = ['url', 'login_uri', 'autofillurls']
-/** How Proton Pass marks an address where the login must not be filled. */
+/** How Proton Pass marks an address where the login must never be filled. */
 const NEVER = 2
 /** Dates, ids and marks that only say something inside the program they come from. */
 const LEFT_OUT = [
@@ -27,7 +27,7 @@ const LEFT_OUT = [
 /** A quote in a cell that does not begin with one is a letter like any other. LastPass on Windows ends its rows with `\r\r\n`. */
 const rowsOf = (text: string) => {
   const rows: string[][] = [[]]
-  for (const [, quoted, plain, end] of text.trimStart().matchAll(/(?:"([^"]*(?:""[^"]*)*)"|([^,\r\n]*))(,|\r*\n|\r|$)/gy)) {
+  for (const [, quoted, plain, end] of text.matchAll(/(?:"([^"]*(?:""[^"]*)*)"|([^,\r\n]*))(,|\r*\n|\r|$)/gy)) {
     rows.at(-1)!.push(quoted?.replaceAll('""', '"') ?? plain!)
     if (!end) break
     if (end !== ',') rows.push([])
@@ -36,10 +36,10 @@ const rowsOf = (text: string) => {
 }
 
 /**
- * Without empty rows. LastPass has no quotes around the note of a login, so that each further line of one looks like a row of its own, and all of them are
- * too short. `width` is how many cells a row has there, and 0 for any other list, where a short row only leaves out empty cells.
+ * Drops empty rows, and puts the notes of LastPass together again. The note of a login has no quotes there, so each further line of one begins a row, and
+ * all of these are too short. `width` is how many cells a row of LastPass has, and 0 for any other list, where a short row is whole.
  */
-const whole = (rows: string[][], width: number) =>
+const mended = (rows: string[][], width: number) =>
   rows.reduce<string[][]>((all, row) => {
     const last = all.at(-1)
     if (last && last.length < width && last.length + row.length <= width + 1) last.push(`${last.pop()}\n${row.shift()}`, ...row)
@@ -63,16 +63,16 @@ const loginOf = (names: string[], row: string[]) => {
   const others = cells.filter((one) => !taken.some(([, used]) => used === one) && ![...ADDRESSES, ...LEFT_OUT].includes(one.name))
   const { favourite, ...fields } = Object.fromEntries(taken.map(([field, used]) => [field, used?.value]))
   // only this column of Proton Pass has the addresses that a person gave a rule of their own
-  const all = JSON.parse(cell('autofillurls')?.value ?? '[]') as { url: string, mode: number }[]
-  const sites = all.length ? all.filter(({ mode }) => mode !== NEVER).map(({ url }) => url)
-    // Proton Pass has a space behind the comma between two, and no address that a browser saved has a space in it
-    : cell('url')?.value.split(', ') ?? split(cell('login_uri')?.value ?? '')
+  const ruled = JSON.parse(cell('autofillurls')?.value ?? '[]') as { url: string, mode: number }[]
+  // its other one has a space behind the comma between two, and no address that a browser saved has a space in it
+  const plain = cell('url')?.value.split(', ') ?? split(cell('login_uri')?.value ?? '')
+  const sites = ruled.length ? ruled.filter(({ mode }) => mode !== NEVER).map(({ url }) => url) : plain
   return tidy({
     ...fields,
     favourite: /^(1|true)$/i.test(favourite ?? ''),
     // LastPass has `http://sn` for a note and `http://` for a login without an address
     sites: sites.filter((site) => !/^https?:\/\/(sn)?$/.test(site)),
-    never: all.filter(({ mode }) => mode === NEVER).map(({ url }) => url),
+    never: ruled.filter(({ mode }) => mode === NEVER).map(({ url }) => url),
     lines: others.map(({ name, value }) => ({ name, value, hidden: !KNOWN.includes(name) })),
   })
 }
@@ -82,7 +82,7 @@ export const fromCsv = (text: string): Fields[] => {
   const names = head.map((name) => name.trim().toLowerCase())
   // Dashlane has its notes in a file of their own
   if (!COLUMNS.password.some((name) => names.includes(name)) && names.join() !== 'title,note') throw new Refused('damaged')
-  return whole(rows, names.includes('grouping') ? names.length : 0)
+  return mended(rows, names.includes('grouping') ? names.length : 0)
     // Firefox keeps the key to its own sync among the logins
     .filter((row) => !row.includes('chrome://FirefoxAccounts'))
     .map((row) => loginOf(names, row))

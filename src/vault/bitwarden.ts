@@ -3,7 +3,7 @@ import { argon2idAsync } from '@noble/hashes/argon2.js'
 
 import { type Bytes, encode, join, Refused } from './file'
 import type { Fields } from './items'
-import { isLogin, several, toLogin } from './login'
+import { isLogin, type Line, several, toLogin } from './login'
 import { filled, hostOf, tidy, WEBSITE } from './tidy'
 
 type Field = { name?: string | null, value?: string | null, type: number, linkedId?: number | null }
@@ -17,7 +17,13 @@ type Item = {
   folderId?: string | null
   collectionIds?: string[] | null
   fields?: Field[] | null
-  login?: { username?: string | null, password?: string | null, totp?: string | null, uris?: Uri[] | null, fido2Credentials?: { credentialId: string }[] | null } | null
+  login?: {
+    username?: string | null
+    password?: string | null
+    totp?: string | null
+    uris?: Uri[] | null
+    fido2Credentials?: { credentialId: string }[] | null
+  } | null
 }
 type Group = { id: string, name: string }
 type Locked = {
@@ -34,12 +40,12 @@ type Plain = { passwordProtected?: false, encrypted?: boolean, folders?: Group[]
 
 /** What has no place in a login of ours and goes back out. `kind` is that of a card, an identity or a key, whose parts became lines. */
 type Kept = { kind?: string, type?: number, rules?: Uri[], fields?: Field[], login?: object }
-/** The id of the line for a part is this and its name. No other line begins so. */
+/** The id of such a line is this and the name of the part. No other line begins so. */
 const PART = '0 '
 
 const [LOGIN, NOTE] = [1, 2]
 const [TEXT, HIDDEN, CHECKBOX, LINKED] = [0, 1, 2, 3]
-/** The rule of an address where the login must not be filled. */
+/** The rule of an address where the login must never be filled. */
 const NEVER = 5
 
 /** Ids and dates that a new account makes anew, and the key that locked an item there. */
@@ -105,10 +111,15 @@ const fromItem = (item: Item, groups: Map<string | undefined, string>): Fields =
       notes,
       folder: groups.get(folderId ?? collectionIds?.[0]),
       favourite: favorite,
-      lines: (fields ?? []).filter(({ type }) => type !== LINKED).map(({ name, value, type }) => ({ name: name ?? '', value: value ?? '', hidden: type === HIDDEN })),
+      lines: (fields ?? [])
+        .filter(({ type }) => type !== LINKED)
+        .map(({ name, value, type }) => ({ name: name ?? '', value: value ?? '', hidden: type === HIDDEN })),
     }),
     ...Object.fromEntries(
-      Object.entries(filled(parts ?? {})).map(([part, value]) => [`line ${PART}${part}`, { name: labelOf(part), value: String(value), hidden: SECRET.includes(part) }]),
+      Object.entries(filled(parts ?? {})).map(([part, value]) => {
+        const line = { name: labelOf(part), value: String(value), hidden: SECRET.includes(part) }
+        return [`line ${PART}${part}`, line]
+      }),
     ),
     ...Object.fromEntries((fido2Credentials ?? []).map((passkey) => [`passkey ${passkey.credentialId}`, passkey])),
     ...filled({ bitwarden: kept }),
@@ -128,12 +139,14 @@ export const fromBitwarden = async (file: Plain | Locked, password: string) => {
 const toItem = (id: string, all: Fields, folderId?: string) => {
   const { kind, type, rules = [], fields = [], login: settings, ...others } = (all.bitwarden ?? {}) as Kept
   const { sites, lines, ...login } = toLogin(all)
-  const parts = Object.fromEntries(lines.filter(({ id }) => id.startsWith(PART)).map(({ id, value }) => [id.slice(PART.length), value]))
+  const isPart = ({ id }: Line) => id.startsWith(PART)
+  const parts = Object.fromEntries(lines.filter(isPart).map(({ id, value }) => [id.slice(PART.length), value]))
   // Bitwarden refuses a whole file for one key without its private half
   const isWhole = kind && !isLogin(all) && (kind !== 'sshKey' || parts.privateKey)
   const ruleOf = (address: string) => rules.find(({ uri }) => address === uri || address === `https://${uri}`)?.match ?? null
-  const addresses = lines.filter(({ name, value }) => isLogin(all) && name === WEBSITE && (!hostOf(value) || ruleOf(value) === NEVER))
-  const rest = lines.filter((line) => !addresses.includes(line) && !(isWhole && line.id.startsWith(PART)))
+  const isAddress = ({ name, value }: Line) => isLogin(all) && name === WEBSITE && (!hostOf(value) || ruleOf(value) === NEVER)
+  const uris = [...sites, ...lines.filter(isAddress).map(({ value }) => value)]
+  const rest = lines.filter((line) => !isAddress(line) && !(isWhole && isPart(line)))
   return {
     ...others,
     id,
@@ -156,7 +169,7 @@ const toItem = (id: string, all: Fields, folderId?: string) => {
           username: login.username ?? null,
           password: login.password ?? null,
           totp: login.code ?? null,
-          uris: [...sites, ...addresses.map(({ value }) => value)].map((uri) => ({ uri, match: ruleOf(uri) })),
+          uris: uris.map((uri) => ({ uri, match: ruleOf(uri) })),
           fido2Credentials: several(all, 'passkey').map(([, passkey]) => passkey),
         },
       }

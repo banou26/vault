@@ -5,7 +5,7 @@ import { type Line, type Login, toFields } from './login'
 export const filled = (fields: object): Fields =>
   Object.fromEntries(Object.entries(fields).filter(([, value]) => value && (typeof value !== 'object' || Object.keys(value).length)))
 
-/** The line for what stands among the addresses and is none, or where the login must never be filled. */
+/** The line for what stands among the addresses and is none, or is one where the login must never be filled. */
 export const WEBSITE = 'Website'
 
 /**
@@ -15,7 +15,7 @@ export const WEBSITE = 'Website'
 export const hostOf = (address: string) =>
   URL.canParse(address) ? /^[a-z][\w+.-]*:\/\/(?:[^/?#\\]*@)?(?:www\.)?([\w.:[\]\-\u0080-\uffff]+)(?:[/?#]|$)/i.exec(address)?.[1] : undefined
 
-/** `never` are addresses where the login must not be filled. */
+/** `never` are the addresses where the login must never be filled. */
 type Found = { [name in Exclude<keyof Login, 'lines'>]?: Login[name] | null } & { never?: string[], lines: Omit<Line, 'id'>[] }
 
 /** The fields of what another program wrote, where anything can be missing, `null` or empty. `new URL` takes each address. */
@@ -25,11 +25,10 @@ export const tidy = ({ name, sites, never = [], lines, ...others }: Found): Fiel
   const good = addresses.filter(hostOf)
   const bad = texts.filter((_, at) => !hostOf(addresses[at]!))
   const all = [...lines, ...[...bad, ...never].map((value) => ({ name: WEBSITE, value, hidden: false }))]
-  // by its name, so that another line that comes in later does not change it, and before the lines that a person adds
-  const idOf = (name: string, at: number) => `0${all.slice(0, at).filter((line) => line.name === name).length} ${name}`
   return toFields({
     ...filled({ name: name?.trim() || hostOf(good[0] ?? '') || others.username, ...others }),
     sites: good,
-    lines: all.map((line, at) => ({ id: idOf(line.name, at), ...line })),
+    // known by their names, so that a line that comes in later changes no other, and before those that a person adds
+    lines: all.map((line, at) => ({ id: `0${all.slice(0, at).filter(({ name }) => name === line.name).length} ${line.name}`, ...line })),
   })
 }
