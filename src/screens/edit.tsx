@@ -57,7 +57,7 @@ export const Edit = ({ id, item }: { id: string, item?: Item }) => {
   const login = tidied(after)
   const fills = fits(login)
   const save = async () => {
-    const wrong = sites.findIndex((site) => tidied({ sites: [site], lines: [] }).sites.some((address) => !URL.canParse(address)))
+    const wrong = sites.findIndex((site) => tidied({ sites: [site], lines: [] }).sites.some((address) => !hostOf(address)))
     if (wrong >= 0) {
       form.current!.querySelectorAll<HTMLInputElement>('[inputmode=url]')[wrong]!.focus()
       return 'Not a website'
