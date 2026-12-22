@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
 import preact from '@preact/preset-vite'
@@ -7,9 +8,31 @@ import { manifest } from './src/extension/manifest'
 
 const path = (name: string) => fileURLToPath(new URL(name, import.meta.url))
 
+/** What Cloudflare sends with every page, so that a preview and the tests run under the same rules. */
+const headers = () => {
+  const rules = readFileSync(path('src/site/public/_headers'), 'utf8').match(/^\/\*\n((?: .+\n)+)/m)![1]!
+  return Object.fromEntries(rules.trim().split('\n').map((rule) => rule.trim().split(/: (.*)/)))
+}
+
 const site = {
   root: path('src/site'),
-  build: { target: 'esnext', outDir: path('build/site'), emptyOutDir: true },
+  build: {
+    target: 'esnext',
+    outDir: path('build/site'),
+    emptyOutDir: true,
+    rolldownOptions: {
+      input: [path('src/site/index.html'), path('src/site/worker.ts')],
+      output: { entryFileNames: ({ name }: { name: string }) => (name === 'worker' ? 'worker.js' : 'assets/[name]-[hash].js') },
+    },
+  },
+  preview: { headers: headers() },
+}
+
+/** The popup and the extension's tab in a normal page, for the tests. */
+const screens = {
+  root: path('tests/browser/screens'),
+  resolve: { alias: { '@noble/hashes/argon2.js': path('tests/browser/screens/weak.ts') } },
+  build: { target: 'esnext', outDir: path('build/screens'), emptyOutDir: true },
 }
 
 /** Runs in a web page, where a file cannot import another one, so each of these is built on its own. */
@@ -43,9 +66,19 @@ const extension = (browser: 'chrome' | 'firefox') => ({
 export default defineConfig(({ mode }) => {
   const browser = mode === 'chrome' || mode === 'firefox' ? mode : undefined
   return {
-    ...(browser ? extension(browser) : site),
+    ...(browser ? extension(browser) : mode === 'screens' ? screens : site),
     plugins: [
       preact(),
+      !browser && {
+        name: 'files',
+        transformIndexHtml: {
+          order: 'post' as const,
+          handler: (_: string, { bundle = {} }) => {
+            const content = Object.keys(bundle).filter((name) => name.startsWith('assets/')).map((name) => `/${name}`).join(' ')
+            return [{ tag: 'meta', attrs: { name: 'files', content }, injectTo: 'head' as const }]
+          },
+        },
+      },
       browser && {
         name: 'manifest',
         applyToEnvironment: ({ name }) => name === 'client',
