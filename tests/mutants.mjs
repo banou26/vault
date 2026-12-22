@@ -106,6 +106,18 @@ const mutants = [
   ['what was saved for https is filled on http', 'site', "saved?.protocol === 'http:' && page.protocol === 'https:' &&", ''],
   ['another port is the same place', 'site', 'saved.host === page.host', 'saved.hostname === page.hostname'],
   ['another host on http is near', 'site', "page.protocol === 'https:' && sites", 'sites'],
+  ['a login goes to a website it was not saved for', '../extension/beside', "groupOf(sites, page) === 'other'", 'false'],
+  ['a frame of another website is filled', '../extension/beside', 'origin === site || isNear(origin, site)', 'origin'],
+  ['a page that never answers holds up the popup', '../extension/beside', 'Promise.race([look(tabId), late])', 'look(tabId)'],
+  ['a refusal loses its reason on the way', '../extension/bridge', 'if (error instanceof Refused) return { refused: error.why }', ''],
+  ['a computer that slept finds the vault open', '../extension/background', 'ready.then(lockIfLate).then(() => answer', 'ready.then(() => answer'],
+  ['the vault stays open when the computer locks', '../extension/background', "state !== 'locked' ||", 'state ||'],
+  ['the vault locks with the computer though nobody asked for it', '../extension/background', '|| !(await settings.read()).lockAfter', ''],
+  ['FKN is asked though nothing waits', '../extension/background', 'if (shared && unsent)', 'if (shared)'],
+  ['what waits is never sent', '../extension/background', 'if (shared && unsent)', 'if (false)'],
+  ['what the vault has is offered again', '../extension/offer', 'fields.password === now)) return', 'now === undefined)) return'],
+  ['a new password makes a second login', '../extension/offer', 'here.filter(() => !username && here.length === 1)', ''],
+  ['a choice that is taken back stays', '../extension/settings', 'value === undefined ? [name] : []', '[]'],
 ]
 
 const [suite = 'tests/unit'] = process.argv.slice(2)

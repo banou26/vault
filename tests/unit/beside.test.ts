@@ -1,0 +1,61 @@
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+
+import { beside } from '../../src/extension/beside'
+import type { Seen } from '../../src/extension/page/tab'
+import type { Fields } from '../../src/vault/items'
+
+const parts = vi.hoisted(() => ({ look: async (): Promise<Seen[]> => [], filled: [] as unknown[] }))
+vi.mock('../../src/extension/host', () => ({ background: { offer: async () => undefined } }))
+vi.mock('../../src/extension/page/tab', () => ({
+  look: () => parts.look(),
+  fill: async (...given: unknown[]) => {
+    parts.filled.push(given)
+    return ['password']
+  },
+}))
+
+const documentAt = (origin: string, documentId = 'page'): Seen => ({ tabId: 7, documentId, origin, kinds: ['username', 'password'] })
+const visit = (origin: string, ...seen: Seen[]) => {
+  vi.stubGlobal('chrome', {
+    tabs: { query: async () => [{ id: 7, url: `${origin}/login` }] },
+    publicSuffix: { getDomain: (host: string) => host.split('.').slice(-2).join('.') },
+  })
+  parts.look = async () => seen
+  return beside()
+}
+
+beforeEach(() => {
+  parts.filled = []
+  vi.stubGlobal('close', () => {})
+})
+afterEach(() => vi.useRealTimers())
+
+test('a login goes only where it was saved for, whoever asks', async () => {
+  const login = (...sites: string[]): Fields => ({ username: 'ada', password: 'secret', ...Object.fromEntries(sites.map((site) => [`site ${site}`, true])) })
+  const page = (await visit('https://shop.example', documentAt('https://shop.example')))!
+  expect(await page.fill(login('https://bank.example')), 'another website').toBe(false)
+  expect(await page.fill(login()), 'none at all').toBe(false)
+  const plain = (await visit('http://shop.example', documentAt('http://shop.example')))!
+  expect(await plain.fill(login('https://shop.example')), 'on http').toBe(false)
+  expect(parts.filled).toEqual([])
+
+  expect(await page.fill(login('https://shop.example'))).toBe(true)
+  expect(await plain.fill(login('http://shop.example'))).toBe(true)
+  const values = { username: 'ada', password: 'secret', code: undefined }
+  expect(parts.filled).toEqual(['https', 'http'].map((scheme) => [documentAt(`${scheme}://shop.example`), `${scheme}://shop.example`, values]))
+})
+
+test('a frame of another website is not looked at', async () => {
+  const page = (await visit('https://shop.example', documentAt('https://bank.example', 'one'), documentAt('https://login.shop.example', 'two')))!
+  expect(page).toMatchObject({ origin: 'https://login.shop.example', kinds: ['username', 'password'] })
+  expect(await visit('https://shop.example', documentAt('https://bank.example', 'one'))).toMatchObject({ origin: 'https://shop.example', kinds: [] })
+})
+
+test('a page that never answers does not hold up the popup, and one of the browser has nothing to fill', async () => {
+  vi.useFakeTimers()
+  const late = visit('https://shop.example')
+  parts.look = () => new Promise(() => {})
+  await vi.advanceTimersByTimeAsync(1000)
+  expect(await late).toMatchObject({ origin: 'https://shop.example', kinds: [] })
+  expect(await visit('chrome://settings')).toBeUndefined()
+})
