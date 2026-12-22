@@ -40,7 +40,8 @@ test('the first visit makes a vault', async ({ page }) => {
 
 test('the browser is asked once to keep the vault, and not before there is one', async ({ page }) => {
   await page.addInitScript(() => {
-    navigator.storage.persist = async () => {
+    // not on `navigator.storage` itself, which WebKit makes anew
+    StorageManager.prototype.persist = async () => {
       document.documentElement.dataset.asked = `${Number(document.documentElement.dataset.asked ?? 0) + 1}`
       return true
     }
