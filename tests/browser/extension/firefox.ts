@@ -19,6 +19,7 @@ const always = {
 export const openFirefox = async ({ build = 'build/firefox', prefs = {} } = {}) => {
   const profile = await mkdtemp(join(tmpdir(), 'vault-'))
   await writeFile(join(profile, 'user.js'), Object.entries({ ...always, ...prefs }).map(pref => `user_pref(${pref.map(part => JSON.stringify(part)).join(', ')});`).join('\n'))
+  // from Firefox 153 on, only a session with system access can open a page of an extension
   const browser = spawn(process.env.FIREFOX || firefox.executablePath(), ['--headless', '--no-remote', '--remote-debugging-port=0', '--profile', profile], { stdio: ['ignore', 'ignore', 'pipe'], env: { ...process.env, MOZ_REMOTE_ALLOW_SYSTEM_ACCESS: '1' } })
   const gone = new Promise<never>((_, reject) => browser.once('error', reject).once('exit', code => reject(Error(`Firefox stopped with ${code}`))))
   gone.catch(() => {})
