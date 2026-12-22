@@ -67,6 +67,7 @@ export const openFirefox = async ({ build = 'build/firefox', prefs = {} } = {}) 
   const all = (contexts: Context[]): Context[] => contexts.flatMap((one) => [one, ...all(one.children)])
   return {
     send,
+    evaluate,
     page: async (name: string) => {
       const { context } = await send('browsingContext.create', { type: 'window' })
       await send('browsingContext.navigate', { context, url: new URL(name, `moz-extension://${id}/`).href, wait: 'complete' })
