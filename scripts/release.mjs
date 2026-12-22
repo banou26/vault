@@ -5,21 +5,26 @@
 //
 // After a stop in the middle the same command goes on with the same commit, and does nothing twice.
 
-import { spawnSync } from 'node:child_process'
+import { execFile } from 'node:child_process'
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
 import { join, relative } from 'node:path'
 import { text } from 'node:stream/consumers'
 import { fileURLToPath } from 'node:url'
+import { promisify } from 'node:util'
 
 import { chrome, edge, firefox, read, until, website } from './places.mjs'
 
 const here = fileURLToPath(new URL('..', import.meta.url))
 const say = console.log
 
-const run = (folder, program, ...args) => {
-  const { status, stdout, stderr, error } = spawnSync(program, args, { cwd: folder, encoding: 'utf8', input: '' })
-  if (status !== 0) throw new Error(`${program} ${args.join(' ')}\n${error ?? stdout + stderr}`)
+/** Not `spawnSync`: while that waits, nobody here sees that a server closed its line, and the next question goes out on it. */
+const run = async (folder, program, ...args) => {
+  const running = promisify(execFile)(program, args, { cwd: folder })
+  running.child.stdin.end()
+  const { stdout } = await running.catch(({ message, stdout }) => {
+    throw new Error(`${message}\n${stdout}`)
+  })
   return stdout.trim()
 }
 
@@ -48,18 +53,18 @@ const checked = async (commit) => {
 
 /** A fresh clone, on the commit of the version: a new one on top of `main`, or the one at origin when the version was begun before. */
 const commitOf = async (version, clone) => {
-  if (run(here, 'git', 'status', '--porcelain')) throw new Error('Something here is not committed')
-  run(here, 'git', 'clone', '--quiet', '--branch', 'main', run(here, 'git', 'remote', 'get-url', 'origin'), clone)
-  const newest = run(clone, 'git', 'rev-parse', 'HEAD')
-  if (run(here, 'git', 'rev-parse', 'HEAD') !== newest) throw new Error('This is not the newest commit of main. Pull or push first')
+  if (await run(here, 'git', 'status', '--porcelain')) throw new Error('Something here is not committed')
+  await run(here, 'git', 'clone', '--quiet', '--branch', 'main', await run(here, 'git', 'remote', 'get-url', 'origin'), clone)
+  const newest = await run(clone, 'git', 'rev-parse', 'HEAD')
+  if ((await run(here, 'git', 'rev-parse', 'HEAD')) !== newest) throw new Error('This is not the newest commit of main. Pull or push first')
 
-  const isBegun = run(clone, 'git', 'tag', '--list', `v${version}`) !== ''
-  if (isBegun) run(clone, 'git', 'checkout', '--quiet', `v${version}`)
+  const isBegun = (await run(clone, 'git', 'tag', '--list', `v${version}`)) !== ''
+  if (isBegun) await run(clone, 'git', 'checkout', '--quiet', `v${version}`)
   else {
     await checked(newest)
-    run(clone, 'npm', 'version', version, '--message', 'chore: 🔖release %s')
+    await run(clone, 'npm', 'version', version, '--message', 'chore: 🔖release %s')
   }
-  return { isBegun, commit: run(clone, 'git', 'rev-parse', 'HEAD') }
+  return { isBegun, commit: await run(clone, 'git', 'rev-parse', 'HEAD') }
 }
 
 /** What may be in the builds. Anything else ends the release until it is named here. */
@@ -93,24 +98,24 @@ const inspect = (name, folder, { version, libraries, traces }) => {
 }
 
 /** Builds from the archive that Mozilla gets, so that it is sure to give the same packages, and puts all of them into build/release. */
-const packagesOf = (version, clone, tree) => {
+const packagesOf = async (version, clone, tree) => {
   const out = join(here, 'build/release')
   rmSync(out, { recursive: true, force: true })
   mkdirSync(out, { recursive: true })
   const zip = (what) => join(out, `vault-${version}-${what}.zip`)
-  run(clone, 'git', 'archive', '--output', zip('source'), 'HEAD')
-  run(here, 'unzip', '-q', zip('source'), '-d', tree)
-  run(tree, 'npm', 'ci')
-  run(tree, 'npm', 'run', 'build')
+  await run(clone, 'git', 'archive', '--output', zip('source'), 'HEAD')
+  await run(here, 'unzip', '-q', zip('source'), '-d', tree)
+  await run(tree, 'npm', 'ci')
+  await run(tree, 'npm', 'run', 'build')
 
   const libraries = Object.keys(JSON.parse(readFileSync(join(tree, 'package.json'), 'utf8')).dependencies)
   // of a source map, of a gap that the owner has to fill, and of this computer
   const traces = ['sourceMappingURL=', '[OWNER:', homedir(), clone, tree]
   for (const name of Object.keys(belongs)) inspect(name, join(tree, 'build', name), { version, libraries, traces })
-  say(run(tree, 'npx', '--yes', 'web-ext@10.10.0', 'lint', '--no-config-discovery', '--source-dir', 'build/firefox'))
+  say(await run(tree, 'npx', '--yes', 'web-ext@10.10.0', 'lint', '--no-config-discovery', '--source-dir', 'build/firefox'))
 
   cpSync(join(tree, 'build/site'), join(out, 'site'), { recursive: true })
-  for (const browser of ['chrome', 'firefox']) run(join(tree, 'build', browser), 'zip', '-qrXD', zip(browser), '.')
+  for (const browser of ['chrome', 'firefox']) await run(join(tree, 'build', browser), 'zip', '-qrXD', zip(browser), '.')
   return {
     site: join(out, 'site'),
     files: filesIn(join(out, 'site')),
@@ -135,7 +140,7 @@ const release = async (version, isTry, keys, work) => {
   const clone = join(work, 'clone')
   const { isBegun, commit } = await commitOf(version, clone)
   say(`Building ${version} from ${commit}`)
-  const it = { version, commit, ...packagesOf(version, clone, join(work, 'tree')) }
+  const it = { version, commit, ...(await packagesOf(version, clone, join(work, 'tree'))) }
   const places = [
     { name: 'Website', files: [it.site], at: 'https://dash.cloudflare.com', ...(keys.cloudflare && website(it, keys.cloudflare)) },
     { name: 'Chrome', files: [it.chrome], at: 'https://chrome.google.com/webstore/devconsole', ...(keys.chrome && chrome(it, keys.chrome)) },
@@ -147,8 +152,8 @@ const release = async (version, isTry, keys, work) => {
   if (isTry) return places.forEach((place) => say(`${place.name}: ${goes(place)}`))
 
   if (!isBegun) {
-    run(clone, 'git', 'push', '--quiet', '--atomic', 'origin', 'main', `v${version}`)
-    run(here, 'git', 'pull', '--quiet', '--ff-only', 'origin', 'main')
+    await run(clone, 'git', 'push', '--quiet', '--atomic', 'origin', 'main', `v${version}`)
+    await run(here, 'git', 'pull', '--quiet', '--ff-only', 'origin', 'main')
   }
   await checked(commit)
   try {

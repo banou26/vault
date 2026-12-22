@@ -225,8 +225,10 @@ export const serve = async (world: World, keys: Keys, meet: Meet, kill: () => vo
     const answer = await meet(`${request.method} ${url}`, async () => hosts[url.host]!(asked, world, keys), kill)
     if (answer === 'lost') return void request.socket.destroy()
     const { status = 200, headers = {}, body: said } = answer
-    response.writeHead(status, headers).end(said instanceof Buffer ? said : JSON.stringify(said ?? null))
+    response.writeHead(status, { connection: 'keep-alive', ...headers }).end(said instanceof Buffer ? said : JSON.stringify(said ?? null))
   })
+  // closes a silent line without a word, as every server does sooner or later: a build takes longer than that
+  server.keepAliveTimeout = 100
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
   return {
     address: `http://127.0.0.1:${(server.address() as AddressInfo).port}`,
