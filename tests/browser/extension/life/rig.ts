@@ -17,6 +17,8 @@ type Evaluate = (expression: string) => Promise<any>
 /** A page in a tab, with a real mouse and real keys. */
 type Tab = { evaluate: Evaluate, go: (url: string) => Promise<unknown>, press: (x: number, y: number) => Promise<unknown>, type: (text: string) => Promise<unknown> }
 type Browser = {
+  /** How the addresses of the extension's own pages begin. */
+  home: string
   /** Every document that is open, in tabs and in frames. */
   documents: () => Promise<{ url: string, evaluate: Evaluate }[]>
   /** The tab whose address begins like that, once it is there. */
@@ -60,6 +62,7 @@ const chromium = async (isAllowed: boolean): Promise<Browser> => {
   // or Chromium switches the extension off when it starts again, since it is not from its store
   await change('await developerPrivate.updateProfileConfiguration({ inDeveloperMode: true })')
   return {
+    home: 'chrome-extension://',
     documents,
     find: async (url) => {
       await expect.poll(() => context.pages().some((page) => page.url().startsWith(url))).toBe(true)
@@ -81,7 +84,6 @@ const chromium = async (isAllowed: boolean): Promise<Browser> => {
   }
 }
 
-const OWN = 'moz-extension://'
 const EXTENSION = 'WebExtensionPolicy.getByID("vault@fkn.app")'
 const firefox = async (isAllowed: boolean): Promise<Browser> => {
   const build = 'build/life-firefox'
@@ -102,13 +104,10 @@ const firefox = async (isAllowed: boolean): Promise<Browser> => {
   await send('webExtension.install', { extensionData: { type: 'path', path: resolve(build) } })
 
   type Context = { context: string, url: string }
-  const search = async (url: string) => {
-    const found = ((await send('browsingContext.getTree')).contexts as Context[]).findLast((tab) => tab.url.startsWith(url))
-    // a tab of the start before can still be there, and nothing works in it
-    const isAlive = found && (url !== OWN || (await evaluateIn(found.context, 'chrome.runtime.getPlatformInfo().then(() => true)').catch(() => false)))
-    return isAlive ? found.context : undefined
-  }
+  const search = async (url: string) => ((await send('browsingContext.getTree')).contexts as Context[]).findLast((tab) => tab.url.startsWith(url))?.context
   return {
+    // another one than before the second install, so a tab that was left from there is not taken for a new one
+    home: await inWindow(`${EXTENSION}.getURL('')`),
     documents,
     find: async (url) => {
       await expect.poll(() => search(url)).toBeTruthy()
@@ -190,7 +189,7 @@ const start = async (name: 'chrome' | 'firefox', isAllowed: boolean) => {
     await browser.close()
     stop()
   }
-  const findOwn = () => browser.find(name === 'chrome' ? 'chrome-extension://' : OWN)
+  const findOwn = () => browser.find(browser.home)
   // the tab that opens by itself after installing
   let own = await findOwn().catch(async (error) => {
     await close()
@@ -225,6 +224,7 @@ const start = async (name: 'chrome' | 'firefox', isAllowed: boolean) => {
     /** The extension starts again, as it does for an update. Its tabs are gone then, so it opens another one. */
     restart: async () => {
       await inside('chrome.runtime.reload()').catch(() => {})
+      await expect.poll(() => inside('true').catch(() => false)).toBe(false)
       await browser.openOwn()
       own = await findOwn()
     },
