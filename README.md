@@ -28,7 +28,7 @@ To try the extension, run `npm run build`. In Chrome, open `chrome://extensions`
 
 [The vault file](./docs/format.md) is described for other programs.
 
-Nothing here is published by a push.
+Nothing here is published by a push. [One command](./docs/release.md) releases a version.
 
 ## License
 

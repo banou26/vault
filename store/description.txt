@@ -1,0 +1,22 @@
+Vault keeps your logins in one locked file on your device. Your main password opens it, and nothing else does.
+
+What it does
+- Fills in the username, the password and the one-time code when you press.
+- Shows the logins of the site you are on, and finds the others as you type.
+- Offers to save a login when you sign in, and the new password when you change one.
+- Makes new passwords.
+- Takes in the exports of browsers and of other password managers, and writes an export that they can read.
+
+Where your logins are
+- On your device, in the locked file. That works with no network and with no account.
+- On your other devices too, if you sign in to FKN (https://fkn.app). The locked file then travels through your account there. FKN cannot open it.
+- The same vault is also a website: https://vault.fkn.app
+
+Good to know
+- Nobody can reset the main password. Without it the vault stays locked.
+- Vault looks for login fields on the pages you visit, to fill them in and to offer to save what you typed. It keeps no list of the pages, and what you save goes only into the locked file.
+- When you set it up, Vault asks to turn off the browser's own password saving, so that only one of them offers to save. You can leave that out.
+- It has no ads and no analytics.
+
+The code of Vault is public: https://github.com/banou26/vault
+Privacy: https://vault.fkn.app/privacy/
