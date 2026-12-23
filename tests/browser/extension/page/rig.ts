@@ -45,7 +45,7 @@ const chromium = async (extension: string) => {
   return { inside: (expression: string): Promise<any> => inside.evaluate(wrap(expression)), tab, sleep, close }
 }
 
-const KEYS: Record<string, string> = { Enter: '\uE007', Tab: '\uE004', Backspace: '\uE003', Shift: '\uE008' }
+const KEYS: Record<string, string> = { Enter: '\uE007', Tab: '\uE004', Backspace: '\uE003' }
 
 const firefox = async (extension: string) => {
   const { send, evaluate, page, close } = await openFirefox(extension)
@@ -67,10 +67,7 @@ const firefox = async (extension: string) => {
     go: (url) => send('browsingContext.navigate', { context, url, wait: 'interactive' }),
     press: (x, y) => press(x, y),
     touch: (x, y) => press(x, y, 'touch'),
-    key: (key) => {
-      const keys = key.split('+').map((name) => KEYS[name] ?? name)
-      return act('key', [...keys.map((value) => ({ type: 'keyDown', value })), ...keys.toReversed().map((value) => ({ type: 'keyUp', value }))])
-    },
+    key: (key) => act('key', ['keyDown', 'keyUp'].map((type) => ({ type, value: KEYS[key] ?? key }))),
     forceColours: (on) => evaluate(window, `Services.prefs.setIntPref('browser.display.document_color_use', ${on ? 2 : 0})`),
   }
   return { inside: inside.evaluate, tab, sleep, close }

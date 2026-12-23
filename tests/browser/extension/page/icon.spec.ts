@@ -117,7 +117,7 @@ inBoth((rig) => {
     </script>`)
     await page.press('input')
     await isIn(page, 'input')
-    await page.key('Shift+Tab')
+    await page.key('Tab')
     await wait()
     expect(await page.evaluate('[...new Set(heard)]')).toEqual(['input'])
   })
@@ -210,8 +210,9 @@ inBoth((rig) => {
     const page = rig()
     const hidden = '<div style="visibility: hidden"><input type="password"></div>'
     const others = `<form><input name="q"></form><form><input type="email"><button>Subscribe</button>${hidden}</form>`
-    await page.open(`${'<input maxlength="1" style="width: 40px">'.repeat(6)}${others}<form><input name="user"><input type="password"></form>`)
-    for (const selector of ['input', '[name=q]', '[type=email]']) {
+    const news = '<input type="email" name="news">'
+    await page.open(`${'<input maxlength="1" style="width: 40px">'.repeat(6)}${others}${news}<form><input name="user"><input type="password"></form>`)
+    for (const selector of ['input', '[name=q]', '[type=email]', '[name=news]']) {
       await page.press(selector)
       await wait()
       expect(await page.evaluate('!icon()'), selector).toBe(true)
