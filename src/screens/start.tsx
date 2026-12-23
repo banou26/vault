@@ -124,10 +124,13 @@ export const Open = () => {
   )
 }
 
-const lossOf = ({ shared, unsent, last }: Status) =>
-  !shared || ['empty', 'other', 'damaged'].includes(last?.state ?? '') ? 'The vault is only on this device. It will be gone.'
-    : unsent ? 'The last changes are only on this device. They will be gone.'
-    : 'The vault stays at FKN.'
+const lossOf = ({ shared, unsent, last }: Status) => {
+  const state = last?.state ?? 'silent'
+  if (!shared || ['empty', 'other', 'damaged'].includes(state)) return 'The vault is only on this device. It will be gone.'
+  // the copy at FKN may be gone by now, with the account or for another vault
+  if (['signed out', 'shut', 'silent'].includes(state)) return `${WORDS[state]}. This may be the only copy.`
+  return unsent ? 'The last changes are only on this device. They will be gone.' : 'The vault stays at FKN.'
+}
 
 /** Sends what waits here first, so that it says what is really lost. `next` is the place to go on from. */
 export const Remove = ({ text, next = '', close }: { text?: string, next?: string, close: () => void }) => {

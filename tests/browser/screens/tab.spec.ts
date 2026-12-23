@@ -437,6 +437,16 @@ test('a new device opens the vault of the account', async ({ page }) => {
   expect(await writes(page)).toBe(0)
 })
 
+test('a locked device says that its last changes are lost, when it cannot send them', async ({ page }) => {
+  await share(page)
+  await fknIs(page, 'silent')
+  await page.evaluate(() => standIn.vault.set('shop', { username: 'ada@work.example' }))
+  await changeElsewhere(page)
+  await fknIs(page)
+  await press(page, 'Remove from this device')
+  await expect(page.getByRole('dialog')).toContainText('The last changes are only on this device. They will be gone.')
+})
+
 test('it sends what waits before it says what is lost', async ({ page }) => {
   await share(page)
   await page.evaluate(async () => {
@@ -445,9 +455,12 @@ test('it sends what waits before it says what is lost', async ({ page }) => {
     standIn.tell()
   })
   await press(page, 'Settings')
-  await press(page, 'Remove from this device')
-  await expect(page.getByRole('dialog')).toContainText('The last changes are only on this device. They will be gone.')
-  await press(page, 'Cancel')
+  for (const [why, words] of [['silent', 'FKN was not reached'], ['shut', 'FKN is locked'], ['signed out', 'Signed out of FKN']] as const) {
+    await fknIs(page, why)
+    await press(page, 'Remove from this device')
+    await expect(page.getByRole('dialog'), 'nobody knows what is there').toContainText(`${words}. This may be the only copy.`)
+    await press(page, 'Cancel')
+  }
   await fknIs(page)
   await hold(page)
   await press(page, 'Remove from this device')
