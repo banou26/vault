@@ -184,6 +184,19 @@ test('a password that the website did not take is not offered, but a new one alw
   expect(await offered(kinds)).toMatchObject({ password: 'another' })
 })
 
+test('what is typed goes with its tab, whichever call is the first to hear that it is gone', async () => {
+  const { alarms, type, waits } = browser
+  const isGone = () => Promise.reject(new Error('Invalid tab ID: 7'))
+  const { tabs } = chrome
+  for (const parts of [{ tabs: { get: isGone } }, { tabs, action: { setBadgeText: isGone } }]) {
+    Object.assign(chrome, parts)
+    alarms.delete('typed 7')
+    type(SIGN_IN)
+    await expect.poll(() => alarms.has('typed 7')).toBe(true)
+    await expect.poll(waits).toBeUndefined()
+  }
+})
+
 test('nothing that is typed waits for a vault that nobody made', async () => {
   const { storage, ask, type } = browser
   await ask('forget')

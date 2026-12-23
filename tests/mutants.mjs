@@ -125,6 +125,7 @@ const mutants = [
   ['what is typed waits though there is no vault', '../extension/offer', '|| !(await vault.status()).vault', ''],
   ['a sign-in without an address is offered', '../extension/background', "&& origin?.startsWith('http')", ''],
   ['what is typed waits for good', '../extension/background', "else if (name !== 'sync') await chrome.storage.session.remove(name)", "else if (name !== 'sync') void name"],
+  ['what is typed stays after its tab', '../extension/offer', 'if (!tab) return drop(tabId)', 'if (!tab) return'],
   ['what the vault has is offered again', '../extension/offer', 'fields.password === now)) return', 'now === undefined)) return'],
   ['a new password makes a second login', '../extension/offer', 'meant.filter(() => newPassword && !username && meant.length === 1),', ''],
   ['another service of the same company gets the password', '../extension/offer', "groupOf(toLogin(fields).sites, page) === 'here'", 'groupOf'],
