@@ -12,8 +12,9 @@ const path = 'vault'
 const reasons: [Unreached['why'], RegExp][] = [
   ['signed out', /storage: not connected|Not signed in/],
   ['shut', /storage locked|This account has no encryption keys/],
+  ['silent', /storage: (api unreachable|read failed|write failed|the )|storage query failed|Unexpected error|FKN: the |Superseded key|Upload not found/],
   // a transfer that breaks off is a TypeError in every browser, and each has other words for it
-  ['silent', /^TypeError|storage: (api unreachable|read failed|write failed|the )|storage query failed|Unexpected error|FKN: the |Superseded key|Upload not found/],
+  ['silent', /^TypeError/],
 ]
 
 /** Half a minute lets a slow line send a vault, and Chrome gives the extension's page one minute for all of its calls. */
