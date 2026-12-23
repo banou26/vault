@@ -95,6 +95,8 @@ const inspect = (name, folder, { version, libraries, traces }) => {
   const missing = libraries.find((library) => !licenses.includes(`## ${library} - `))
   if (missing) throw new Error(`${name} holds no license of ${missing}`)
   if (name !== 'site' && JSON.parse(files['manifest.json']).version !== version) throw new Error(`${name}/manifest.json is not of ${version}`)
+  // without it Cloudflare may change a page on the way: it hides mail addresses, and can add scripts
+  if (name === 'site' && !files._headers?.includes('no-transform')) throw new Error('site/_headers has to say no-transform')
 }
 
 /** Builds from the archive that Mozilla gets, so that it is sure to give the same packages, and puts all of them into build/release. */
