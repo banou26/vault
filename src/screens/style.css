@@ -53,7 +53,8 @@ h1:focus { outline: none }
 @media (min-width: 40rem) and (min-height: 32rem) {
   .app { height: min(100dvh - 4rem, 48rem); margin-top: 2rem; border: 1px solid var(--line); border-radius: 12px; overflow: clip }
 }
-.popup { width: 360px; height: 560px }
+/* larger with larger text, and no browser gives it more than 600 px of height */
+.popup { width: 22.5rem; height: min(35rem, 600px) }
 
 header, footer { display: flex; flex: none; align-items: center; overflow: hidden }
 /* where a scrollbar takes room, the bars above and below leave it free, too */
