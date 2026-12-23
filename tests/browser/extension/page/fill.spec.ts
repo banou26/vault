@@ -101,7 +101,7 @@ inBoth((rig) => {
     expect(await inputs(page, 'app.shop.example')).toEqual(['', ''])
 
     await page.open(frame('bank.example') + form)
-    await expect.poll(() => inputs(page, 'bank.example')).toEqual(['', ''])
+    await expect(async () => expect(await inputs(page, 'bank.example')).toEqual(['', ''])).toPass()
     expect((await page.look()).map(({ origin }) => origin), 'the page itself when it has a form').toEqual([origin])
   })
 
