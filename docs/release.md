@@ -20,10 +20,18 @@ builds and checks everything, and says what would go where. This publishes it, w
 2. It makes the commit `release 0.1.0`, builds from the archive that Mozilla gets, and looks through the packages.
 3. It pushes the commit with the tag `v0.1.0`, and waits until GitHub has checked it.
 4. It hands everything over, and then publishes: the website, Chrome, and at the end Firefox.
-5. It says what is where now. What is left to do **by hand** stands there with its file and its page: Edge each time, and any place without a key.
+5. It says what is where now, and which file has to go to which page **by hand**: to Edge each time, and to any place without a key.
 
-**It stopped?** Start the same command again, after a `git pull` if it asks for that. It goes on with the same commit and does nothing twice. If
-GitHub's check was only cancelled, run that again first.
+**Edge:** open Vault in its dashboard, change the package and press **Publish**. That works too while it still looks at the version before.
+
+**A new format of the vault file** takes two releases. The first only reads it. The second writes it, once the first is out everywhere, stores
+included.
+
+**It stopped?** Start the same command again, after a `git pull` if it asks for that. It goes on with the commit that it made, and does nothing
+twice. If GitHub's check was only cancelled, run that again first.
+
+**That commit is at fault,** because its check is red or a store refuses the package? Repair it on `main` and release the next number. The one that
+was begun stays as it is.
 
 **Chrome still looks at the version before?** It then stops the release before anything is published: press **Cancel review** in its dashboard, or
 wait.
@@ -42,11 +50,10 @@ For the owner. Vault gets its own account at each store: GitHub holds keys of FK
 
 **Website**
 
-1. An agent runs the command with `--try`. The website is then in `build/release/site`.
-2. [Cloudflare](https://dash.cloudflare.com) > **Workers & Pages** > **Create application** > **Get started** > **Drag and drop your files**. Name
-   it `vault`, drop the folder there, **Deploy site**.
-3. In that project: **Custom domains** > **Set up a custom domain** > `vault.fkn.app`.
-4. **Account API tokens** > **Create token**, a custom one with **Cloudflare Pages: Edit**. It opens every Pages project of the account.
+1. [Cloudflare](https://dash.cloudflare.com) > **Workers & Pages** > **Create application** > **Get started** > **Drag and drop your files**. Name
+   it `vault`, drop the folder `src/site/public/carry` there, which is an empty page, **Deploy site**. The first release takes its place.
+2. In that project: **Custom domains** > **Set up a custom domain** > `vault.fkn.app`.
+3. **Account API tokens** > **Create token**, a custom one with **Cloudflare Pages: Edit**. It opens every Pages project of the account.
 
 **Mozilla**
 
@@ -55,7 +62,7 @@ For the owner. Vault gets its own account at each store: GitHub holds keys of FK
 
 **Chrome**
 
-1. A Google account, with two-step sign-in.
+1. A plain Google account, with two-step sign-in. One of a company often may not make the key below.
 2. [The dashboard](https://chrome.google.com/webstore/devconsole): agree, and pay the fee, once.
 3. **Account**: the publisher's name, an address, and whether you are a trader. A trader's name, address and telephone number are shown to
    everybody.
@@ -63,7 +70,7 @@ For the owner. Vault gets its own account at each store: GitHub holds keys of FK
 **Edge**
 
 1. [Partner Center](https://partner.microsoft.com/dashboard/microsoftedge): sign in and join the Microsoft Edge program, for free. A person is let in
-   quickly, a company after days or weeks. It cannot be changed later.
+   quickly, a company after days or weeks. One cannot become the other later.
 
 ## The first version at Chrome and Edge
 
@@ -96,13 +103,20 @@ One JSON, without the parts that there is no key for:
 The command never writes or prints it. Whatever prints it can stand before the `|`.
 
 **With a YubiKey:** [age](https://age-encryption.org) keeps the JSON locked in a file, and
-[its plugin](https://github.com/str4d/age-plugin-yubikey) makes a key for it that never leaves the YubiKey. Once:
+[its plugin](https://github.com/str4d/age-plugin-yubikey) makes a key for it that never leaves the YubiKey. Once, with the JSON copied:
 
 ```sh
-age-plugin-yubikey --generate --pin-policy never --touch-policy always > yubikey.txt
-pbpaste | age -e -i yubikey.txt -o keys.age    # the copied JSON (Linux: wl-paste). A terminal does not take Google's long line
+mkdir -p ~/.config/vault
+age-plugin-yubikey --generate --pin-policy never --touch-policy always > ~/.config/vault/yubikey.txt
+pbpaste | age -e -i ~/.config/vault/yubikey.txt -o ~/.config/vault/keys.age    # Linux: wl-paste. A terminal does not take Google's long line
 ```
 
-A release is then `age -d -i yubikey.txt keys.age | node scripts/release.mjs 0.1.0`. It waits for a touch, so an agent can start it but not go on
-alone. To be asked for a PIN too, leave out `--pin-policy never`: then it has to be started in a terminal, where age asks. `yubikey.txt` is no
-secret. Lock the file for a second YubiKey too, with its own `-i`, or make new keys at each store when the first one is lost.
+Then delete the file from Google and any other copy of the JSON, and copy something else. A release is now
+
+```sh
+age -d -i ~/.config/vault/yubikey.txt ~/.config/vault/keys.age | node scripts/release.mjs 0.1.0
+```
+
+It waits for a touch, so an agent can start it but not go on alone. To be asked for a PIN too, leave out `--pin-policy never`: then it has to be
+started in a terminal, where age asks. `yubikey.txt` is no secret. Lock the file for a second YubiKey too, with its own `-i`, or make new keys at each
+store when the first one is lost.
