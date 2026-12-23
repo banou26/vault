@@ -65,19 +65,19 @@ inBoth((rig, name) => {
     await expect.poll(page.values).toEqual(['ada', 'secret'])
   })
 
-  if (name === 'chrome') test('it stays where somebody went while it asked, and opens the vault though its background was stopped', async () => {
+  if (name === 'chrome') test('the tab that asks has nothing but the name, and leaves alone who went elsewhere', async () => {
     const { ask, documents, popup, sleep, touch, visit } = rig()
     await begin(rig())
     await touch('late')
     const tab = async () => (await documents()).find(({ url }) => url.includes('tab.html?'))
+    const text = async (): Promise<string> => (await tab())?.evaluate('document.body.innerText')
     const start = async () => {
       await popup.open()
       await expect.poll(popup.text).toContain('Use a passkey')
       await popup.press('Use a passkey')
-      await expect.poll(async () => (await tab())?.evaluate(`document.body.innerText`)).toContain('Use a passkey')
+      await expect.poll(text).toBe('Vault')
     }
     const answer = async () => (await tab())!.evaluate(`void dispatchEvent(new Event('touch'))`)
-    const question = async () => (await ask('status')).value.passkey.question
 
     await start()
     const elsewhere = await visit('<h1>News</h1>')
@@ -85,18 +85,6 @@ inBoth((rig, name) => {
     await answer()
     await expect.poll(tab).toBeUndefined()
     expect([(await ask('status')).value.open, await inFront(rig()), await popup.isOpen()]).toEqual([true, elsewhere.id, false])
-
-    // the same, but they typed the main password there and went on
-    await ask('lock')
-    await start()
-    await ask('unlock', PASSWORD)
-    await expect.poll(async () => (await tab())!.evaluate(`document.body.innerText`)).toContain('ada')
-    await (await tab())!.evaluate(`document.querySelector('[aria-label=Settings]').click()`)
-    const before = await question()
-    await answer()
-    await expect.poll(question).not.toEqual(before)
-    await new Promise((done) => setTimeout(done, 1000))
-    expect((await tab())?.url).toMatch(/#settings$/)
   })
 })
 
