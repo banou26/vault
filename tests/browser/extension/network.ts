@@ -6,12 +6,12 @@ import { type AddressInfo, connect } from 'node:net'
 
 const site = 'build/site'
 
-/** What `_headers` says about a path, read as Cloudflare Pages reads it. */
+/** What `_headers` says about a path, read as Cloudflare Pages reads it. Every rule there ends in a star. */
 const headersOf = (path: string) =>
   readFileSync(`${site}/_headers`, 'utf8')
     .split(/\n(?=\S)/)
     .map((rule) => rule.split('\n'))
-    .filter(([pattern]) => (pattern!.endsWith('*') ? path.startsWith(pattern!.slice(0, -1)) : path === pattern))
+    .filter(([pattern]) => path.startsWith(pattern!.slice(0, -1)))
     .flatMap(([, ...lines]) => lines.filter(Boolean).flatMap((line) => line.trim().split(/: (.*)/).slice(0, 2)))
 
 /** A key and its certificate, which nobody else has signed. */
