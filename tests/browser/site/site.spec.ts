@@ -165,11 +165,21 @@ test('it locks after the chosen time, and says at once when a password is wrong'
   await expect(field(page, 'Main password')).toBeFocused()
   await unlock(page)
   await expect(names(page)).toHaveText(['Shop'])
+})
 
-  // a computer that slept: no timer has run yet when somebody touches it
-  await page.clock.setSystemTime(Date.now() + 5 * 3_600_000)
-  await page.mouse.move(100, 100)
-  await expect(field(page, 'Main password')).toBeVisible()
+test('after a sleep it locks as soon as somebody is there', async ({ page }) => {
+  // no timer has run yet by then
+  await page.addInitScript(() => Object.assign(globalThis, { setInterval: () => 0 }))
+  await begin(page)
+  await press(page, 'Settings')
+  await page.getByRole('combobox', { name: 'Lock after' }).selectOption('15 minutes')
+  const shows = () => page.evaluate(() => void document.dispatchEvent(new Event('visibilitychange')))
+  for (const [hours, wake] of [[5, () => page.mouse.move(100, 100)], [10, shows]] as const) {
+    await page.clock.setSystemTime(Date.now() + hours * 3_600_000)
+    await expect(title(page)).toHaveText('Settings')
+    await wake()
+    await unlock(page)
+  }
 })
 
 test('a deleted login comes back, and an erased one does not', async ({ page }) => {

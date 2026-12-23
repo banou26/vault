@@ -30,9 +30,10 @@ const site = {
   preview: { headers: headers() },
 }
 
-/** The popup and the extension's tab in a normal page, for the tests. */
+/** The popup, the extension's tab and the website in a normal page, for the tests, with a stand-in of FKN. */
 const screens = {
   root: path('tests/browser/screens'),
+  resolve: { alias: { './fkn': path('tests/browser/screens/fkn.ts') } },
   build: { target: 'esnext', outDir: path('build/screens'), emptyOutDir: true },
 }
 

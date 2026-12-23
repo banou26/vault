@@ -444,6 +444,23 @@ test('a coloured letter stands where the typed one is', async ({ page }) => {
   }
 })
 
+test('every row comes into sight, and what begins like the search is the first', async ({ page }) => {
+  const many = Object.fromEntries(Array.from({ length: 250 }, (_, at) => [`many ${at}`, { name: `Login ${at}`, password: 'made up' }]))
+  await stand(page, '/?tab', { ...LOGINS, ...many })
+  await expect(async () => {
+    await page.locator('main').evaluate((main) => main.scrollTo(0, main.scrollHeight))
+    await expect(names(page).last()).toHaveText('Wi-Fi', { timeout: 200 })
+    await expect(names(page).last()).toBeInViewport({ timeout: 200 })
+  }).toPass()
+  await expect(names(page)).toHaveCount(264)
+  await names(page).last().click()
+  await expect(title(page)).toHaveText('Wi-Fi')
+  await page.goBack()
+  await expect(names(page).last(), 'the list is where it was').toBeInViewport()
+  await search(page).fill('mail')
+  await expect(names(page)).toHaveText(['Mail', 'Electricity', 'Trains'])
+})
+
 test('the choices of this browser stay', async ({ page }) => {
   await stand(page, '/?tab#settings')
   await page.getByRole('switch', { name: 'Offer to save' }).uncheck()
