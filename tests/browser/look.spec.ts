@@ -35,6 +35,7 @@ const walk = (format: string, name: string, way: (page: Page, look: (screen: str
       page.on('console', (message) => message.type() === 'error' && said.push(message.text()))
       page.on('pageerror', (error) => said.push(String(error)))
       await way(page, async (screen) => {
+        await expect(page.locator('.app')).toBeVisible()
         await page.screenshot({ path: `test-results/pictures/${format}-${screen}-${colorScheme}.png` })
         await page.evaluate(axe.source)
         const { violations } = await page.evaluate(() => axe.run())

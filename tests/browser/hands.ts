@@ -39,12 +39,16 @@ export const begin = async (page: Page, address = '/') => {
 
 /** The extension's popup or tab with a vault in it, by the stand-in in screens/. */
 export const stand = async (page: Page, address: string, logins = LOGINS) => {
+  // it opens the vault only after the page is loaded, and shows nothing before
+  const shown = () => expect(page.locator('.app')).toBeVisible()
   await page.goto(address)
+  await shown()
   await page.evaluate(async ({ password, logins }) => {
     await standIn.vault.create(password)
     await standIn.vault.add(logins)
   }, { password: PASSWORD, logins })
   await page.reload()
+  await shown()
 }
 
 /** The disk changes one byte of what it keeps. */

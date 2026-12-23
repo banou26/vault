@@ -108,6 +108,7 @@ test('another vault is looked at before both are put together', async ({ page })
   await search(page).fill('t')
   await expect(names(page).filter({ hasText: /Tax|Trains/ })).toHaveText(['Tax office', 'Trains'])
   await page.reload()
+  await expect(search(page)).toBeVisible()
   await page.evaluate(() => {
     standIn.vault.lock()
     standIn.tell()
