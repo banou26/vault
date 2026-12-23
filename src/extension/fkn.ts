@@ -70,8 +70,9 @@ const openHidden = async () => {
       await loaded
       return (await browser.scripting.executeScript({ target: { tabId }, world: 'MAIN', func: (asked: Asked) => carry(asked), args: [asked] }))[0]!.result!
     },
-    // a tab whose address we may not read, for want of a permission that the person took back, would not be found again
-    close: async () => ((await browser.tabs.get(tabId)).url ? browser.tabs.discard(tabId) : browser.tabs.remove(tabId)),
+    // without the permission, which a person can take back, we may not read its address, and would not find it again. Firefox (162) keeps that from us
+    // for a moment, too, while it says that nobody answered
+    close: async () => ((await browser.permissions.contains({ origins: [page] })) ? browser.tabs.discard(tabId) : browser.tabs.remove(tabId)),
   }
 }
 
