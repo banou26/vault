@@ -25,6 +25,9 @@ builds and checks everything, and says what would go where. This publishes it, w
 **It stopped?** Start the same command again, after a `git pull` if it asks for that. It goes on with the same commit and does nothing twice. If
 GitHub's check was only cancelled, run that again first.
 
+**Chrome or Edge still looks at the version before?** Chrome then stops the release before anything is published: press **Cancel review** in its
+dashboard, or wait. Edge says so in its line: start the command again later.
+
 **The version is bad?** Release a better one. Until then the website can go back (Cloudflare: **Deployments**, **Rollback to this deployment**).
 Chrome and Mozilla have a **Rollback** that publishes the version before under a new number, and the next release needs a higher one.
 
@@ -96,8 +99,13 @@ One JSON, without the parts that there is no key for:
 The command never writes or prints it. Whatever prints it can stand before the `|`.
 
 **With a YubiKey:** [age](https://age-encryption.org) keeps the JSON locked in a file, and
-[its plugin](https://github.com/str4d/age-plugin-yubikey) has the key for it made inside the YubiKey, which never gives it out.
-`age-plugin-yubikey --generate --touch-policy always > yubikey.txt` does that once and shows the public name, `age1...`. Then
-`age -r age1... -o keys.age` locks what is pasted into it. A release is `age -d -i yubikey.txt keys.age | node scripts/release.mjs 0.1.0`, and it waits
-for the PIN and a touch, so an agent can start it but not go on alone. `yubikey.txt` is no secret. Lock the file for a second YubiKey too, or make
-new keys at each store when the first one is lost.
+[its plugin](https://github.com/str4d/age-plugin-yubikey) makes a key for it that never leaves the YubiKey. Once:
+
+```sh
+age-plugin-yubikey --generate --pin-policy never --touch-policy always > yubikey.txt
+pbpaste | age -e -i yubikey.txt -o keys.age    # the copied JSON (Linux: wl-paste). A terminal does not take Google's long line
+```
+
+A release is then `age -d -i yubikey.txt keys.age | node scripts/release.mjs 0.1.0`. It waits for a touch, so an agent can start it but not go on
+alone. To be asked for a PIN too, leave out `--pin-policy never`: then it has to be started in a terminal, where age asks. `yubikey.txt` is no
+secret. Lock the file for a second YubiKey too, with its own `-i`, or make new keys at each store when the first one is lost.
