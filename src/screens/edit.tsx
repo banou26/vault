@@ -28,6 +28,8 @@ export const Edit = ({ id, item }: { id: string, item?: Item }) => {
     const start = item?.login ?? { name: page && hostOf(page.origin), password: newPassword(), sites: [page?.origin ?? ''], lines: [] }
     return draft.find((one) => one.id === id) ?? { id, before: start, after: start }
   })
+  /** From before the edit, also once that is saved: a page can ask for the old password and the new one. */
+  const [old] = useState(item?.login.password ?? '')
   const [makes, setMakes] = useState(!item)
   const [signs, setSigns] = useState(true)
   // fields that come later get the keyboard
@@ -73,7 +75,7 @@ export const Edit = ({ id, item }: { id: string, item?: Item }) => {
     await keep(id)
     await refresh()
     if (fills) {
-      if (await fill(id, login, toFields(login), item?.login.password ?? '')) return
+      if (await fill(id, login, toFields(login), old)) return
       show({ id, before: login, after })
       return 'Not filled'
     }

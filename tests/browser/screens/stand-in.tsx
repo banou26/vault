@@ -26,8 +26,8 @@ const page: Page = {
   origin,
   kinds: (asked.get('kinds') ?? 'username password').split(' ').filter(Boolean) as Page['kinds'],
   isNear: (address) => owner(address) === owner(origin),
-  fill: async (fields) => {
-    standIn.calls.push(['fill', fields])
+  fill: async (...given) => {
+    standIn.calls.push(['fill', ...given])
     return standIn.fills
   },
   decline: async (never) => void standIn.calls.push(['decline', never]),

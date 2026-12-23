@@ -72,12 +72,14 @@ test('a page that is gone is not filled, and the popup says so', async ({ page }
   await expect(page.getByRole('alert')).toHaveText('Not filled')
   await expect(page.getByRole('alert'), 'also below a long note').toBeInViewport()
   await press(page, 'Edit')
-  await fill(page, 'Username', 'fern')
+  await fill(page, 'Password', 'second')
   await press(page, 'Save and fill')
   await expect(page.getByRole('alert')).toHaveText('Not filled')
-  await fill(page, 'Username', 'ada')
+  await fill(page, 'Username', 'fern')
   await press(page, 'Save and fill')
-  await expect.poll(async () => (await kept(page)).shop, 'what is changed after that counts too').toMatchObject({ username: 'ada' })
+  await expect.poll(async () => (await kept(page)).shop, 'what is changed after that counts too').toMatchObject({ username: 'fern', password: 'second' })
+  const old = LOGINS.shop!.password
+  await expect.poll(async () => (await calls(page)).slice(-2).map(([, , before]) => before), 'for a page that asks for it').toEqual([old, old])
 })
 
 test('an edit goes on after the popup closed, and is saved before it is filled', async ({ page }) => {
@@ -108,7 +110,7 @@ test('an edit goes on after the popup closed, and is saved before it is filled',
   await expect(field(page, 'Username')).toHaveValue('ada')
   await press(page, 'Save and fill')
   const login = { name: 'shop.example', username: 'ada', password, 'site https://shop.example': true }
-  await expect.poll(() => calls(page)).toEqual([['set'], ['fill', login]])
+  await expect.poll(() => calls(page)).toEqual([['set'], ['fill', login, '']])
   expect(Object.values(await kept(page))).toContainEqual(login)
   expect(Object.keys(await kept(page)), 'one new login').toHaveLength(Object.keys(LOGINS).length + 1)
 
