@@ -28,8 +28,8 @@ export type Page = {
   /** Whether an address has the same registrable domain, by the browser's own list. */
   isNear: (address: string) => boolean
   /**
-   * Fills it and closes the popup. Answers `false` when that page is gone, and then nothing was filled. `before` is the password from before an edit, for a
-   * page that asks for the old one and the new one. It is empty for a new login.
+   * Fills it and closes the popup. Answers `false` when that page is gone, and then nothing was filled.
+   * `before` is the password from before an edit, for a page that asks for the old one and the new one. It is empty for a new login.
    */
   fill: (fields: Fields, before?: string) => Promise<boolean>
   /** What somebody typed there that the vault does not have. `id` is the login it belongs to, or one that the vault does not know yet. */
