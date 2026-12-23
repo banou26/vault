@@ -1,6 +1,6 @@
 import { expect, type Page } from '@playwright/test'
 
-import { field, names, press, search, stand, test, title } from '../hands'
+import { field, fill, names, press, search, stand, test, title } from '../hands'
 import { LOGINS } from '../logins'
 
 test.use({ baseURL: 'http://localhost:4570' })
@@ -65,6 +65,13 @@ test('a page that is gone is not filled, and the popup says so', async ({ page }
   await press(page, 'Fill')
   await expect(page.getByRole('alert')).toHaveText('Not filled')
   await expect(page.getByRole('alert'), 'also below a long note').toBeInViewport()
+  await press(page, 'Edit')
+  await fill(page, 'Username', 'fern')
+  await press(page, 'Save and fill')
+  await expect(page.getByRole('alert')).toHaveText('Not filled')
+  await fill(page, 'Username', 'ada')
+  await press(page, 'Save and fill')
+  await expect.poll(async () => (await kept(page)).shop, 'what is changed after that counts too').toMatchObject({ username: 'ada' })
 })
 
 test('an edit goes on after the popup closed, and is saved before it is filled', async ({ page }) => {

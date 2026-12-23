@@ -184,14 +184,15 @@ export const Either = ({ words: [first, second], other }: { words: [string, stri
 
 /** `of` is what it copies, for those who only hear the button. */
 export const Copy = ({ text, of }: { text: string, of: string }) => {
-  const [copied, setCopied] = useState(false)
+  const [said, say] = useState<'Copied' | 'Not copied'>()
   useEffect(() => {
-    const timer = copied && setTimeout(setCopied, 1500, false)
-    return () => clearTimeout(timer || undefined)
-  }, [copied])
+    const timer = said && setTimeout(say, 1500)
+    return () => clearTimeout(timer)
+  }, [said])
+  const copy = () => navigator.clipboard.writeText(text).then(() => say('Copied'), () => say('Not copied'))
   return (
-    <button type="button" class="quiet" aria-live="polite" onClick={() => navigator.clipboard.writeText(text).then(() => setCopied(true), () => {})}>
-      <Either words={['Copy', 'Copied']} other={copied} /><span class="unseen"> {of}</span>
+    <button type="button" class="quiet" aria-live="polite" onClick={copy}>
+      {said === 'Not copied' ? said : <Either words={['Copy', 'Copied']} other={!!said} />}<span class="unseen"> {of}</span>
     </button>
   )
 }
@@ -240,7 +241,8 @@ export const Choose = ({ button, take }: { button: string, take: (file: Bytes) =
       class="unseen"
       onChange={async ({ currentTarget }) => {
         const file = currentTarget.files?.[0]
-        if (file) take(new Uint8Array(await file.arrayBuffer()))
+        // one that cannot be read is refused as an empty one is
+        if (file) take(await file.bytes().catch(() => new Uint8Array()))
         currentTarget.value = '' // the same file can be chosen again
       }}
     />

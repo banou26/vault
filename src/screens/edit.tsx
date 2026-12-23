@@ -9,6 +9,8 @@ import type { Draft } from './host'
 import { Field, Screen, Text, useWork } from './parts'
 import { back } from './place'
 
+const SHORTEST = 8
+
 /** What the person typed as the vault keeps it: whoever wants a thing gone empties its field. */
 const tidied = ({ sites, lines, ...login }: Login): Login => ({
   ...Object.fromEntries(Object.entries(login).filter(([, value]) => value !== '')),
@@ -55,7 +57,8 @@ export const Edit = ({ id, item }: { id: string, item?: Item }) => {
   const make = (length: number, withSigns: boolean) => {
     setMakes(true)
     setSigns(withSigns)
-    set({ password: newPassword(length, withSigns) })
+    // not as short as what somebody left in the field
+    set({ password: newPassword(length < SHORTEST ? 20 : length, withSigns) })
   }
 
   const login = tidied(after)
@@ -69,7 +72,11 @@ export const Edit = ({ id, item }: { id: string, item?: Item }) => {
     await vault.set(id, item ? changes(before, login) : toFields(login))
     await keep(id)
     await refresh()
-    if (fills && (await fill(id, login, toFields(login)))) return
+    if (fills) {
+      if (await fill(id, login, toFields(login))) return
+      show(({ after }) => ({ before: login, after }))
+      return 'Not filled'
+    }
     if (item) back()
     else go(`login/${id}`, true)
   }
@@ -108,7 +115,7 @@ export const Edit = ({ id, item }: { id: string, item?: Item }) => {
             <input
               type="range"
               aria-label="Length"
-              min={8}
+              min={SHORTEST}
               max={64}
               value={password.length}
               onInput={({ currentTarget }) => make(currentTarget.valueAsNumber, signs)}

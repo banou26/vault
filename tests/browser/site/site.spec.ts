@@ -68,6 +68,11 @@ test('a login is added, found, copied and changed', async ({ page }) => {
   await field(page, 'Length').fill('32')
   await field(page, 'Signs').uncheck()
   expect(await field(page, 'Password').inputValue()).toMatch(/^[a-zA-Z0-9]{32}$/)
+  for (const typed of ['', 'ab']) {
+    await fill(page, 'Password', typed)
+    await press(page, 'New')
+    await expect(field(page, 'Password'), 'not as short as what stood there').toHaveValue(/^[a-zA-Z0-9]{20}$/)
+  }
   await fill(page, 'Name', 'Bäckerei')
   await fill(page, 'Username', 'ada')
   await fill(page, 'Password', 'Rye 0O1l!')
@@ -98,8 +103,17 @@ test('a login is added, found, copied and changed', async ({ page }) => {
   await expect(page.locator('main')).not.toContainText(/Rye|9317/)
   await press(page, 'Show Password')
   await expect(page.locator('.digit, .sign')).toHaveText(['0', '1', '!'])
+  await page.evaluate(() => {
+    const { writeText } = Clipboard.prototype
+    Clipboard.prototype.writeText = () => {
+      Clipboard.prototype.writeText = writeText
+      return Promise.reject(new DOMException('', 'NotAllowedError'))
+    }
+  })
   await press(page, 'Copy Password')
-  await expect(page.getByRole('button', { name: 'Copied Password' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Not copied Password' })).toBeVisible()
+  await press(page, 'Copy Password')
+  await expect(page.getByRole('button', { name: 'Copied Password', exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Copy Password' })).toBeVisible()
   await press(page, 'Back')
   await search(page).click()
@@ -327,10 +341,20 @@ test('what goes in comes out: import, export and a backup', async ({ page, brows
     return { name: download.suggestedFilename(), content: await readFile(await download.path()) }
   }
   await press(page, 'Import')
-  await choose('notes.txt', Buffer.from('nothing that anybody exports'))
+  await page.evaluate(() => {
+    // as for a file that was moved or changed since
+    const { bytes } = Blob.prototype
+    Blob.prototype.bytes = () => {
+      Blob.prototype.bytes = bytes
+      return Promise.reject(new DOMException('', 'NotReadableError'))
+    }
+  })
+  await choose('gone.csv', Buffer.from('url,username,password'))
   await expect(page.getByRole('alert')).toHaveText('Not a file that Vault can read')
   await choose('locked.json', Buffer.from(JSON.stringify({ encrypted: true, encKeyValidation_DO_NOT_EDIT: '2.x', items: [] })))
   await expect(page.getByRole('alert')).toHaveText('This file only opens in Bitwarden. Export it again with a password.')
+  await choose('notes.txt', Buffer.from('nothing that anybody exports'))
+  await expect(page.getByRole('alert')).toHaveText('Not a file that Vault can read')
   await choose('bitwarden.json', Buffer.from(JSON.stringify(bitwarden)))
   await expect(page.getByText('1 login, 1 note')).toBeVisible()
   await press(page, 'Import')
