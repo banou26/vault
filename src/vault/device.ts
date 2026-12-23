@@ -161,7 +161,7 @@ export const startDevice = (store: Store, alone: Alone, changed = async () => {}
     },
     /** Unlocks with the copy at FKN: on a new device, and when the main password was changed on another one. */
     unlockFrom: async (fkn: Fkn, password: string) => goOnWith(await there(fkn, password)),
-    lock: () => void (key = undefined),
+    lock: (): void => void (key = undefined),
     /** Unlocks this vault for good, whatever the main password is by then. */
     key: () => key,
     changePassword: (password: string) => change((vault) => changePassword(vault, password, by())),
