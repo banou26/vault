@@ -4,7 +4,7 @@ import { render } from 'preact'
 import { App } from '../../../src/screens/app'
 import type { Draft, Host, Page, Settings } from '../../../src/screens/host'
 import { alone, store } from '../../../src/vault/disk'
-import { startVault } from '../../../src/vault/vault'
+import { startVault, type Vault } from '../../../src/vault/vault'
 import { reach, signIn } from './fkn'
 
 globalThis.close = () => void standIn.calls.push(['close'])
@@ -62,7 +62,7 @@ const extension = (): Host => ({
 
 // it has listeners and timers, so it is loaded only where it is used
 const host = asked.has('popup') || asked.has('tab') ? extension() : (await import('../../../src/site/host')).host
-const vault = (standIn.vault = host.vault)
+const vault = (standIn.vault = host.vault as Vault)
 
 // as the extension does it: open until the browser closes
 const last = await key.read()

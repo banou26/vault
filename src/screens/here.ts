@@ -62,7 +62,7 @@ export type Seen = { status: Status, items: Item[], why?: 'damaged' | 'newer' }
 const CLOSED: Status = { vault: true, open: false, shared: false, unsent: false, last: undefined }
 
 /** Looks again until the disk answers. `wait` hears each time that it did not. */
-export const look = async (vault: Vault, wait: () => void): Promise<Seen> => {
+export const look = async (vault: Host['vault'], wait: () => void): Promise<Seen> => {
   try {
     const status = await vault.status()
     const items = status.open ? (await vault.list()).map(toItem).sort((a, b) => order(a.name, b.name)) : []
