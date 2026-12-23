@@ -4,7 +4,7 @@ import { join } from 'node:path'
 
 import { expect } from '@playwright/test'
 
-import { add, begin, damage, field, fill, names, PASSWORD, press, search, test, title, unlock } from '../hands'
+import { add, begin, damage, field, fill, names, PASSWORD, press, search, startDisk, stopDisk, test, title, unlock } from '../hands'
 
 test.use({ timezoneId: 'Asia/Tokyo' })
 
@@ -390,6 +390,58 @@ test('a copy that the disk changed is not used, and removing it leaves the two w
   await press(page, 'Remove')
   await expect(page.getByRole('button', { name: 'Sign in to FKN' })).toBeVisible()
   await expect(field(page, 'Open a backup')).toBeAttached()
+})
+
+test('a disk that does not answer for a moment is no damage', async ({ page, context }) => {
+  await begin(page)
+  await add(page, SHOP)
+  await press(page, 'Back')
+  const other = await context.newPage()
+  await other.goto('/')
+  await unlock(other)
+  await stopDisk(page)
+  await add(other, BANK)
+  await expect(page.locator('body')).toHaveAttribute('data-asked')
+  await expect(names(page), 'what it knows stays').toHaveText(['Shop'])
+  await startDisk(page)
+  await expect(names(page), 'it looks again by itself').toHaveText(['Bank', 'Shop'])
+
+  await page.reload()
+  await expect(field(page, 'Main password')).toBeVisible()
+  await stopDisk(page)
+  await unlock(page)
+  await expect(page.getByRole('alert')).toHaveText('Try again')
+  await startDisk(page)
+  await page.evaluate(() => {
+    const { Uint32Array } = globalThis
+    globalThis.Uint32Array = class { constructor() {
+      globalThis.Uint32Array = Uint32Array
+      throw new RangeError('Array buffer allocation failed')
+    } } as unknown as typeof Uint32Array
+  })
+  await unlock(page)
+  await expect(page.getByRole('alert')).toHaveText('Not enough memory')
+  await unlock(page)
+  await expect(names(page)).toHaveText(['Bank', 'Shop'])
+})
+
+test('an older version leaves the file of a newer one alone', async ({ page }) => {
+  await begin(page)
+  await page.evaluate(async () => {
+    const file = new TextEncoder().encode('{"format":2}\n')
+    const sum = new Uint8Array(await crypto.subtle.digest('SHA-256', file)).toHex()
+    await new Promise<void>((done) => {
+      indexedDB.open('vault').onsuccess = ({ target }) => {
+        const kept = (target as IDBOpenDBRequest).result.transaction('kept', 'readwrite').objectStore('kept')
+        kept.put({ file, sum }, 'kept').onsuccess = () => done()
+      }
+    })
+    new BroadcastChannel('vault').postMessage(null)
+  })
+  await expect(page.locator('.app'), 'there is no button to remove it').toHaveText('VaultUpdate Vault to open it')
+  await page.reload()
+  await unlock(page)
+  await expect(page.getByRole('alert')).toHaveText('Update Vault to open it')
 })
 
 test('removing the vault says first what is lost', async ({ page }) => {

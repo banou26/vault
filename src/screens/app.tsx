@@ -4,11 +4,12 @@ import type { FunctionComponent } from 'preact'
 import { useEffect, useRef, useState } from 'preact/hooks'
 
 import { Edit } from './edit'
-import { Context, type Item, look, type Status } from './here'
+import { Context, FILE_WORDS, type Item, look, type Seen, type Status } from './here'
 import type { Draft, Host } from './host'
 import { List, ROWS } from './list'
 import { Login } from './login'
 import { Offer } from './offer'
+import { Front } from './parts'
 import { move, usePlace } from './place'
 import { Deleted, Import, MainPassword, Ready, Settings } from './settings'
 import { Create, Damaged, Open, Start, Unlock } from './start'
@@ -31,7 +32,7 @@ const NOTHING: { status: Status, items: Item[] } = { status: { vault: false, ope
 /** All screens, the same in the popup, the extension's tab and the website. `host` has what differs. */
 export const App = ({ host }: { host: Host }) => {
   const place = usePlace()
-  const [seen, setSeen] = useState<Awaited<ReturnType<typeof look>>>()
+  const [seen, setSeen] = useState<Seen>()
   const [draft, setDraft] = useState<Draft>()
   const [offer, setOffer] = useState(host.page?.offer)
   const list = useRef({ query: '', rows: ROWS, top: 0 })
@@ -40,7 +41,7 @@ export const App = ({ host }: { host: Host }) => {
   const refresh = async () => {
     const mine = (looks.current += 1)
     const next = await look(host.vault)
-    if (next === 'damaged' || !next.status.open) list.current = { query: '', rows: ROWS, top: 0 }
+    if (typeof next === 'string' || !next.status.open) list.current = { query: '', rows: ROWS, top: 0 }
     // a slow answer never takes the place of a newer one
     if (mine === looks.current) setSeen(next)
   }
@@ -64,13 +65,14 @@ export const App = ({ host }: { host: Host }) => {
   }, [])
   if (!seen) return null
 
-  const { status, items } = seen === 'damaged' ? NOTHING : seen
+  const { status, items } = typeof seen === 'string' ? NOTHING : seen
   const name = place.split('/')[0]!
   const id = place.slice(name.length + 1)
   const item = items.find((item) => item.id === id)
   const Place = PLACES[name] ?? List
   const screen =
-    seen === 'damaged' ? <Damaged />
+    seen === 'newer' ? <Front><p>{FILE_WORDS.newer}</p></Front>
+    : seen === 'damaged' ? <Damaged />
     : !status.vault ? (name === 'create' ? <Create /> : name === 'open' ? <Open /> : <Start />)
     : !status.open ? <Unlock />
     : offer ? <Offer done={() => setOffer(undefined)} />

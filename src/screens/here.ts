@@ -54,14 +54,20 @@ export const countOf = (all: { fields: Fields }[]) => {
 /** By the word and not by its class, which an error loses on its way out of the extension's background. */
 export const whyOf = (error: unknown) => (error as { why?: string }).why ?? ''
 
-/** `damaged`: this device's copy cannot be used. */
-export const look = async (vault: Vault): Promise<{ status: Status, items: Item[] } | 'damaged'> => {
+/** Or why this device's copy cannot be used: the disk gave back something else than was written, or a newer version of Vault wrote it. */
+export type Seen = { status: Status, items: Item[] } | 'damaged' | 'newer'
+
+export const look = async (vault: Vault): Promise<Seen> => {
   try {
     const status = await vault.status()
     const items = status.open ? (await vault.list()).map(toItem).sort((a, b) => order(a.name, b.name)) : []
     return { status, items }
   } catch (error) {
-    return whyOf(error) === 'password' ? look(vault) : 'damaged' // it was locked in between
+    const why = whyOf(error)
+    if (why === 'damaged' || why === 'newer') return why
+    // it was locked in between, or the disk did not answer: an iPhone stops the process for it while Vault is in the background
+    await new Promise((done) => setTimeout(done, 1000))
+    return look(vault)
   }
 }
 
@@ -75,7 +81,7 @@ export const WORDS: Record<string, string> = {
   shut: 'FKN is locked',
   silent: 'FKN was not reached',
 }
-export const FILE_WORDS = { ...WORDS, newer: 'Update Vault to open it', damaged: 'Not a file that Vault can read' }
+export const FILE_WORDS: typeof WORDS = { ...WORDS, newer: 'Update Vault to open it', damaged: 'Not a file that Vault can read' }
 
 /** Such as `22 Dec`, with the year when it is another one. */
 export const dayOf = (at: number) => {

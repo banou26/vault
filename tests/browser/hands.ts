@@ -65,6 +65,18 @@ export const damage = (page: Page) =>
       }
     }))
 
+/** The disk gives this page nothing but errors until `startDisk`, as WebKit's does when an iPhone stopped its process for it. */
+export const stopDisk = (page: Page) =>
+  page.evaluate(() => {
+    const { open } = IDBFactory.prototype
+    IDBFactory.prototype.open = () => {
+      document.body.dataset.asked = 'yes'
+      throw new DOMException('An internal error was encountered in the Indexed Database server', 'UnknownError')
+    }
+    addEventListener('disk', () => (IDBFactory.prototype.open = open), { once: true })
+  })
+export const startDisk = (page: Page) => page.evaluate(() => void dispatchEvent(new Event('disk')))
+
 export const unlock = async (page: Page, password = PASSWORD) => {
   await fill(page, 'Main password', password)
   await press(page, 'Unlock')

@@ -1,5 +1,5 @@
 import type { Alone, Kept, Store } from './device'
-import type { Bytes } from './file'
+import { type Bytes, Refused } from './file'
 
 const asked = <T>(request: IDBRequest<T>) =>
   new Promise<T>((resolve, reject) => {
@@ -21,7 +21,7 @@ export const store: Store = {
     const { sum, ...kept } = (await asked<(Kept & { sum?: string }) | undefined>(database.transaction('kept').objectStore('kept').get('kept'))) ?? {}
     database.close()
     // a locked device sends its copy without opening it, and one that came back wrong would take the place of a whole one
-    if (kept.file && (await sumOf(kept.file)) !== sum) throw new Error('the disk did not give back what was written')
+    if (kept.file && (await sumOf(kept.file)) !== sum) throw new Refused('damaged')
     return kept
   },
   write: async (kept) => {

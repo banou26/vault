@@ -163,6 +163,17 @@ test('a main password from another device opens this one by itself', async ({ pa
   }, { password: PASSWORD, next: OTHER })
   await unlock(page, 'not this one')
   await expect(page.getByRole('alert')).toHaveText(/^Wrong password\. It is from \d+ \w{3}$/)
+  await page.evaluate(() => {
+    const { read } = standIn.mine.fkn
+    standIn.mine.fkn.read = async () => {
+      standIn.mine.fkn.read = read
+      standIn.calls.push(['read'])
+      throw new Error('an answer that nobody thought of')
+    }
+  })
+  await unlock(page, OTHER)
+  await expect.poll(() => page.evaluate(() => standIn.calls.at(-1))).toEqual(['read'])
+  await expect(page.getByRole('alert')).toHaveText('Wrong password')
   await fknIs(page, 'silent')
   await unlock(page, OTHER)
   await expect(page.getByRole('alert')).toHaveText('Wrong password. FKN was not reached')
@@ -185,6 +196,21 @@ test('after unlocking it brings in what changed elsewhere, also at a login', asy
   await unlock(page)
   await expect(title(page)).toHaveText('Shop')
   await expect(page.locator('main')).toContainText('Usernameada@work.example')
+})
+
+test('a lock in the middle of a look at the vault is no damage', async ({ page }) => {
+  await stand(page, '/?tab')
+  await page.evaluate(() => {
+    const { list } = standIn.vault
+    standIn.vault.list = () => {
+      standIn.vault.list = list
+      standIn.vault.lock()
+      return list()
+    }
+    standIn.tell()
+  })
+  await unlock(page)
+  await expect(search(page)).toBeVisible()
 })
 
 test('a late answer of FKN leaves alone what somebody types meanwhile', async ({ page }) => {
