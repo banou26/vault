@@ -1,4 +1,6 @@
-import { readFile } from 'node:fs/promises'
+import { createHash } from 'node:crypto'
+import { readdir, readFile } from 'node:fs/promises'
+import { join } from 'node:path'
 
 import { expect } from '@playwright/test'
 
@@ -200,7 +202,7 @@ test('two tabs show the same, and an edit in each of them stays', async ({ page,
   await expect(page.getByText('No logins yet'), 'a login that is gone is not shown').toBeVisible()
 })
 
-test("the browser's own way back works, and an address opens again", async ({ page }) => {
+test("the browser's own way back works", async ({ page }) => {
   await begin(page)
   await add(page, BANK)
   await press(page, 'Back')
@@ -217,12 +219,9 @@ test("the browser's own way back works, and an address opens again", async ({ pa
   await expect(names(page)).toHaveText(['Shop'])
   await page.goForward()
   await expect(title(page)).toHaveText('Shop')
-  expect(new URL(page.url()).hash).toMatch(/^#login\/[0-9a-f]{16}$/)
   await page.reload()
   await unlock(page)
-  await expect(title(page)).toHaveText('Shop')
-  await press(page, 'Back')
-  await expect(names(page)).toHaveText(['Bank', 'Shop'])
+  await expect(names(page), 'the address does not say which login it was').toHaveText(['Bank', 'Shop'])
   await press(page, 'New login')
   await page.keyboard.type('Cinema')
   await page.goBack()
@@ -402,4 +401,37 @@ test('removing the vault says first what is lost', async ({ page }) => {
   await press(page, 'Remove from this device')
   await press(page, 'Remove')
   await expect(page.getByRole('button', { name: 'Create a vault' })).toBeVisible()
+})
+
+test('a browser writes nothing of an open vault to its disk but the locked file', async ({ playwright, browserName, baseURL }, info) => {
+  test.skip(browserName === 'webkit', 'this one has neither a history nor a session to go on with')
+  const profile = info.outputPath('profile')
+  const context = await playwright[browserName].launchPersistentContext(profile, {
+    baseURL,
+    // Playwright switches off that Firefox goes on with the last session
+    ...(browserName === 'firefox' ?
+      { firefoxUserPrefs: { 'media.volume_scale': '0.0', 'browser.startup.page': 3 } } :
+      { channel: 'chromium', args: ['--mute-audio'] }),
+  })
+  const page = await context.newPage()
+  await begin(page)
+  await press(page, 'Import')
+  const buffer = Buffer.from('url,username,password\nhttps://clinic.example,ada@mail.example,wide-Harbor-41!')
+  await page.locator('input[type=file]').setInputFiles({ name: 'logins.csv', mimeType: 'text/csv', buffer })
+  await press(page, 'Import')
+  await press(page, 'Done')
+  await page.getByRole('button', { name: 'clinic.example ada@mail.example' }).click()
+  await press(page, 'Edit')
+  const typed = { Username: 'fern_and_moss', Password: 'uV6kTe9sWb3y', Note: 'Hotline 0800 555 0100' }
+  await press(page, '+ Note')
+  for (const [label, value] of Object.entries(typed)) await fill(page, label, value)
+  await context.close()
+
+  const files = (await readdir(profile, { recursive: true, withFileTypes: true })).filter((one) => one.isFile())
+  const written = await Promise.all(files.map((one) => readFile(join(one.parentPath, one.name))))
+  const has = (text: string) => written.some((file) => file.includes(text) || file.includes(text, 0, 'utf16le'))
+  expect(has(`${baseURL}/#edit`), 'the address is there').toBe(true)
+  // whoever has it can try sites and usernames against it
+  const id = createHash('sha256').update('["https://clinic.example","ada@mail.example"]').digest('hex').slice(0, 16)
+  expect([id, 'clinic.example', 'ada@mail.example', 'wide-Harbor-41!', ...Object.values(typed)].filter(has)).toEqual([])
 })

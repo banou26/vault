@@ -157,6 +157,8 @@ export const Text = ({ label, beside, value, set, keyboard = false, secret = fal
           id={id}
           ref={field}
           rows={1}
+          // Firefox 159 goes by this and not by the form when it writes what stands in a field to the disk, to go on with it after a restart
+          autocomplete="off"
           autocapitalize={secret ? 'off' : undefined}
           autocorrect={secret ? 'off' : undefined}
           value={value}
