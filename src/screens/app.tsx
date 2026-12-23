@@ -36,14 +36,23 @@ export const App = ({ host }: { host: Host }) => {
   const [draft, setDraft] = useState<Draft>([])
   const [offer, setOffer] = useState(host.page?.offer)
   const list = useRef({ query: '', rows: ROWS, top: 0 })
-  const looks = useRef({ begun: 0, shown: 0 })
+  const looks = useRef({ begun: 0, shown: 0, wasOpen: false })
 
   const refresh = async () => {
     const mine = (looks.current.begun += 1)
     const next = await look(host.vault, () => setStuck(true))
+    // the edits that are not finished are locked with the vault
+    const begun = (next.status.open && !looks.current.wasOpen && (await host.draft.read())) || []
     // a slow answer never takes the place of a newer one
     if (mine < looks.current.shown) return
     looks.current.shown = mine
+    if (next.status.open && !looks.current.wasOpen) {
+      looks.current.wasOpen = true
+      setDraft(begun)
+      // an edit goes on where the popup closed on it
+      const last = begun.findLast(({ origin }) => origin === host.page?.origin)
+      if (last && !place) move(`edit/${last.id}`)
+    }
     if (!next.status.open) list.current = { query: '', rows: ROWS, top: 0 }
     // or the next vault on this device would show them
     if (!next.status.vault) {
@@ -65,13 +74,7 @@ export const App = ({ host }: { host: Host }) => {
   }
 
   useEffect(() => {
-    host.draft.read().then((draft = []) => {
-      setDraft(draft)
-      // an edit goes on where the popup closed on it
-      const last = draft.findLast(({ origin }) => origin === host.page?.origin)
-      if (last && !place) move(`edit/${last.id}`)
-      return refresh()
-    })
+    refresh()
     return host.listen(refresh)
   }, [])
   const shape = host.openTab ? 'app popup' : 'app'

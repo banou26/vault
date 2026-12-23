@@ -24,7 +24,10 @@ export const host: Host = {
     },
   },
   draft: {
-    read: async () => (await chrome.storage.session.get<{ draft?: Draft }>('draft')).draft,
+    read: async () => {
+      const { draft } = await chrome.storage.session.get<{ draft?: Draft | string }>('draft')
+      return typeof draft === 'object' ? draft : undefined
+    },
     write: (draft) => (draft ? chrome.storage.session.set({ draft }) : chrome.storage.session.remove('draft')),
   },
 }

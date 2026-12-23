@@ -1,4 +1,5 @@
 import { alone, store } from '../vault/disk'
+import { encode, lockKey, unlockKey } from '../vault/file'
 import { startVault } from '../vault/vault'
 import { answer, type Call } from './bridge'
 import { reach, signIn } from './fkn'
@@ -21,13 +22,26 @@ const { key, ...vault } = startVault(
   (work) => reach(work).finally(tell),
 )
 
+/** The edits that are not finished have passwords in them. So they are locked with the vault, as one text, and open with it. */
+const turnDraft = async (before?: string, now?: string) => {
+  const { draft } = await chrome.storage.session.get<{ draft?: string | object }>('draft')
+  const put = (draft: string | object) => chrome.storage.session.set({ draft })
+  if (before && !now && typeof draft === 'object') await put((await lockKey(encode(JSON.stringify(draft)), Uint8Array.fromHex(before))).toHex())
+  if (now && typeof draft === 'string') {
+    const text = await unlockKey(Uint8Array.fromHex(draft), Uint8Array.fromHex(now))
+    await put(JSON.parse(new TextDecoder().decode(text)))
+  }
+}
+
 /** The browser stops this script after half a minute. The key of an open vault stays in its memory until it closes, where no website gets to. */
 let kept: string | undefined
 const keep = async () => {
   const now = key()?.toHex()
   if (now === kept) return
+  const before = kept
   kept = now
   await (now ? chrome.storage.session.set({ key: now }) : chrome.storage.session.remove('key'))
+  await turnDraft(before, now).catch(() => {}) // nobody waits for a vault because of it
   void tell()
 }
 const ready = (async () => {

@@ -248,6 +248,24 @@ test('after the passkey it goes back to the page, then closes its tab, and opens
   expect(await goBack(true), "the system's own window was in front").toEqual([tab, page, close, ['popup', { windowId: 2 }]])
 })
 
+test('an edit that is not finished is locked with the vault, and opens with it', async () => {
+  const { storage, ask } = browser
+  const draft = [{ id: 'one', after: { password: 'half typed' } }]
+  const shows = () => JSON.stringify(storage.session.kept).includes('half typed')
+  storage.session.kept.draft = draft
+  await ask('lock')
+  expect(shows()).toBe(false)
+  await startBackground()
+  expect(await ask('unlock', 'not this one')).toMatchObject({ refused: 'password' })
+  expect(shows()).toBe(false)
+  await ask('unlock', 'correct horse battery staple')
+  expect(storage.session.kept.draft).toEqual(draft)
+
+  storage.session.kept.draft = 'locked by nobody'
+  await ask('lock')
+  expect(await ask('unlock', 'correct horse battery staple'), 'the vault opens all the same').toEqual({ value: undefined })
+})
+
 test('a vault that is taken off this device leaves nothing of the person, and the choices stay', async () => {
   const { storage, ask } = browser
   Object.assign(storage.session.kept, { draft: { id: 'one' }, 'typed 7': { password: 'secret' } })

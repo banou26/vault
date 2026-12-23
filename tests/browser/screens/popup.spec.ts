@@ -1,6 +1,6 @@
 import { expect, type Page } from '@playwright/test'
 
-import { field, fill, lockWithPasskey, names, press, search, stand, test, title } from '../hands'
+import { field, fill, lockWithPasskey, names, press, search, stand, test, title, unlock } from '../hands'
 import { LOGINS } from '../logins'
 
 test.use({ baseURL: 'http://localhost:4570' })
@@ -120,6 +120,16 @@ test('an edit goes on after the popup closed, and is saved before it is filled',
   await press(page, 'Cancel')
   await page.goto('/?popup')
   await expect(search(page)).toBeVisible()
+})
+
+test('an edit goes on also after the vault was locked', async ({ page }) => {
+  await stand(page, '/?popup')
+  await press(page, 'New login')
+  const password = await field(page, 'Password').inputValue()
+  await page.evaluate(() => standIn.vault.lock())
+  await page.goto('/?popup')
+  await unlock(page)
+  await expect(field(page, 'Password')).toHaveValue(password)
 })
 
 test('an unfinished login waits beside the page where it was begun', async ({ page }) => {

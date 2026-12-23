@@ -49,7 +49,7 @@ const unlock = async (key: Bytes, locked: Bytes, beside: Bytes) => {
 }
 const nothing = new Uint8Array()
 
-/** The vault's key is locked in one way, whether the other key comes from the main password or from a passkey. */
+/** The vault's key is locked in one way, whether the other key comes from the main password or from a passkey. So is what the extension locks under it. */
 export const lockKey = (key: Bytes, by: Bytes) => lock(by, key, nothing)
 export const unlockKey = (locked: Bytes, by: Bytes) => unlock(by, locked, nothing).catch(refuse('password'))
 

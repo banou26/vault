@@ -135,6 +135,8 @@ const mutants = [
   ['the script for web pages gets into our own website', '../extension/background', "if (url!.startsWith('https://vault.fkn.app/')) continue", ''],
   ['FKN is asked though nothing waits', '../extension/background', 'if (shared && unsent)', 'if (shared)'],
   ['what waits is never sent', '../extension/background', 'if (shared && unsent)', 'if (false)'],
+  ['an unfinished edit can be read while the vault is locked', '../extension/background', 'await turnDraft(before, now).catch(() => {})', ''],
+  ['an unfinished edit that does not open holds up the vault', '../extension/background', 'turnDraft(before, now).catch(() => {})', 'turnDraft(before, now)'],
   ['the next vault on this device shows what was typed before', '../extension/background', 'await chrome.storage.session.clear()', ''],
   ['the next vault on this device shows the sites of the one before', '../extension/background', 'await settings.write({ never: [] })', ''],
   ['the passkey pulls somebody away from where they went', '../extension/background', 'if (!own.active) return', 'if (false) return'],

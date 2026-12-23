@@ -47,7 +47,7 @@ export type Host = {
   /** Shows FKN's own sign-in, or its unlock. Answers whether FKN can be asked now. A popup is closed by then. */
   signIn: () => Promise<boolean>
   settings: { read: () => Promise<Settings>, write: (change: Partial<Settings>) => Promise<void> }
-  /** Keeps the edits while a popup is closed. */
+  /** Keeps the edits while a popup is closed. The extension gives them back only while the vault is open. */
   draft: { read: () => Promise<Draft | undefined>, write: (draft?: Draft) => Promise<void> }
   /** Only on the website, in a browser that deletes what a site keeps after a week without a visit. */
   erases?: boolean
