@@ -1,6 +1,6 @@
 # What the stores ask
 
-For the first version, which Chrome and Edge take only by hand. [`scripts/release.mjs`](../scripts/release.mjs) gives Mozilla the same texts by itself.
+For the first version, which Chrome and Edge take only by hand. Mozilla gets the same texts from [`scripts/release.mjs`](../scripts/release.mjs).
 
 | Field | Answer |
 | --- | --- |
@@ -24,14 +24,17 @@ Vault keeps a person's logins in a locked file and fills them in.
 
 - **`storage`**: Keeps the settings. While the vault is open, its key is in the session storage, which is only in memory.
 - **`unlimitedStorage`**: Keeps the browser from clearing the locked file when the disk is nearly full.
-- **`alarms`**: Locks the vault after the time that the person chose, forgets a sign-in after five minutes when nobody saved it, and tries again to sync what was not sent.
+- **`alarms`**: Locks the vault after the time that the person chose, forgets a sign-in after five minutes when nobody saved it, and tries again to
+  sync what was not sent.
 - **`idle`**: Locks the vault when the computer is locked.
-- **`scripting`**: Fills a login into the page when the person presses it.
+- **`scripting`**: Looks which login fields the page has, and fills a login into them when the person presses it.
 - **`publicSuffix`**: Tells which addresses belong to the same site, so that a login is offered only there.
-- **`identity`**: Opens https://vault.fkn.app/carry/ without showing a window. FKN answers only websites, so this page carries the locked file there when the person uses Sync.
+- **`identity`**: Opens https://vault.fkn.app/carry/ without showing a window. FKN answers only websites, so this page carries the locked file there
+  when the person uses Sync.
 - **`tabHide`**: Does the same as `identity` in a browser that has no such window, in a hidden tab.
 - **`privacy`**, asked for later: Turns off the browser's own password saving when the person presses that in the setup.
-- **`*://*/*`**, all sites: People have logins on any site. Vault looks for login fields in every page, shows its icon in them, fills them in on a press and offers to save what was typed.
+- **`*://*/*`**, all sites: People have logins on any site. Vault looks for login fields in every page, shows its icon in them, fills them in on a
+  press and offers to save what was typed.
 
 ## Data
 
@@ -47,13 +50,19 @@ It has to be declared although it is locked before it leaves the device, and als
 
 ## Pictures
 
+This makes all of them in `build/pictures`, on made-up logins:
+
+```sh
+npx playwright test --project=look -g popup && node scripts/pictures.mjs
+```
+
 | Picture | Size | For |
 | --- | --- | --- |
-| Icon with a clear margin: the drawing is 96 x 96 | 128 x 128 | Chrome |
-| Logo | 300 x 300 | Edge |
-| Popup beside a sign-in page, with two logins of that site | 1280 x 800 | Chrome (at least one, at most five), Edge (at most six), Mozilla |
-| "Save this login?" after a sign-in | 1280 x 800 | the same |
-| A login with its one-time code | 1280 x 800 | the same |
-| A new login with a made password | 1280 x 800 | the same |
+| `icon.png`, with an empty margin | 128 x 128 | Chrome |
+| `logo.png` | 300 x 300 | Edge |
+| `list.png`, the logins of a site | 1280 x 800 | Chrome (one to five of them), Edge (up to six), Mozilla (if wanted) |
+| `offer.png`, "Save this login?" | 1280 x 800 | the same |
+| `login.png`, a login with its one-time code | 1280 x 800 | the same |
+| `new.png`, a new login with a made password | 1280 x 800 | the same |
 
-All as PNG, with made-up logins only, such as shop.example. The two tiles (440 x 280 and 1400 x 560) can stay away.
+The two tiles (440 x 280 and 1400 x 560) can stay away.
