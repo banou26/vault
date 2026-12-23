@@ -25,8 +25,9 @@ type Tab = {
 /** Sends the background to sleep, as the browser does after 30 seconds. */
 type Sleep = () => Promise<unknown>
 
-const chromium = async (extension: string) => {
-  const { context, page, close } = await openChromium(extension)
+// every name of a page in these tests is this computer
+const chromium = async (build: string) => {
+  const { context, page, close } = await openChromium({ build, args: ['--host-resolver-rules=MAP *.example 127.0.0.1'] })
   const wrap = (expression: string) => `(async () => ${expression})()`
   const inside = await page('test.html')
   const web = await context.newPage()
@@ -47,8 +48,8 @@ const chromium = async (extension: string) => {
 
 const KEYS: Record<string, string> = { Enter: '\uE007', Tab: '\uE004', Backspace: '\uE003' }
 
-const firefox = async (extension: string) => {
-  const { send, evaluate, page, close } = await openFirefox(extension)
+const firefox = async (build: string) => {
+  const { send, evaluate, page, close } = await openFirefox({ build, prefs: { 'network.dns.forceResolve': '127.0.0.1' } })
   const inside = await page('test.html')
   const [{ context }] = (await send('browsingContext.getTree')).contexts
   const [{ context: window }] = (await send('browsingContext.getTree', { 'moz:scope': 'chrome' })).contexts
