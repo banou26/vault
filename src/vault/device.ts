@@ -1,4 +1,4 @@
-import { type Bytes, changePassword, create, mergeCopies, nameOf, open, random, read, Refused, same, save, toHex, type Vault } from './file'
+import { type Bytes, changePassword, create, mergeCopies, nameOf, open, random, read, Refused, same, save, type Vault } from './file'
 import { equal, erase, type Fields, type Items, left, merge, set, shown } from './items'
 
 /**
@@ -31,12 +31,12 @@ export type Fkn = {
 export type Synced = { state: 'done' | 'locked' | 'busy' | 'empty' | 'other' | 'newer' | 'damaged', version: string | null }
 
 /** The tag of AES-GCM, which no two files share. */
-const end = (file: Bytes) => toHex(file.slice(-16))
+const end = (file: Bytes) => file.slice(-16).toHex()
 
 /** One window's vault. All windows of a device share the store. `changed` runs after every change that is on the disk, and nobody waits for it. */
 export const startDevice = (store: Store, alone: Alone, changed = async () => {}) => {
   // a name of its own for every change: one that is kept would come twice after a browser profile was copied, or a backup opened again
-  const by = () => toHex(random(4))
+  const by = () => random(4).toHex()
   const seconds = () => Math.floor(Date.now() / 1000)
   let key: Bytes | undefined
 

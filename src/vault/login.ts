@@ -1,4 +1,4 @@
-import { random, toHex } from './file'
+import { random } from './file'
 import { equal, type Fields } from './items'
 
 export type Line = { id: string, name: string, value: string, hidden: boolean }
@@ -31,13 +31,13 @@ export const toFields = ({ sites, lines, ...others }: Login): Fields => ({
   ...Object.fromEntries(lines.map(({ id, ...line }) => [`line ${id}`, line])),
 })
 
-export const newId = () => toHex(random(8))
+export const newId = () => random(8).toHex()
 
 /** Anything else is a note. */
 export const isLogin = (fields: Fields) => Object.entries(fields).some(([name, value]) => value && /^(username|password|code)$|^(site|passkey) /.test(name))
 
 /** Lines stand in the order of their ids, so that a new one goes to the end. */
-export const newLineId = () => `${Date.now().toString(36)}${toHex(random(2))}`
+export const newLineId = () => `${Date.now().toString(36)}${random(2).toHex()}`
 
 /** What an edit changed, and nothing else: what came in from another device while the form was open stays. */
 export const changes = (before: Login, after: Login): Fields => {

@@ -27,8 +27,6 @@ const NONCE = 12
 export const encode = (text: string) => new TextEncoder().encode(text)
 const decode = (bytes: Bytes) => new TextDecoder().decode(bytes)
 export const random = (length: number) => crypto.getRandomValues(new Uint8Array(length))
-export const toHex = (bytes: Bytes) => Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('')
-const fromHex = (text: string) => Uint8Array.from(text.match(/../g) ?? [], (pair) => parseInt(pair, 16))
 export const join = (first: Bytes, second: Bytes) => {
   const all = new Uint8Array(first.length + second.length)
   all.set(first)
@@ -51,16 +49,16 @@ const nothing = new Uint8Array()
 const stretch = (password: string, salt: Bytes) =>
   new Uint8Array(argon2id(encode(password.normalize('NFKC')), salt, { m: 64 * 1024, t: 3, p: 1, dkLen: 32 }))
 
-export const nameOf = async (key: Bytes) => toHex(new Uint8Array(await crypto.subtle.digest('SHA-256', key)).subarray(0, 16))
+export const nameOf = async (key: Bytes) => new Uint8Array(await crypto.subtle.digest('SHA-256', key), 0, 16).toHex()
 
 const keyIn = async ({ password: { salt, locked } }: Header, password: string) => {
-  const made = stretch(password, fromHex(salt)) // throws where there are no 64 MiB, and that is not a wrong password
-  return unlock(made, fromHex(locked), nothing).catch(refuse('password'))
+  const made = stretch(password, Uint8Array.fromHex(salt)) // throws where there are no 64 MiB, and that is not a wrong password
+  return unlock(made, Uint8Array.fromHex(locked), nothing).catch(refuse('password'))
 }
 const headerFor = async (key: Bytes, password: string, stamp: Stamp): Promise<Header> => {
   const salt = random(16)
   const locked = await lock(stretch(password, salt), key, nothing)
-  const header = { format: FORMAT, vault: await nameOf(key), password: { stamp, salt: toHex(salt), locked: toHex(locked) } }
+  const header = { format: FORMAT, vault: await nameOf(key), password: { stamp, salt: salt.toHex(), locked: locked.toHex() } }
   await keyIn(header, password) // tried once, before it takes the place of the one that works
   return header
 }

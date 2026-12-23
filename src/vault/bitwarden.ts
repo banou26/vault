@@ -56,8 +56,6 @@ const LABELS: Record<string, string> = { code: 'Security code', expMonth: 'Expir
 const labelOf = (part: string) =>
   LABELS[part] ?? part.replace(/[A-Z]|\d+/g, (found) => ` ${found.toLowerCase()}`).replace(/^./, (letter) => letter.toUpperCase())
 
-const fromBase64 = (text: string) => Uint8Array.from(atob(text), (letter) => letter.charCodeAt(0))
-
 const stretch = async ({ kdfType, kdfIterations, kdfMemory, kdfParallelism, ...file }: Locked, password: string): Promise<Bytes> => {
   const salt = encode(file.salt)
   if (kdfType === 0) {
@@ -79,7 +77,7 @@ const unlock = async (file: Locked, password: string) => {
     await crypto.subtle.importKey('raw', mac!, { name: 'HMAC', hash: 'SHA-256' }, false, ['verify']),
   ]
   const open = async (locked: string, why: Refused['why']) => {
-    const [iv, text, tag] = locked.replace(/^2\./, '').split('|').map(fromBase64) as [Bytes, Bytes, Bytes]
+    const [iv, text, tag] = locked.replace(/^2\./, '').split('|').map((part) => Uint8Array.fromBase64(part)) as [Bytes, Bytes, Bytes]
     if (!(await crypto.subtle.verify('HMAC', seal, tag, join(iv, text)))) throw new Refused(why)
     return new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-CBC', iv }, cipher, text))
   }

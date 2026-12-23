@@ -1,5 +1,5 @@
 import type { Alone, Kept, Store } from './device'
-import { type Bytes, toHex } from './file'
+import type { Bytes } from './file'
 
 const asked = <T>(request: IDBRequest<T>) =>
   new Promise<T>((resolve, reject) => {
@@ -13,7 +13,7 @@ const opened = () => {
   return asked(request)
 }
 
-const sumOf = async (file: Bytes) => toHex(new Uint8Array(await crypto.subtle.digest('SHA-256', file)))
+const sumOf = async (file: Bytes) => new Uint8Array(await crypto.subtle.digest('SHA-256', file)).toHex()
 
 export const store: Store = {
   read: async () => {

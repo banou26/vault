@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises'
 
 import { expect, test } from 'vitest'
 
-import { type Bytes, changePassword, create, open, save, toHex } from '../../src/vault/file'
+import { type Bytes, changePassword, create, open, save } from '../../src/vault/file'
 import { erase, set, shown } from '../../src/vault/items'
 
 const file: Bytes = new Uint8Array(await readFile(new URL('../../docs/example.vault', import.meta.url)))
@@ -32,7 +32,7 @@ test('the published example says what is written beside it', async () => {
   const { password, ...inside } = example
   expect(read(file, password)).toEqual(inside)
   const { key, items } = await open(file, password)
-  expect(toHex(key)).toBe(example.key)
+  expect(key.toHex()).toBe(example.key)
   expect(Object.values(items).map((item) => shown(item).name)).toEqual(expect.arrayContaining(['Bank', 'Wi-Fi']))
 })
 
@@ -41,7 +41,7 @@ test('one password from two keyboards opens the vault, and nothing is locked twi
   const files = [await save(vault), await save(vault)] as const
   expect((await open(files[0], ' Caf\u00e9 no. 1 ')).key).toEqual(vault.key)
   await expect(open(files[0], 'Caf\u00e9 no. 1')).rejects.toThrow('password')
-  const [one, two] = files.map((bytes) => toHex(bytes.slice(bytes.indexOf(10) + 1)).slice(0, 24))
+  const [one, two] = files.map((bytes) => bytes.slice(bytes.indexOf(10) + 1).toHex().slice(0, 24))
   expect(one).not.toBe(two)
   expect((await changePassword(vault, 'the same', 'a0a0a0a0')).header.password.salt).not.toBe(vault.header.password.salt)
 })
@@ -55,7 +55,7 @@ test('what the app writes is in the published format', async () => {
   expect(read(await save(vault), 'Correct horse battery staple')).toEqual({
     format: 1,
     stamp: [expect.any(Number), 'd3d3d3d3'],
-    key: toHex(vault.key),
+    key: vault.key.toHex(),
     body: { items: { file: { name: [[1, 'c2c2c2c2', 'Mail']] }, one: { name: [[...later, null], [...typed, 'Café']], password: [[...later, 'second'], [...typed, 'first']] }, two: { name: [typed] } } },
   })
 })

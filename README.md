@@ -10,7 +10,7 @@ A password manager that keeps one locked file on each of your devices. Your main
 
 ## Work on it
 
-Node 24 and npm.
+Node 26 and npm.
 
 ```sh
 npm ci
