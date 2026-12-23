@@ -80,6 +80,8 @@ export const host: Host = {
     return () => ear.close()
   },
   signIn,
+  // Safari, on a Mac, too, unless Vault is in the Dock or on the Home Screen
+  erases: navigator.vendor.startsWith('Apple') && !matchMedia('(display-mode: standalone)').matches,
   settings: {
     read: async () => read(),
     write: async (change) => localStorage.setItem('settings', JSON.stringify({ ...read(), ...change })),

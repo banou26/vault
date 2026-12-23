@@ -49,6 +49,8 @@ export type Host = {
   settings: { read: () => Promise<Settings>, write: (change: Partial<Settings>) => Promise<void> }
   /** Keeps the edits while a popup is closed. */
   draft: { read: () => Promise<Draft | undefined>, write: (draft?: Draft) => Promise<void> }
+  /** Only on the website, in a browser that deletes what a site keeps after a week without a visit. */
+  erases?: boolean
   /** Only in the popup. */
   page?: Page
   /** Only in the popup, which closes when a file or a passkey is asked for: goes on in the extension's tab, at a place such as `#settings`. */

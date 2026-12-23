@@ -11,7 +11,7 @@ test.use({ timezoneId: 'Asia/Tokyo' })
 const BANK = { Name: 'Bank', Username: '40291177', Password: 'wide-Harbor-41!', Website: 'bank.example' }
 const SHOP = { Name: 'Shop', Username: 'ada', Password: 't7kQ2xRm9VbL!', Website: 'shop.example' }
 
-test('the first visit makes a vault', async ({ page }) => {
+test('the first visit makes a vault', async ({ page, browserName }) => {
   await page.goto('/')
   await press(page, 'Create a vault')
   await expect(field(page, 'Main password')).toBeFocused()
@@ -37,12 +37,23 @@ test('the first visit makes a vault', async ({ page }) => {
   await press(page, 'Create')
   await expect(title(page)).toHaveText('Sync')
   await expect(page.getByRole('button', { name: 'Sign in to FKN' })).toBeVisible()
+  const alone = browserName === 'webkit' ? 'The vault is gone after a week without a visit' : 'Only on this device'
+  await expect(page.getByRole('status'), 'before the person says no').toHaveText(alone)
   await press(page, 'Not now')
   await expect(page.getByText('No logins yet')).toBeVisible()
-  await expect(page.getByText('Only on this device')).toBeVisible()
+  await expect(page.getByRole('status')).toHaveText(alone)
   await page.reload()
   await unlock(page, words)
   await expect(page.getByText('No logins yet')).toBeVisible()
+})
+
+test('Safari keeps the vault of an app in the Dock', async ({ page }) => {
+  await page.addInitScript(() => {
+    const { matchMedia } = globalThis
+    globalThis.matchMedia = (query) => (query === '(display-mode: standalone)' ? { ...matchMedia(query), matches: true } : matchMedia(query))
+  })
+  await begin(page)
+  await expect(page.getByRole('status')).toHaveText('Only on this device')
 })
 
 test('the browser is asked once to keep the vault, and not before there is one', async ({ page }) => {

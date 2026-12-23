@@ -7,7 +7,7 @@ import { back } from './place'
 
 /** Syncs when it shows and each time the person comes back to this window. */
 const useLine = () => {
-  const { host: { vault, signIn }, status, refresh, go } = useHere()
+  const { host: { vault, signIn, erases }, status, refresh, go } = useHere()
   const { shared, last } = status
   const { busy, said, say, run } = useWork()
   /** Nobody pressed for this one, and it can take half a minute. So it holds no button back. */
@@ -37,7 +37,7 @@ const useLine = () => {
     other: () => go('other'),
   }
   // after something went wrong there is always a button to press once more
-  const { text, button = said && 'Try again', does = 'sync' } = lineOf(status, busy || syncs)
+  const { text, button = said && 'Try again', does = 'sync' } = lineOf(status, busy || syncs, erases)
   return { text: said ?? text, button, press: press[does], connect, busy }
 }
 
