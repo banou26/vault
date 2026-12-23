@@ -1,6 +1,6 @@
 import { execFileSync, spawn } from 'node:child_process'
 import { generateKeyPairSync } from 'node:crypto'
-import { chmodSync, cpSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, mkdirSync, mkdtempSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -59,7 +59,7 @@ const project = { name: 'made-up', version: '0.0.0', dependencies: { 'made-up-li
 
 const all = mkdtempSync(join(tmpdir(), 'vault-release-'))
 const home = join(all, 'home')
-const env = { ...process.env, HOME: home, GIT_CONFIG_GLOBAL: join(home, 'gitconfig'), PATH: `${join(all, 'bin')}:${process.env.PATH}` }
+const env = { ...process.env, HOME: home, GIT_CONFIG_GLOBAL: join(home, 'gitconfig') }
 const git = (folder: string, ...args: string[]) => execFileSync('git', args, { cwd: folder, env, encoding: 'utf8' }).trim()
 
 const write = (folder: string, files: Record<string, string>) => {
@@ -82,10 +82,8 @@ beforeAll(() => {
   }
   write(all, {
     'home/gitconfig': '[user]\n  name = Somebody\n  email = somebody@made-up.example\n[init]\n  defaultBranch = main\n',
-    'bin/npx': '#!/bin/sh\necho "$*"\n! grep -rq "what Mozilla does not want" build/firefox\n',
     'start/.gitignore': 'node_modules\nbuild/\n',
   })
-  chmodSync(join(all, 'bin/npx'), 0o755)
   cpSync(join(root, 'scripts'), join(all, 'start/scripts'), { recursive: true })
   git(join(all, 'start'), 'init', '--quiet')
   commit(join(all, 'start'), {
@@ -110,7 +108,10 @@ const computer = (world: World = beginning(), before = join(all, 'origin')) => {
   mkdirSync(temporary)
   const leftovers = () => readdirSync(temporary).filter((name) => name.startsWith('vault-'))
 
-  const release = async (args = ['0.1.0'], { input = JSON.stringify(keys), meet = ((_, answer) => answer()) as Meet } = {}) => {
+  const release = async (
+    args = ['0.1.0'],
+    { input = JSON.stringify(keys), meet = (_, answer) => answer() }: { input?: string | Promise<string>, meet?: Meet } = {},
+  ) => {
     const before = leftovers()
     const server = await serve(world, keys, meet, () => child.kill('SIGKILL'))
     const child = spawn(process.execPath, ['--import', join(root, 'tests/release/redirect.mjs'), 'scripts/release.mjs', ...args], {
@@ -119,7 +120,7 @@ const computer = (world: World = beginning(), before = join(all, 'origin')) => {
     })
     let output = ''
     for (const stream of [child.stdout, child.stderr]) stream.on('data', (text) => (output += text))
-    child.stdin.end(input)
+    Promise.resolve(input).then((input) => child.stdin.end(input))
     const code = await new Promise<number | null>((resolve) => child.on('close', resolve))
     server.close()
     for (const secret of secrets) expect(output).not.toContain(secret)
@@ -244,7 +245,6 @@ test.each<[why: string, words: string, before: (it: Computer) => void, args?: st
   ['a website that does not say its version', 'site/index.html is not of 0.1.0', more({ 'site/index.html': 'Vault' })],
   ['another version', 'chrome/manifest.json is not of 0.1.0', more({ 'chrome/manifest.json': '{ "version": "0.0.9" }' })],
   ['a library without its license', 'firefox holds no license of made-up-library', more({ 'firefox/licenses/client.txt': '# Licenses' })],
-  ["a package that Mozilla's own check refuses", 'web-ext@10.10.0 lint', more({ 'firefox/page.js': 'what Mozilla does not want' })],
 ])('stops at %s before anything leaves', async (_, words, before, args, input) => {
   const it = computer()
   before(it)
@@ -253,6 +253,12 @@ test.each<[why: string, words: string, before: (it: Computer) => void, args?: st
   expect(code).toBe(1)
   expect(it.world).toMatchObject({ ...beginning(), github: {} })
   expect(git(it.origin, 'tag')).toBe('')
+})
+
+test('reads the keys only once the build is through, whose programs could take them', { timeout: 60_000 }, async () => {
+  const { checkout, release } = computer()
+  const packed = vi.waitFor(() => statSync(join(checkout, 'build/release/vault-0.1.0-firefox.zip')), { timeout: 60_000 })
+  expect((await release(undefined, { input: packed.then(() => JSON.stringify(keys)) })).code).toBe(0)
 })
 
 const refuse = (part: string, body: unknown, status = 200): Meet => async (url, answer) => (url.includes(part) ? { status, body } : answer())

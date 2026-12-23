@@ -23,3 +23,5 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps
       - run: npm run gate
+      # Mozilla's own check. It is not in the gate, since no lockfile holds what it brings, and here are no keys that it could take
+      - run: npx --yes web-ext@10.10.0 lint --no-config-discovery --source-dir build/firefox

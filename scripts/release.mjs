@@ -28,15 +28,6 @@ const run = async (folder, program, ...args) => {
   return stdout.trim()
 }
 
-/** They stay in this program: files, arguments and the environment can be read by others. An error about JSON would quote them. */
-const keysFrom = async (input) => {
-  try {
-    return JSON.parse(input.isTTY ? '' : await text(input))
-  } catch {
-    throw new Error('The keys have to come as JSON from the standard input: docs/release.md')
-  }
-}
-
 /** Goes on once GitHub has checked a commit, and only when it is green. */
 const checked = async (commit) => {
   const what = `GitHub's check of ${commit}`
@@ -79,7 +70,6 @@ const packagesOf = async (version, clone, tree) => {
   await run(tree, 'npm', 'run', 'build')
   // the word stands where only the owner can fill something in
   await run(tree, 'node', 'scripts/packages.mjs', '[OWNER:')
-  say(await run(tree, 'npx', '--yes', 'web-ext@10.10.0', 'lint', '--no-config-discovery', '--source-dir', 'build/firefox'))
 
   cpSync(join(tree, 'build/site'), join(out, 'site'), { recursive: true })
   for (const browser of ['chrome', 'firefox']) await run(join(tree, 'build', browser), 'zip', '-qrXD', zip(browser), '.')
@@ -94,6 +84,15 @@ const packagesOf = async (version, clone, tree) => {
   }
 }
 
+/** They stay in this program: files, arguments and the environment can be read by others. An error about JSON would quote them. */
+const readKeys = async () => {
+  try {
+    return JSON.parse(process.stdin.isTTY ? '' : await text(process.stdin))
+  } catch {
+    throw new Error('The keys have to come as JSON from the standard input: docs/release.md')
+  }
+}
+
 /** Hands everything over before anything is published, so that a refusal comes while nothing has happened yet. */
 const publish = async (places) => {
   const missing = []
@@ -102,11 +101,13 @@ const publish = async (places) => {
   for (const { send } of missing) await send()
 }
 
-const release = async (version, isTry, keys, work) => {
+const release = async (version, isTry, work) => {
   const clone = join(work, 'clone')
   const { isBegun, commit } = await commitOf(version, clone)
   say(`Building ${version} from ${commit}`)
   const it = { version, commit, ...(await packagesOf(version, clone, join(work, 'tree'))) }
+  // not before: a build runs programs of many others, and they could read the keys from the memory of this one
+  const keys = isTry ? {} : await readKeys()
   const places = [
     { name: 'Website', files: [it.site], at: 'https://dash.cloudflare.com', ...(keys.cloudflare && website(it, keys.cloudflare)) },
     { name: 'Chrome', files: [it.chrome], at: 'https://chrome.google.com/webstore/devconsole', ...(keys.chrome && chrome(it, keys.chrome)) },
@@ -138,7 +139,7 @@ try {
   const [version, option] = process.argv.slice(2)
   const isTry = option === '--try'
   if (!/^\d+\.\d+\.\d+$/.test(version) || (option && !isTry)) throw new Error('node scripts/release.mjs 0.1.0 [--try]')
-  await release(version, isTry, isTry ? {} : await keysFrom(process.stdin), work)
+  await release(version, isTry, work)
 } catch (error) {
   console.error(error.message)
   process.exitCode = 1
