@@ -5,7 +5,7 @@ import { lineOf } from '../../src/screens/line'
 
 type Last = NonNullable<Status['last']>
 const line = (state: Last['state'] | undefined, { shared = true, unsent = false, runs = false } = {}) => {
-  const { text, button } = lineOf({ vault: true, open: true, shared, unsent, last: state && { state, version: 'one', account: 'Ben' } }, runs)
+  const { text, button } = lineOf({ vault: true, open: true, shared, unsent, passkey: undefined, last: state && { state, version: 'one', account: 'Ben' } }, runs)
   return [text, button].filter(Boolean).join(' | ')
 }
 

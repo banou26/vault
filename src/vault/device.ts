@@ -1,11 +1,14 @@
-import { type Bytes, changePassword, create, mergeCopies, nameOf, open, random, read, Refused, same, save, type Vault } from './file'
+import { type Bytes, changePassword, create, lockKey, mergeCopies, nameOf, open, random, read, Refused, same, save, unlockKey, type Vault } from './file'
 import { equal, erase, type Fields, type Items, left, merge, set, shown } from './items'
+
+/** A passkey that opens the vault on this device, and what to ask it. To the same question it always gives the same 32 secret bytes. */
+export type Passkey = { id: Bytes, transports: AuthenticatorTransport[], question: Bytes }
 
 /**
  * All that a device keeps, always written as a whole: its copy of the vault, and which version at FKN is inside it. `end` is how the file of that version
- * ended. Ours ends otherwise as long as something waits here.
+ * ended. Ours ends otherwise as long as something waits here. `locked` is the vault's key under the answer of the passkey.
  */
-export type Kept = { file?: Bytes, seen?: { version: string, end: string } }
+export type Kept = { file?: Bytes, seen?: { version: string, end: string }, passkey?: Passkey & { locked: Bytes } }
 /** Gives back exactly what was written, or throws. */
 export type Store = { read: () => Promise<Kept>, write: (kept: Kept) => Promise<void> }
 /** Runs one piece of work at a time among all windows of the device. */
@@ -72,10 +75,12 @@ export const startDevice = (store: Store, alone: Alone, changed = async () => {}
    */
   const take = (theirs: Vault, bytes: Bytes, version: string, own?: Bytes) =>
     alone(async () => {
-      const { file } = await store.read()
+      const { file, passkey } = await store.read()
       if (own && !(await keyOf(file, own))) return undefined
       const both = file ? mergeCopies(await open(file, own ?? theirs.key), theirs) : theirs
-      await store.write({ file: same(both, theirs) ? bytes : await save(both), seen: { version, end: end(bytes) } })
+      // the passkey has the key of the vault that was here
+      const stays = (await keyOf(file, theirs.key)) && passkey
+      await store.write({ file: same(both, theirs) ? bytes : await save(both), seen: { version, end: end(bytes) }, passkey: stays })
       return both
     })
 
@@ -113,7 +118,7 @@ export const startDevice = (store: Store, alone: Alone, changed = async () => {}
         const kept = await store.read()
         // after an edit, or with another copy here by now, the next round looks once more
         if (!kept.file || end(kept.file) !== end(file)) return false
-        await store.write({ file, seen: { version: landed, end: end(file) } })
+        await store.write({ ...kept, seen: { version: landed, end: end(file) } })
         return true
       })
       if (sent) return { state: 'done', version: landed }
@@ -144,8 +149,14 @@ export const startDevice = (store: Store, alone: Alone, changed = async () => {}
   return {
     sync,
     status: async () => {
-      const { file, seen } = await store.read()
-      return { vault: !!file, open: !!(await keyOf(file)), shared: !!seen, unsent: !!file && seen?.end !== end(file) }
+      const { file, seen, passkey } = await store.read()
+      return {
+        vault: !!file,
+        open: !!(await keyOf(file)),
+        shared: !!seen,
+        unsent: !!file && seen?.end !== end(file),
+        passkey: passkey && { id: passkey.id, transports: passkey.transports, question: passkey.question },
+      }
     },
 
     create: async (password: string) => {
@@ -165,6 +176,29 @@ export const startDevice = (store: Store, alone: Alone, changed = async () => {}
     /** Unlocks this vault for good, whatever the main password is by then. */
     key: () => key,
     changePassword: (password: string) => change((vault) => changePassword(vault, password, by())),
+
+    /** From now on this passkey opens the vault here, too. `answer` is what it says to its question. */
+    keepPasskey: ({ answer, ...passkey }: Passkey & { answer: Bytes }) =>
+      alone(async () => {
+        const kept = await store.read()
+        const own = await keyOf(kept.file)
+        if (!own) throw new Refused('password')
+        await store.write({ ...kept, passkey: { ...passkey, locked: await lockKey(own, answer) } })
+      }),
+    dropPasskey: () =>
+      alone(async () => {
+        const { passkey: _, ...kept } = await store.read()
+        await store.write(kept)
+      }),
+    /** Unlocks with the passkey's answer. The `next` question takes the place of that one, so that no later answer opens an old copy of this disk. */
+    unlockWith: (answer: Bytes, next: { question: Bytes, answer: Bytes }) =>
+      alone(async () => {
+        const { passkey, ...kept } = await store.read()
+        if (!passkey) throw new Refused('password')
+        const own = await unlockKey(passkey.locked, answer)
+        await store.write({ ...kept, passkey: { ...passkey, question: next.question, locked: await lockKey(own, next.answer) } })
+        key = own
+      }),
 
     /** What is in another vault at FKN. Whoever made it can read all that is added to it, so a person looks before they join. */
     other: async (fkn: Fkn, password: string) => {

@@ -46,6 +46,10 @@ const unlock = async (key: Bytes, locked: Bytes, beside: Bytes) => {
 }
 const nothing = new Uint8Array()
 
+/** The vault's key is locked in one way, whether the other key comes from the main password or from a passkey. */
+export const lockKey = (key: Bytes, by: Bytes) => lock(by, key, nothing)
+export const unlockKey = (locked: Bytes, by: Bytes) => unlock(by, locked, nothing).catch(refuse('password'))
+
 const stretch = (password: string, salt: Bytes) =>
   new Uint8Array(argon2id(encode(password.normalize('NFKC')), salt, { m: 64 * 1024, t: 3, p: 1, dkLen: 32 }))
 
@@ -53,11 +57,11 @@ export const nameOf = async (key: Bytes) => new Uint8Array(await crypto.subtle.d
 
 const keyIn = async ({ password: { salt, locked } }: Header, password: string) => {
   const made = stretch(password, Uint8Array.fromHex(salt)) // throws where there are no 64 MiB, and that is not a wrong password
-  return unlock(made, Uint8Array.fromHex(locked), nothing).catch(refuse('password'))
+  return unlockKey(Uint8Array.fromHex(locked), made)
 }
 const headerFor = async (key: Bytes, password: string, stamp: Stamp): Promise<Header> => {
   const salt = random(16)
-  const locked = await lock(stretch(password, salt), key, nothing)
+  const locked = await lockKey(key, stretch(password, salt))
   const header = { format: FORMAT, vault: await nameOf(key), password: { stamp, salt: salt.toHex(), locked: locked.toHex() } }
   await keyIn(header, password) // tried once, before it takes the place of the one that works
   return header

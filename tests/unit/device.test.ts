@@ -6,7 +6,7 @@ import { beforeEach, expect, test, vi } from 'vitest'
 import type { Device, Fkn } from '../../src/vault/device'
 import { type Bytes, create, open, Refused, type Vault } from '../../src/vault/file'
 import type { Fields } from '../../src/vault/items'
-import { account, computer } from '../fakes'
+import { account, computer, makePasskey, touch } from '../fakes'
 
 const PASSWORD = 'correct horse battery staple'
 const NEW = 'a new main password'
@@ -451,6 +451,115 @@ test('only a wrong password is called one', async () => {
     throw new RangeError('Array buffer allocation failed')
   })
   await expect(device.unlock(PASSWORD)).rejects.toThrow(RangeError)
+})
+
+// a passkey
+
+/** Whether a touch opens this window's vault. */
+const opensWithTouch = async (device: Device) => {
+  device.lock()
+  await (await touch(device)).unlock()
+  return (await device.status()).open
+}
+
+test('a passkey opens the vault, with another question each time, and no old copy of the disk opens with a later answer', async () => {
+  const { disk, window } = computer()
+  const device = window()
+  await device.create(PASSWORD)
+  await device.set('bank', { password: 'first' })
+  await makePasskey(device)
+  const copies = [disk.kept]
+  for (let times = 0; times < 3; times += 1) {
+    device.lock()
+    const { answer, later, unlock } = await touch(device)
+    await unlock()
+    expect(await password(device)).toBe('first')
+    copies.push(disk.kept)
+    const [before, after] = copies.slice(-2).map((kept) => computer(structuredClone(kept)).window()) as [Device, Device]
+    const next = { question: new Uint8Array(32), answer: later }
+    await expect(before.unlockWith(later, next)).rejects.toThrow(refused('password'))
+    await expect(after.unlockWith(answer, next)).rejects.toThrow(refused('password'))
+    await after.unlockWith(later, next)
+    expect(await password(after)).toBe('first')
+  }
+  expect(new Set(copies.map(({ passkey }) => passkey!.question.toHex())).size).toBe(4)
+  const { locked: _, ...asks } = disk.kept.passkey!
+  expect((await device.status()).passkey, 'a page gets what it has to ask, and not what is locked').toStrictEqual(asks)
+})
+
+test('it stays through every change and sync, and a new main password does not touch it', async () => {
+  const { mine, laptop, phone } = await pair()
+  await makePasskey(laptop)
+  await laptop.set('bank', { password: 'second' })
+  expect(await opensWithTouch(laptop)).toBe(true)
+  await laptop.sync(mine.fkn)
+  expect(await opensWithTouch(laptop), 'after it was sent').toBe(true)
+  await phone.changePassword(NEW)
+  await settle(mine.fkn, phone, laptop)
+  expect(await opensWithTouch(laptop), 'after another device changed the main password').toBe(true)
+  await phone.changePassword('a third one')
+  await phone.sync(mine.fkn)
+  laptop.lock()
+  await laptop.unlockFrom(mine.fkn, 'a third one')
+  expect(await opensWithTouch(laptop), 'after the new one came in with it').toBe(true)
+  await laptop.changePassword(PASSWORD)
+  expect(await opensWithTouch(laptop)).toBe(true)
+  await settle(mine.fkn, laptop, phone)
+  expect((await phone.status()).passkey, 'it is for one device').toBeUndefined()
+
+  const before = await laptop.status()
+  await laptop.dropPasskey()
+  expect(await laptop.status()).toEqual({ ...before, passkey: undefined })
+  await laptop.unlock(PASSWORD)
+})
+
+test('it goes with its vault, and opens no other one', async () => {
+  const { mine } = await pair()
+  const { disk, window } = computer()
+  const device = window()
+  await device.create('another one')
+  await makePasskey(device)
+  const { unlock } = await touch(device)
+  await device.join(mine.fkn, PASSWORD, (await mine.fkn.look())!)
+  expect(disk.kept.passkey).toBeUndefined()
+  await expect(unlock()).rejects.toThrow(refused('password'))
+
+  await makePasskey(device)
+  const late = await touch(device)
+  const tab = window()
+  await tab.unlock(PASSWORD)
+  await device.forget()
+  await device.create('a third one')
+  expect(disk.kept.passkey).toBeUndefined()
+  await expect(makePasskey(tab), 'its key is for the vault before').rejects.toThrow(refused('password'))
+  device.lock()
+  await expect(late.unlock()).rejects.toThrow(refused('password'))
+  await expect(makePasskey(device), 'only an open vault can be given one').rejects.toThrow(refused('password'))
+  expect(await device.status()).toMatchObject({ open: false, passkey: undefined })
+})
+
+test('of two windows that ask at the same time one opens, and an edit in a third one stays', async () => {
+  const { window } = computer()
+  const [popup, one, other] = [window(), window(), window()]
+  await popup.create(PASSWORD)
+  await makePasskey(popup)
+  const [first, second] = [await touch(one), await touch(other)]
+  const came = await Promise.allSettled([first.unlock(), second.unlock(), popup.set('bank', { password: 'first' })])
+  expect(came).toMatchObject([{ status: 'fulfilled' }, { reason: { why: 'password' } }, { status: 'fulfilled' }])
+  expect([(await other.status()).open, await password(one)]).toEqual([false, 'first'])
+  expect(await opensWithTouch(other), 'the next time').toBe(true)
+})
+
+test('a stop before the disk has the new question leaves the one that opens', async () => {
+  const { store, window } = computer()
+  const device = window()
+  await device.create(PASSWORD)
+  await makePasskey(device)
+  device.lock()
+  const { unlock } = await touch(device)
+  vi.spyOn(store, 'write').mockRejectedValueOnce(new Error('no room'))
+  await expect(unlock()).rejects.toThrow('no room')
+  expect(await opensWithTouch(device)).toBe(true)
 })
 
 // what may not be written over

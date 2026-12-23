@@ -1,5 +1,5 @@
-import { type Fkn, type Kept, startDevice } from '../src/vault/device'
-import type { Bytes } from '../src/vault/file'
+import { type Device, type Fkn, type Kept, type Passkey, startDevice } from '../src/vault/device'
+import { type Bytes, join, random, Refused } from '../src/vault/file'
 
 /** One account's file. `race` runs once, just before the next write. */
 export const account = (name = 'mine') => {
@@ -33,4 +33,22 @@ export const computer = (kept: Kept = {}) => {
   }
   const store = { read: async () => disk.kept, write: async (next: Kept) => void (disk.kept = next) }
   return { disk, store, alone, window: () => startDevice(store, alone) }
+}
+
+/** What a passkey says: always the same to the same question, and no other passkey says that. */
+export const answerOf = async ({ id }: Pick<Passkey, 'id'>, question: Bytes) => new Uint8Array(await crypto.subtle.digest('SHA-256', join(id, question)))
+
+/** Somebody makes a passkey for the open vault. */
+export const makePasskey = async (device: Device) => {
+  const passkey: Passkey = { id: random(16), transports: ['usb'], question: random(32) }
+  await device.keepPasskey({ ...passkey, answer: await answerOf(passkey, passkey.question) })
+}
+
+/** Somebody touches the passkey of this device. The vault opens only with what comes back, so that something else can happen first. */
+export const touch = async (device: Device) => {
+  const { passkey } = await device.status()
+  if (!passkey) throw new Refused('password')
+  const question = random(32)
+  const [answer, later] = [await answerOf(passkey, passkey.question), await answerOf(passkey, question)]
+  return { answer, later, unlock: () => device.unlockWith(answer, { question, answer: later }) }
 }

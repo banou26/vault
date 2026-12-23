@@ -11,14 +11,15 @@ import { mkdir, writeFile } from 'node:fs/promises'
 import { expect, test, vi } from 'vitest'
 
 import { type Device, type Fkn, type Kept, startDevice } from '../../src/vault/device'
-import { type Bytes, open, read, Refused } from '../../src/vault/file'
+import { type Bytes, nameOf, open, read, Refused, unlockKey } from '../../src/vault/file'
 import { compare, type Items, left } from '../../src/vault/items'
 import { newId } from '../../src/vault/login'
+import { answerOf, makePasskey, touch } from '../fakes'
 
 type Account = { name: string, epoch: number, version: number, file?: { bytes: Bytes, epoch: number } }
 /** `off`: somebody took the vault off this computer. `opening`: how many windows are asked to open one just now. */
 type Computer = { name: string, disk: Kept, busy?: Window, windows: Window[], online: boolean, account: Account, skew: number, off?: boolean, opening: number }
-type Window = { computer: Computer, vault: Device, running: number, erasing: Set<string> }
+type Window = { computer: Computer, vault: Device, running: number, erasing: Set<string>, dropping: number }
 type Step = { window: Window, what: string, ready: () => boolean, run: () => Promise<void> }
 
 class Away extends Error {}
@@ -124,7 +125,7 @@ const live = async (seed: number) => {
 
   const computers: Computer[] = []
   const openWindow = (computer: Computer) => {
-    const window = { computer, running: 0, erasing: new Set() } as unknown as Window
+    const window = { computer, running: 0, erasing: new Set(), dropping: 0 } as unknown as Window
     const look = async () => {
       const { file } = computer.disk
       // whoever erases a login gives up what is in it here
@@ -132,8 +133,11 @@ const live = async (seed: number) => {
       return computer.disk
     }
     const write = async (kept: Kept) => {
-      const { file } = computer.disk
+      const { file, passkey } = computer.disk
       if (file && kept.file) await replaced(file, kept.file)
+      const [was, is] = [file, kept.file].map((one) => one && read(one).header.vault)
+      const lost = passkey && !kept.passkey && was === is && !window.dropping
+      if (lost || (kept.passkey && (await opensWith(kept.passkey)) !== is)) problem('a passkey does not open the vault any more')
       if (!file && kept.file && computer.off && !computer.opening) problem('a vault that was taken off a computer came back by itself')
       if (kept.file) computer.off = false
       else await loss('the vault was taken off this computer', () => Object.assign(computer, { off: !computer.opening, disk: {} }))
@@ -151,6 +155,9 @@ const live = async (seed: number) => {
     computer.windows.push(window)
     return window
   }
+  /** The name of the vault that a touch opens. */
+  const opensWith = async (passkey: NonNullable<Kept['passkey']>) =>
+    unlockKey(passkey.locked, await answerOf(passkey, passkey.question)).then(nameOf, () => 'none')
   const close = (window: Window) => {
     const { computer } = window
     steps = steps.filter((step) => step.window !== window)
@@ -293,6 +300,12 @@ const live = async (seed: number) => {
     return why
   }
 
+  const unlockWithTouch = async (window: Window) => {
+    const { unlock } = await touch(window.vault)
+    await later(window, 'waits for the finger', () => {})
+    await unlock()
+  }
+
   /** Somebody opens the app, unlocks it, and answers what it asks. `tired`: they replace another vault at FKN and do not put both together. */
   const visit = async (window: Window, tired = false) => {
     const { vault, computer: { account } } = window // the buttons have the account's name
@@ -303,6 +316,7 @@ const live = async (seed: number) => {
       if (account === anna) await attempt(async () => (found = (await vault.sync(fkn)).state))
       if (found === 'empty' || (found === 'away' && chance(0.15))) await begins()
     }
+    if (chance(0.5)) await attempt(() => unlockWithTouch(window))
     for (const password of passwords.toReversed()) {
       if ((await vault.status()).open) break
       let why = await attempt(() => vault.unlock(password))
@@ -341,6 +355,12 @@ const live = async (seed: number) => {
       if (!(await window.vault.status()).open) return
       await window.vault.changePassword(newPassword())
       await sync(window)
+    })],
+    [3, (computer) => act(computer, 'switches the passkey on or off', async (window) => {
+      const { open, passkey } = await window.vault.status()
+      if (!passkey || chance(0.7)) return open && makePasskey(window.vault)
+      window.dropping += 1
+      await window.vault.dropPasskey().finally(() => (window.dropping -= 1))
     })],
     [1, ({ disk }) => disk.file && backups.push(disk.file)],
     [1.5, (computer) => act(computer, 'opens a backup', async (window) => {
@@ -407,6 +427,12 @@ const live = async (seed: number) => {
   for (const { disk } of computers) {
     if (!disk.file) problem('a device never gets the vault')
     else if (!anna.file || Buffer.compare(disk.file, anna.file.bytes)) problem('a device and FKN ended up different')
+  }
+  for (const computer of computers) {
+    if (!computer.disk.passkey) continue
+    const window = restart(computer)
+    await drive(window, 'is opened with the passkey', () => unlockWithTouch(window))
+    await drive(window, 'is looked at', async () => (await window.vault.status()).open || problem('a passkey does not open the vault'))
   }
   const all = await everywhere()
   for (const value of typed) if (!all.has(value) && !excused.has(value)) problem('something typed is nowhere')

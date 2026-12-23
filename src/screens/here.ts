@@ -59,7 +59,7 @@ export const whyOf = (error: unknown) => (error as { why?: string }).why ?? (/Ra
 
 /** `why` this device's copy cannot be used: the disk gave back something else than was written, or a newer version of Vault wrote it. */
 export type Seen = { status: Status, items: Item[], why?: 'damaged' | 'newer' }
-const CLOSED: Status = { vault: true, open: false, shared: false, unsent: false, last: undefined }
+const CLOSED: Status = { vault: true, open: false, shared: false, unsent: false, passkey: undefined, last: undefined }
 
 /** Looks again until the disk answers. `wait` hears each time that it did not. */
 export const look = async (vault: Host['vault'], wait: () => void): Promise<Seen> => {
