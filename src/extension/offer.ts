@@ -66,16 +66,17 @@ export const startOffers = (vault: Pick<Vault, 'key' | 'list' | 'status'>) => {
   }
 
   /** Keeps a dot on the button, and opens the popup once the page has been calm for a second. After the vault was locked there is only the dot. */
-  const watch = async (tabId: number, { turn, newPassword }: Waiting, documentId: string) => {
+  const watch = async (tabId: number, { site, turn, newPassword }: Waiting, documentId: string) => {
     let opens = true
     for (let calm = 0; (await read(tabId))?.turn === turn; await new Promise((done) => setTimeout(done, 1000))) {
       const tab = await chrome.tabs.get(tabId).catch(() => undefined)
       if (!tab) return drop(tabId)
       await chrome.action.setBadgeText({ tabId, text: DOT }) // a browser takes it away when the tab goes on to another page
       const seen = await look(tabId)
-      // another page that wants the password again: the website did not take this one
-      const isRefused = seen.some((one) => one.documentId !== documentId && one.kinds.includes('password') && !one.kinds.includes('newPassword'))
-      if (isRefused && !newPassword) await drop(tabId)
+      // another page of this website that wants the password again: it did not take this one
+      const asksAgain = seen.some(({ origin, documentId: other, kinds }) =>
+        other !== documentId && isNear(origin, site) && kinds.includes('password') && !kinds.includes('newPassword'))
+      if (asksAgain && !newPassword) await drop(tabId)
       opens &&= !!vault.key()
       calm = opens && tab.active && tab.url?.startsWith('http') && seen.every(({ kinds }) => isCalm(kinds)) ? calm + 1 : 0
       if (calm > 1) opens = await openPopup(tab).then(() => false, () => true)

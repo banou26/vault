@@ -9,7 +9,7 @@ import { account, computer } from '../fakes'
 // What a browser test cannot do: a computer that sleeps or locks, and a quarter of an hour
 
 const fkn = { asked: 0, isReached: true }
-const parts = vi.hoisted(() => ({}) as { disk: ReturnType<typeof computer>, reach: Reach, seen: Pick<Seen, 'documentId' | 'kinds'>[] })
+const parts = vi.hoisted(() => ({}) as { disk: ReturnType<typeof computer>, reach: Reach, seen: Omit<Seen, 'tabId'>[] })
 vi.mock('../../src/vault/disk', () => ({ get store() { return parts.disk.store }, get alone() { return parts.disk.alone } }))
 vi.mock('../../src/extension/fkn', () => ({ get reach() { return parts.reach }, signIn: async () => {} }))
 vi.mock('../../src/extension/page/tab', () => ({ look: async () => parts.seen }))
@@ -162,16 +162,20 @@ test('a username that comes alone is for the password after it, and takes the pl
 test('a password that the website did not take is not offered, but a new one always is', async () => {
   const { ask, type, waits } = browser
   const kinds = ['username', 'password'] satisfies Seen['kinds']
+  const show = (documentId: string, origin = 'https://shop.example') => { parts.seen = [{ documentId, origin, kinds }] }
   const offered = async (kinds: string[]) => ((await ask('offer', 7, kinds)).value as unknown as { fields: object } | undefined)?.fields
   const look = () => new Promise((done) => setTimeout(done, 200))
-  parts.seen = [{ documentId: 'first', kinds }]
+  show('first')
   type(SIGN_IN)
   await expect.poll(waits).toMatchObject(SIGN_IN)
   await look()
   expect([await offered(kinds), await offered(['code'])], 'the page still asks, and may not have an answer yet').toEqual([undefined, undefined])
   expect(await offered([])).toMatchObject(SIGN_IN)
 
-  parts.seen = [{ documentId: 'second', kinds }]
+  show('second', 'https://bank.example')
+  await new Promise((done) => setTimeout(done, 1200))
+  expect(waits(), 'another website asks').toMatchObject(SIGN_IN)
+  show('third', 'https://login.shop.example')
   await expect.poll(waits, { timeout: 3000 }).toBeUndefined()
   type({ password: 'secret', newPassword: 'another' })
   await expect.poll(waits).toBeDefined()
