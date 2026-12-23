@@ -46,7 +46,7 @@ inBoth((rig, name) => {
   })
 
   // Chromium keeps its private windows from the scripts of a test
-  if (name === 'firefox') test('a private window has the same vault, and adds to it', async () => {
+  if (name === 'firefox') test('a private window has the same vault, and nothing of it is kept', async () => {
     const { ask, popup, visit, originOf } = rig()
     const site = `site ${originOf('shop.example')}`
     await ask('create', PASSWORD)
@@ -58,9 +58,9 @@ inBoth((rig, name) => {
     await expect.poll(page.values).toEqual(['ada', 'secret'])
     await page.fill({ '[type=password]': 'er' })
     await page.press('button')
-    await expect.poll(popup.text).toContain('Update the password?')
-    await popup.press('Update')
-    await expect.poll(async () => (await ask('list')).value).toEqual([{ id: 'one', deleted: false, fields: { username: 'ada', password: 'secreter', [site]: true } }])
+    await expect.poll(page.text).toContain('Welcome')
+    await new Promise((done) => setTimeout(done, 4000))
+    expect([await popup.isOpen(), await page.badge()]).toEqual([false, ''])
   })
 
   if (name === 'firefox') test('an update does not come in the middle of an edit', async () => {

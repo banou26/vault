@@ -79,8 +79,8 @@ chrome.runtime.onMessage.addListener((message: Call | Message, { origin, tab, do
     return ready.then(lockIfLate).then(() => answer(() => (asked[message.call as keyof Background] as (...given: unknown[]) => unknown)(...message.given))).finally(keep)
   }
   if ('open' in message) void openPopup(tab!).catch(() => {})
-  // a frame that its page has locked in has no address of its own, so nothing can be saved for it
-  if ('typed' in message && origin?.startsWith('http')) void ready.then(lockIfLate).then(() => offers.hear(message.typed, origin, tab!.id!, documentId!)).catch(() => {})
+  // a frame that its page has locked in has no address of its own, so nothing can be saved for it. And nothing is kept of a private window
+  if ('typed' in message && origin?.startsWith('http') && !tab!.incognito) void ready.then(lockIfLate).then(() => offers.hear(message.typed, origin, tab!.id!, documentId!)).catch(() => {})
   return undefined
 })
 

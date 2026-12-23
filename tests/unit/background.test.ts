@@ -49,7 +49,7 @@ const startBrowser = () => {
   })
   const ask = (call: string, ...given: unknown[]) => heard.message!({ call, given }, { origin: 'chrome-extension://vault' }) as Promise<{ value: { open: boolean } }>
   /** What a document of tab 7 says that somebody typed. */
-  const type = (typed: object, origin = 'https://shop.example') => heard.message!({ typed }, { origin, tab: { id: 7 }, documentId: 'first' })
+  const type = (typed: object, origin = 'https://shop.example', incognito = false) => heard.message!({ typed }, { origin, tab: { id: 7, incognito }, documentId: 'first' })
   return { heard, storage, alarms, windows, ask, type, waits: () => storage.session.kept['typed 7'], isOpen: async () => (await ask('status')).value.open }
 }
 
@@ -131,9 +131,10 @@ test('a tab that is older than the extension gets its script, and our own websit
 
 const SIGN_IN = { username: 'ada', password: 'secret' }
 
-test('what is typed waits for five minutes, and only with an address to save it for', async () => {
+test('what is typed waits for five minutes, only with an address to save it for, and never out of a private window', async () => {
   const { heard, storage, alarms, type, waits } = browser
   for (const origin of ['null', 'moz-nullprincipal:{0}']) expect(type(SIGN_IN, origin)).toBeUndefined()
+  type(SIGN_IN, undefined, true)
   await new Promise((done) => setTimeout(done, 100))
   expect(waits()).toBeUndefined()
   expect(type(SIGN_IN)).toBeUndefined()
