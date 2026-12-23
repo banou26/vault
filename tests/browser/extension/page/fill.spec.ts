@@ -93,7 +93,9 @@ inBoth((rig) => {
 
     const at = (name: string) => frames.find((frame) => frame.origin.includes(name))!
     expect(await page.fill(at('bank'), at('login').origin, login)).toEqual([])
-    expect(await page.fill(at('null'), page.address('', { host: 'app.shop.example' }), login)).toEqual([])
+    for (const address of [page.address('', { host: 'app.shop.example' }), 'androidapp://com.shop.example']) {
+      expect(await page.fill(at('null'), address, login), address).toEqual([])
+    }
     expect(await page.fill(at('login'), at('login').origin, login)).toEqual(['username', 'password'])
     expect(await inputs(page, 'login.shop.example')).toEqual(both)
     expect(await inputs(page, 'bank.example')).toEqual(['', ''])
@@ -140,6 +142,17 @@ inBoth((rig) => {
     await page.open('<form><input type="password"><input type="password"></form>')
     expect(await fill(page, { password: 'new' })).toEqual(['newPassword'])
     expect(await inputs(page)).toEqual(['new', 'new'])
+  })
+
+  test('fills a field that the edge of the window cuts, wherever', async () => {
+    const page = rig()
+    for (const shown of [1, 12, 18, 20, 37]) {
+      for (const place of [`top: calc(100vh - ${shown}px)`, `left: calc(100vw - ${shown}px)`]) {
+        await page.open(`<form><input name="user"><input type="password" style="position: absolute; margin: 0; ${place}"></form>`)
+        expect(await fill(page), place).toEqual(['username', 'password'])
+        expect(await inputs(page), place).toEqual(both)
+      }
+    }
   })
 
   test('shows the password in no field for something else', async () => {

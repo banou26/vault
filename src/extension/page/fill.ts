@@ -2,23 +2,26 @@ import { forms, isCode, type Kind, kinds } from './fields'
 
 export type Values = { [kind in Kind]?: string }
 
-const hasKeyboard = (field: HTMLInputElement) => (field.getRootNode() as Document | ShadowRoot).activeElement === field
+const rootOf = (field: HTMLInputElement) => field.getRootNode() as Document | ShadowRoot
+const hasKeyboard = (field: HTMLInputElement) => rootOf(field).activeElement === field
 
-const isInView = (field: HTMLInputElement) => {
+const middleOf = (field: HTMLInputElement) => {
   const { left, top, width, height } = field.getBoundingClientRect()
-  return (field.getRootNode() as Document | ShadowRoot).elementsFromPoint(left + width / 2, top + height / 2).includes(field)
+  return [left + width / 2, top + height / 2] as const
 }
+const isInView = (field: HTMLInputElement) => rootOf(field).elementsFromPoint(...middleOf(field)).includes(field)
 
 const isOpaque = (element: Element) => element.checkVisibility({ opacityProperty: true })
 
 /** A page hides fields to catch programs, or to get more than somebody meant to give. */
 const isSeen = (field: HTMLInputElement) => {
-  const { left, top, right, bottom, width, height } = field.getBoundingClientRect()
+  const { width, height } = field.getBoundingClientRect()
   if (width < 10 || height < 10 || !field.checkVisibility({ visibilityProperty: true })) return false
   // some are transparent, and show a label or the boxes of a code in their place
   if (![field, ...(field.labels ?? [])].some(isOpaque) && !isCode(field)) return false
-  const isScrolledAway = right <= 0 || bottom <= 0 || left >= innerWidth || top >= innerHeight
-  return isScrolledAway ? right + scrollX > 0 && bottom + scrollY > 0 : isInView(field)
+  const [x, y] = middleOf(field)
+  const isScrolledAway = x < 0 || y < 0 || x >= innerWidth || y >= innerHeight
+  return isScrolledAway ? x + scrollX > 0 && y + scrollY > 0 : isInView(field)
 }
 
 const signIns = () => forms().map((form) => kinds(form.filter(isSeen))).filter((found) => found.size)
@@ -26,14 +29,14 @@ const signIns = () => forms().map((form) => kinds(form.filter(isSeen))).filter((
 const type = (field: HTMLInputElement, value: string) => {
   field.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' })
   if (!isInView(field)) return false
-  field.focus({ preventScroll: true })
+  field.focus()
   if (field.readOnly || field.disabled) return false
   field.select()
   // arrives like typing, in whatever field has the keyboard
   if (hasKeyboard(field)) document.execCommand('insertText', false, value)
   if (field.value !== value) {
     field.value = value
-    for (const name of ['input', 'change']) field.dispatchEvent(new Event(name, { bubbles: true, composed: true }))
+    for (const name of ['input', 'change']) field.dispatchEvent(new Event(name, { bubbles: true }))
   }
   return !!field.value
 }
@@ -41,7 +44,8 @@ const type = (field: HTMLInputElement, value: string) => {
 const look = () => ({ origin: self.origin, kinds: [...new Set(signIns().flatMap((found) => [...found.values()]))] })
 
 const fill = (address: string, values: Values): Kind[] => {
-  if (self.origin !== new URL(address).origin) return []
+  // 'null' is what a frame that belongs to nobody says, and also what an address says that is none of the web
+  if (self.origin === 'null' || self.origin !== new URL(address).origin) return []
   const all = signIns()
   const wanted =
     all.find((found) => [...found.keys()].some(hasKeyboard)) ??
