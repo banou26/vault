@@ -420,6 +420,15 @@ test('it sends what waits before it says what is lost', async ({ page }) => {
   await answer(page)
   await expect(page.getByRole('dialog'), 'nothing was removed before').toContainText('The vault stays at FKN.')
   expect(await writes(page)).toBe(2)
+  await page.evaluate(() => {
+    const { forget } = standIn.vault
+    standIn.vault.forget = async () => {
+      standIn.vault.forget = forget
+      throw new Error('no disk')
+    }
+  })
+  await press(page, 'Remove')
+  await expect(page.getByRole('dialog')).toContainText('Not saved')
   await press(page, 'Remove')
   await expect(page.getByRole('button', { name: 'Create a vault' })).toBeVisible()
 })
