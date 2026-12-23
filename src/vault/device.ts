@@ -1,5 +1,5 @@
 import { type Bytes, changePassword, create, lockKey, mergeCopies, nameOf, open, random, read, Refused, same, save, unlockKey, type Vault } from './file'
-import { equal, erase, type Fields, type Items, left, merge, set, shown } from './items'
+import { equal, erase, type Fields, type Item, type Items, left, merge, set, shown } from './items'
 
 /** A passkey that opens the vault on this device, and what to ask it. To the same question it always gives the same 32 secret bytes. */
 export type Passkey = { id: Bytes, transports: AuthenticatorTransport[], question: Bytes }
@@ -138,12 +138,13 @@ export const startDevice = (store: Store, alone: Alone, changed = async () => {}
     key = vault.key
   }
 
-  /** An item with a `kind` is no login, and one is gone when nothing is left of it. */
+  /** It is gone when nothing is left of it. */
+  const isThere = (item: Item = {}) => Object.entries(item).some(([name, writes]) => name !== 'deleted' && left(writes).length)
+  /** An item with a `kind` is no login. */
   const logins = (items: Items) =>
     Object.entries(items).flatMap(([id, item]) => {
       const { deleted = false, ...fields } = shown(item)
-      const there = Object.entries(item).some(([name, writes]) => name !== 'deleted' && left(writes).length)
-      return there && !item.kind ? [{ id, deleted: deleted === true, fields }] : []
+      return isThere(item) && !item.kind ? [{ id, deleted: deleted === true, fields }] : []
     })
 
   return {
@@ -239,11 +240,15 @@ export const startDevice = (store: Store, alone: Alone, changed = async () => {}
     remove: (id: string) => edit((items) => set(items, { [id]: { deleted: true } }, by())),
     restore: (id: string) => edit((items) => set(items, { [id]: { deleted: null } }, by())),
     erase: (id: string) => edit((items) => erase(items, id)),
-    /** Only writes values that a field never had, so that importing one file again changes nothing. */
+    /**
+     * Only writes values that a field never had, so that importing one file again changes nothing. A login that is there gets no more websites from a file:
+     * somebody else can have made it, and its password would be filled in on theirs.
+     */
     add: (many: Record<string, Fields>) =>
       edit((items) => {
-        const had = (id: string, name: string, value: unknown) => left(items[id]?.[name]).some(([, , before]) => equal(before, value))
-        const fresh = Object.entries(many).map(([id, fields]) => [id, Object.fromEntries(Object.entries(fields).filter(([name, value]) => !had(id, name, value)))])
+        const isFresh = (id: string, name: string, value: unknown) =>
+          !left(items[id]?.[name]).some(([, , before]) => equal(before, value)) && !(name.startsWith('site ') && isThere(items[id]))
+        const fresh = Object.entries(many).map(([id, fields]) => [id, Object.fromEntries(Object.entries(fields).filter(([name, value]) => isFresh(id, name, value)))])
         return set(items, Object.fromEntries(fresh), by(), seconds())
       }),
 

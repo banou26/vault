@@ -135,6 +135,22 @@ test('importing a file again changes nothing', async () => {
   expect(await shows(device), 'what was erased is new again').toMatchObject({ note: { name: 'Note' } })
 })
 
+test('a file gives a login that is there no more websites', async () => {
+  const device = await begin()
+  const bank = { username: 'me', password: 'mine', 'site https://bank.example': true }
+  await device.add({ bank })
+  const other = { ...bank, password: 'theirs', 'site https://theirs.example': true }
+  await device.add({ bank: other, shop: other })
+  expect(await shows(device)).toEqual({ bank: { ...bank, password: 'theirs' }, shop: other })
+  await device.remove('bank')
+  await device.add({ bank: other })
+  await device.restore('bank')
+  expect(await shows(device)).toMatchObject({ bank: { ...bank, password: 'theirs' } })
+  await device.erase('bank')
+  await device.add({ bank: other })
+  expect(await shows(device), 'what was erased is new again').toEqual({ bank: other, shop: other })
+})
+
 test('what comes from a file never covers what was typed on another device', async () => {
   const { mine, laptop, phone } = await pair()
   const [backup, file] = [(await laptop.backup())!, { mail: { name: 'Mail', password: 'from the file' } }]
