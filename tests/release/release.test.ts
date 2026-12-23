@@ -233,6 +233,30 @@ test.each<[why: string, words: string, before: (it: Computer) => void, args?: st
       git(it.checkout, 'reset', '--quiet', '--hard', 'HEAD~1')
     },
   ],
+  [
+    'a newer version',
+    'v0.10.0 is newer',
+    ({ checkout }) => {
+      for (const tag of ['v0.9.0', 'v0.10.0']) git(checkout, 'tag', tag)
+      git(checkout, 'push', '--quiet', '--tags')
+    },
+    ['0.9.0'],
+  ],
+  [
+    'a tag that stands on nothing of main',
+    "tag 'v0.1.0' already exists",
+    (it) => {
+      commit(it.checkout, { 'new.txt': '' })
+      git(it.checkout, 'tag', 'v0.1.0')
+      git(it.checkout, 'push', '--quiet', '--tags')
+      git(it.checkout, 'reset', '--quiet', '--hard', 'HEAD~1')
+    },
+  ],
+  [
+    'a commit that came to main meanwhile',
+    'failed to push',
+    ({ origin }) => writeFileSync(join(origin, 'hooks/update'), '#!/bin/sh\n[ "$1" != refs/heads/main ]\n', { mode: 0o755 }),
+  ],
   ['a red check', 'is not green: failure', ({ world, checkout }) => (world.github[git(checkout, 'rev-parse', 'HEAD')] = 'failure')],
   ['a build that fails', 'npm run build', (it) => change(it, { 'more.json': 'no JSON' })],
   ['a source map', 'chrome/page.js.map does not belong', more({ 'chrome/page.js.map': '{}' })],
@@ -248,11 +272,12 @@ test.each<[why: string, words: string, before: (it: Computer) => void, args?: st
 ])('stops at %s before anything leaves', async (_, words, before, args, input) => {
   const it = computer()
   before(it)
+  const tags = git(it.origin, 'tag')
   const { code, output } = await it.release(args, { input })
   expect(output).toContain(words)
   expect(code).toBe(1)
   expect(it.world).toMatchObject({ ...beginning(), github: {} })
-  expect(git(it.origin, 'tag')).toBe('')
+  expect(git(it.origin, 'tag')).toBe(tags)
 })
 
 test('reads the keys only once the build is through, whose programs could take them', { timeout: 60_000 }, async () => {
@@ -295,7 +320,7 @@ test('does not say a key that cannot be sent because a line break is in it', asy
   expect(code).toBe(1)
 })
 
-test('publishes nothing before GitHub has checked the new commit, too', async () => {
+test('publishes nothing before GitHub has checked the new commit, and then that one, whatever came to main since', async () => {
   const it = computer()
   const commits = new Set<string>()
   const { code, output } = await it.release(undefined, {
@@ -305,9 +330,14 @@ test('publishes nothing before GitHub has checked the new commit, too', async ()
       return commit && commits.size > 1 ? { body: { check_runs: [{ conclusion: 'cancelled', html_url: 'there' }] } } : answer()
     },
   })
-  expect(output).toContain(`GitHub's check of ${git(it.origin, 'rev-parse', 'v0.1.0^{commit}')} is not green: cancelled, there`)
+  const begun = git(it.origin, 'rev-parse', 'v0.1.0^{commit}')
+  expect(output).toContain(`GitHub's check of ${begun} is not green: cancelled, there`)
   expect(code).toBe(1)
   expect(it.world.sent).toEqual([])
+
+  change(it, { 'new.txt': '' })
+  expect((await it.release()).output).toContain('Going on with 0.1.0 as it was begun. Later commits of main are not in it\n')
+  expect(it.world.cloudflare.live!.commit).toBe(begun)
 })
 
 test.each<[what: string, change: (page: Buffer) => string | Buffer, headers: Record<string, string>]>([

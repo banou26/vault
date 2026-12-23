@@ -49,13 +49,17 @@ const commitOf = async (version, clone) => {
   const newest = await run(clone, 'git', 'rev-parse', 'HEAD')
   if ((await run(here, 'git', 'rev-parse', 'HEAD')) !== newest) throw new Error('This is not the newest commit of main. Pull or push first')
 
-  const isBegun = (await run(clone, 'git', 'tag', '--list', `v${version}`)) !== ''
-  if (isBegun) await run(clone, 'git', 'checkout', '--quiet', `v${version}`)
-  else {
+  const tag = `v${version}`
+  const [last] = (await run(clone, 'git', 'tag', '--merged', 'main', '--sort=-version:refname', '--list', 'v*')).split('\n')
+  if (last.localeCompare(tag, 'en', { numeric: true }) > 0) throw new Error(`${last} is newer, and was begun already`)
+  if (last === tag) {
+    say(`Going on with ${version} as it was begun. Later commits of main are not in it`)
+    await run(clone, 'git', 'checkout', '--quiet', tag)
+  } else {
     await checked(newest)
     await run(clone, 'npm', 'version', version, '--message', 'chore: 🔖release %s')
   }
-  return { isBegun, commit: await run(clone, 'git', 'rev-parse', 'HEAD') }
+  return run(clone, 'git', 'rev-parse', 'HEAD')
 }
 
 /** Builds from the archive that Mozilla gets, so that it is sure to give the same packages, and puts all of them into build/release. */
@@ -103,7 +107,7 @@ const publish = async (places) => {
 
 const release = async (version, isTry, work) => {
   const clone = join(work, 'clone')
-  const { isBegun, commit } = await commitOf(version, clone)
+  const commit = await commitOf(version, clone)
   say(`Building ${version} from ${commit}`)
   const it = { version, commit, ...(await packagesOf(version, clone, join(work, 'tree'))) }
   // not before: a build runs programs of many others, and they could read the keys from the memory of this one
@@ -119,10 +123,8 @@ const release = async (version, isTry, work) => {
   const goes = ({ files, at }) => `${files.map((file) => relative(here, file)).join(' and ')} to ${at}`
   if (isTry) return places.forEach((place) => say(`${place.name}: ${goes(place)}`))
 
-  if (!isBegun) {
-    await run(clone, 'git', 'push', '--quiet', '--atomic', 'origin', 'main', `v${version}`)
-    await run(here, 'git', 'pull', '--quiet', '--ff-only', 'origin', 'main')
-  }
+  await run(clone, 'git', 'push', '--quiet', '--atomic', 'origin', 'main', `v${version}`)
+  await run(here, 'git', 'pull', '--quiet', '--ff-only', 'origin', 'main')
   await checked(commit)
   try {
     await publish(places)
