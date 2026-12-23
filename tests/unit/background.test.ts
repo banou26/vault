@@ -143,12 +143,14 @@ test('nothing that is typed waits for a vault that nobody made', async () => {
   expect(Object.keys(storage.session.kept)).toEqual([])
 })
 
-test('a vault that is taken off this device leaves nothing in memory', async () => {
+test('a vault that is taken off this device leaves nothing of the person, and the choices stay', async () => {
   const { storage, ask } = browser
   Object.assign(storage.session.kept, { draft: { id: 'one' }, 'typed 7': { password: 'secret' } })
+  Object.assign(storage.local.kept, { never: ['https://clinic.example'], lockAfter: 15 })
   await ask('forget')
   expect(await ask('status')).toMatchObject({ value: { vault: false, open: false } })
   expect(Object.keys(storage.session.kept)).toEqual([])
+  expect(storage.local.kept).toEqual({ never: [], lockAfter: 15 })
 })
 
 test('every quarter of an hour it sends what waits, and asks FKN for nothing else', async () => {

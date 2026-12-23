@@ -119,6 +119,7 @@ const mutants = [
   ['FKN is asked though nothing waits', '../extension/background', 'if (shared && unsent)', 'if (shared)'],
   ['what waits is never sent', '../extension/background', 'if (shared && unsent)', 'if (false)'],
   ['the next vault on this device shows what was typed before', '../extension/background', 'await chrome.storage.session.clear()', ''],
+  ['the next vault on this device shows the sites of the one before', '../extension/background', 'await settings.write({ never: [] })', ''],
   ['what is typed waits though there is no vault', '../extension/offer', '|| !(await vault.status()).vault', ''],
   ['a sign-in without an address is offered', '../extension/background', "&& origin?.startsWith('http')", ''],
   ['what is typed waits for good', '../extension/background', "else if (name !== 'sync') await chrome.storage.session.remove(name)", "else if (name !== 'sync') void name"],

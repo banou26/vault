@@ -51,10 +51,11 @@ const offers = startOffers({ key, ...vault })
 /** What the extension's own pages can ask. The key is not among it. */
 const asked = {
   ...vault,
-  /** Takes with it what was typed and is not saved yet, or the next vault on this device would show it. */
+  /** Takes with it what was typed and is not saved yet, and the sites without offers, or the next vault on this device would show them. */
   forget: async () => {
     await vault.forget()
     await chrome.storage.session.clear()
+    await settings.write({ never: [] })
   },
   offer: offers.offer,
   decline: offers.decline,
