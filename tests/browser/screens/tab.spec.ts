@@ -443,6 +443,19 @@ test('a coloured letter stands where the typed one is', async ({ page }) => {
       expect(await changed(page, ...pictures), `${typed} at ${width}`).toBeLessThan(100)
     }
   }
+
+  await page.setViewportSize({ width: 390, height: 800 })
+  await fill(page, 'Password', 'rinse rifling suave wrecking fragility uncombed')
+  const lines = await both.evaluate((both) => {
+    const words = new Range()
+    const text = both.querySelector('div')!.firstChild as Text
+    return [...text.data.matchAll(/\S+/g)].map(([word], at, all) => {
+      words.setStart(text, all[at]!.index)
+      words.setEnd(text, all[at]!.index + word.length)
+      return words.getClientRects().length
+    })
+  })
+  expect(lines, 'whoever writes words down sees each in one piece').toEqual([1, 1, 1, 1, 1, 1])
 })
 
 test('every row comes into sight, and what begins like the search is the first', async ({ page }) => {
