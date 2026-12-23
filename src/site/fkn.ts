@@ -10,10 +10,10 @@ const load = () =>
 
 export const reach: Reach = async (work) => work((await load()).fkn)
 
-/** Lets the person sign in to FKN or unlock it, whose frame shows only meanwhile. The next sync says what came of it. */
+/** Lets the person sign in to FKN or unlock it, whose frame shows only meanwhile. Answers whether FKN can be asked now. */
 export const signIn = async () => {
   const { signIn } = await load()
   const { classList } = document.documentElement
   classList.add('fkn')
-  await signIn().finally(() => classList.remove('fkn'))
+  return signIn().finally(() => classList.remove('fkn'))
 }

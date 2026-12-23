@@ -39,7 +39,7 @@ test('FKN comes into the page with the first sync, and shows only while a person
     await card.getByRole('button', { name: 'Dismiss' }).click({ timeout: 1_000 })
     await expect(frame).toBeHidden({ timeout: 1_000 })
   }).toPass()
-  await signedIn
+  expect(await signedIn).toBe(false)
 })
 
 test('a library that does not come is FKN that does not answer, and later it comes', async ({ page }) => {
