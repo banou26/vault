@@ -23,7 +23,6 @@ const make = () => {
 }
 
 let icon: ReturnType<typeof make> | undefined
-let [x, y] = [0, 0]
 let frame = 0
 
 // a page would take a press on the icon for one outside of its dialog, and close it. So this listens before any script of the page does
@@ -50,9 +49,9 @@ export const showIcon = (field: HTMLInputElement) => {
       button.showPopover()
     }
     const { borderRightWidth, paddingRight } = getComputedStyle(field)
-    const now = button.getBoundingClientRect()
-    x += right - parseFloat(borderRightWidth) - parseFloat(paddingRight) - now.right
-    y += top + height / 2 - now.top - now.height / 2
+    const zoom = button.getBoundingClientRect().width / SIZE // that the page has set for itself
+    const x = right / zoom - parseFloat(borderRightWidth) - parseFloat(paddingRight) - SIZE
+    const y = (top + height / 2) / zoom - SIZE / 2
     button.style.translate = `${x}px ${y}px`
     frame = requestAnimationFrame(follow)
   }

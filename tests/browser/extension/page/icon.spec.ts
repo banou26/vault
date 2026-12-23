@@ -5,9 +5,9 @@ import { inBoth, type Rig, STYLE } from './rig'
 const form = '<form><input name="email"><input type="password"><button>Sign in</button></form>'
 
 /** Where it belongs: at the end of the room for text, in the middle of the field's height. */
-const place = (page: Rig, selector: string, padding = 12, size = 20): Promise<[left: number, top: number, size: number]> =>
-  page.evaluate(`(({ left, top, width, height }) => [left + width - ${2 + padding + size}, top + height / 2 - ${size / 2}, ${size}])(box(all('${selector}')[0]))`)
-const isIn = (page: Rig, ...where: [selector: string, padding?: number, size?: number]) =>
+const place = (page: Rig, selector: string, padding = 12, zoom = 1): Promise<[left: number, top: number, size: number]> =>
+  page.evaluate(`(({ left, top, width, height }) => [left + width - ${(2 + padding + 20) * zoom}, top + height / 2 - ${10 * zoom}, ${20 * zoom}])(box(all('${selector}')[0]))`)
+const isIn = (page: Rig, ...where: [selector: string, padding?: number, zoom?: number]) =>
   expect.poll(async () => page.evaluate(`isIconAt(...${JSON.stringify(await place(page, ...where))})`)).toBe(true)
 const isGone = (page: Rig) => expect.poll(() => page.evaluate('!icon()')).toBe(true)
 /** Long enough for an icon to turn up. */
@@ -69,8 +69,10 @@ inBoth((rig) => {
       expect(await place(page, 'input'), move).not.toEqual(before)
       await isIn(page, 'input')
     }
-    await page.evaluate('void (document.documentElement.style.zoom = 0.8)')
-    await isIn(page, 'input', 12, 16)
+    for (const zoom of [0.8, 2.5]) {
+      await page.evaluate(`void (document.documentElement.style.zoom = ${zoom})`)
+      await isIn(page, 'input', 12, zoom)
+    }
   })
 
   test('opens the popup, and the page hears nothing of it', async () => {
