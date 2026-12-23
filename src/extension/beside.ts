@@ -16,11 +16,11 @@ export const beside = async (): Promise<Page | undefined> => {
   const site = new URL(tab.url!).origin
   // a page that is busy with itself does not hold up the popup
   const late = new Promise<Seen[]>((done) => setTimeout(done, 1000, []))
-  const [all, offer] = await Promise.all([Promise.race([look(tabId), late]), background.offer(tabId)])
-  const seen = all.find(({ origin }) => origin === site || isNear(origin, site))
+  const seen = (await Promise.race([look(tabId), late])).find(({ origin }) => origin === site || isNear(origin, site))
+  const kinds = seen?.kinds ?? []
   const page: Page = {
     origin: seen?.origin ?? site,
-    kinds: seen?.kinds ?? [],
+    kinds,
     isNear: (address) => isNear(address, page.origin),
     fill: async (fields) => {
       const { sites, username, password, code: secret } = toLogin(fields)
@@ -30,7 +30,7 @@ export const beside = async (): Promise<Page | undefined> => {
       if (filled.length) close()
       return filled.length > 0
     },
-    offer,
+    offer: await background.offer(tabId, kinds),
     decline: (never) => background.decline(tabId, never),
   }
   return page

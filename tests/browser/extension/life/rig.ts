@@ -147,8 +147,10 @@ const STYLE = '<style>body { margin: 24px; font: 15px system-ui } input { displa
 const serve = async () => {
   const answer = ({ url = '' }: IncomingMessage, response: ServerResponse) => {
     const { pathname, search } = new URL(url, 'http://shop.example')
+    // some websites never come to an end of their loading
+    if (pathname === '/never') return
     response.setHeader('content-type', 'text/html; charset=utf-8')
-    response.end(`<!doctype html><title>Shop</title>${STYLE}${pathname === '/in' ? '<h1>Welcome</h1>' : decodeURIComponent(search.slice(1))}`)
+    response.end(`<!doctype html><title>Shop</title>${STYLE}${pathname === '/in' ? '<h1>Welcome</h1><img src="/never">' : decodeURIComponent(search.slice(1))}`)
   }
   const pem = execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '2', '-subj', '/CN=shop.example', '-keyout', '-', '-out', '-'], { stdio: ['ignore', 'pipe', 'ignore'] })
   const servers = { http: createServer(answer), https: createSecureServer({ key: pem, cert: pem }, answer) }
@@ -277,7 +279,7 @@ const start = async (name: 'chrome' | 'firefox', isAllowed: boolean) => {
             await tab.type(text)
           }
         },
-        values: (): Promise<string[]> => tab.evaluate(VALUES),
+        values: (): Promise<string[]> => tab.evaluate(VALUES).catch(() => []),
         text: (): Promise<string> => tab.evaluate('document.body.innerText').catch(() => ''),
         badge: (): Promise<string> => inside(`chrome.action.getBadgeText({ tabId: ${id} })`),
         /** Presses the icon in the field that has the keyboard. */

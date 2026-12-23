@@ -4,12 +4,16 @@ import { groupOf } from '../vault/site'
 import { hostOf } from '../vault/tidy'
 import type { Vault } from '../vault/vault'
 import { isNear } from './near'
+import type { Kind } from './page/fields'
 import type { Typed } from './page/page'
 import { look } from './page/tab'
 import { settings } from './settings'
 
-/** What somebody typed in a tab. `id` is for a new login, and `turn` tells one sign-in from the next one. */
-type Waiting = Typed & { id: string, site: string, turn: string }
+/**
+ * What somebody typed in a tab. `id` is for a new login, and `turn` tells one sign-in from the next one. `alone` is a username that came without a
+ * password: a sign-in can be spread over two pages.
+ */
+type Waiting = Typed & { id: string, site: string, turn: string, alone?: string }
 
 const isSame = (one: unknown, other: string) => typeof one === 'string' && one.trim().toLowerCase() === other.trim().toLowerCase()
 
@@ -31,6 +35,9 @@ export const compare = (typed: Omit<Waiting, 'turn'>, logins: Awaited<ReturnType
   return known ? { id: known.id, fields: { password: now } } : { id, fields: { name: hostOf(site), username, password: now, [`site ${site}`]: true } }
 }
 
+/** Whether a page asks for no password and no code. */
+const isCalm = (kinds: Kind[]) => kinds.every((kind) => kind === 'username')
+
 /** A badge without a word. An ordinary space would leave a thin line of it in Firefox. */
 const DOT = '\u00a0'
 const nameOf = (tabId: number) => `typed ${tabId}`
@@ -42,26 +49,29 @@ export const startOffers = (vault: Pick<Vault, 'key' | 'list' | 'status'>) => {
   // Firefox would make it red, and nothing is wrong
   void chrome.action.setBadgeBackgroundColor({ color: '#2a5cab' })
 
-  /** Nothing while the vault is locked, and what it has already does not wait any longer. */
-  const offer = async (tabId: number) => {
+  /** Nothing while the vault is locked, and what it has already does not wait any longer. `kinds` are the fields that the page shows now. */
+  const offer = async (tabId: number, kinds: Kind[] = []) => {
     const typed = await read(tabId)
     if (!vault.key() || !(typed?.password || typed?.newPassword)) return undefined
     const found = compare(typed, await vault.list(), isNear)
     if (!found) await drop(tabId)
-    return found
+    // a page that still asks did not take the password, or not yet, and the person came to fill
+    return typed.newPassword || isCalm(kinds) ? found : undefined
   }
 
-  /** Keeps a dot on the button, and opens the popup once the page has shown no field for a password or a code for a second. */
-  const watch = async (tabId: number, turn: string) => {
-    let opens = !!vault.key()
+  /** Keeps a dot on the button, and opens the popup once the page has been calm for a second. After the vault was locked there is only the dot. */
+  const watch = async (tabId: number, { turn, newPassword }: Waiting, documentId: string) => {
+    let opens = true
     for (let calm = 0; (await read(tabId))?.turn === turn; await new Promise((done) => setTimeout(done, 1000))) {
       const tab = await chrome.tabs.get(tabId).catch(() => undefined)
       if (!tab) return drop(tabId)
       await chrome.action.setBadgeText({ tabId, text: DOT }) // a browser takes it away when the tab goes on to another page
-      if (!opens) continue
-      const isShown = tab.active && tab.status === 'complete' && tab.url?.startsWith('http')
-      const isReady = isShown && (await look(tabId)).every(({ kinds }) => kinds.every((kind) => kind === 'username'))
-      calm = isReady ? calm + 1 : 0
+      const seen = await look(tabId)
+      // another page that wants the password again: the website did not take this one
+      const isRefused = seen.some((one) => one.documentId !== documentId && one.kinds.includes('password') && !one.kinds.includes('newPassword'))
+      if (isRefused && !newPassword) await drop(tabId)
+      opens &&= !!vault.key()
+      calm = opens && tab.active && tab.url?.startsWith('http') && seen.every(({ kinds }) => isCalm(kinds)) ? calm + 1 : 0
       if (calm > 1) opens = await chrome.action.openPopup({ windowId: tab.windowId }).then(() => false, () => true)
     }
     if (!(await read(tabId))) await chrome.action.setBadgeText({ tabId, text: '' })
@@ -69,19 +79,22 @@ export const startOffers = (vault: Pick<Vault, 'key' | 'list' | 'status'>) => {
 
   return {
     offer,
-    /** Takes in what a page says. A sign-in can be spread over two pages, so a username waits for its password. */
-    hear: async (typed: Typed, site: string, tabId: number) => {
-      const turn = newId()
-      const isWanted = await navigator.locks.request('typed', async () => {
+    /** Takes in what a document says. */
+    hear: async (typed: Typed, site: string, tabId: number, documentId: string) => {
+      const heard = await navigator.locks.request('typed', async () => {
         const { offers, never } = await settings.read()
-        if (!offers || never.includes(site) || !(await vault.status()).vault) return false
+        if (!offers || never.includes(site) || !(await vault.status()).vault) return undefined
         const before = await read(tabId)
-        const { id, username } = before && isNear(before.site, site) ? before : { id: newId(), username: undefined }
-        await chrome.storage.session.set({ [nameOf(tabId)]: { id, username, ...typed, site, turn } })
+        const turn = newId()
+        const waits: Waiting = before && isNear(before.site, site) ? before : { id: newId(), site, turn }
+        const isWhole = typed.password || typed.newPassword
+        // one that comes alone leaves the sign-in that waits as it is: after a new account a page can ask for another address
+        const next: Waiting = isWhole ? { id: waits.id, username: waits.alone ?? waits.username, ...typed, site, turn } : { ...waits, alone: typed.username }
+        await chrome.storage.session.set({ [nameOf(tabId)]: next })
         await chrome.alarms.create(nameOf(tabId), { delayInMinutes: 5 })
-        return !!(typed.password || typed.newPassword)
+        return isWhole ? next : undefined
       })
-      if (isWanted && (!vault.key() || (await offer(tabId)))) await watch(tabId, turn)
+      if (heard && (!vault.key() || (await offer(tabId)))) await watch(tabId, heard, documentId)
     },
     decline: async (tabId: number, never: boolean) => {
       const typed = await read(tabId)

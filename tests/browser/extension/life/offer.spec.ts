@@ -2,8 +2,11 @@ import { test } from '@playwright/test'
 
 import { expect, inBoth, PASSWORD, type Rig } from './rig'
 
-const fields = '<input name="email"><input type="password"><button>Sign in</button>'
-const form = `<form action="/in" method="post">${fields}</form>`
+const [username, password, code] = ['<input name="email">', '<input type="password">', '<input name="otp">']
+/** A form, and the page that comes after it when it is not the one that says Welcome. */
+const formOf = (inputs: string, next?: string) =>
+  `<form action="${next ? `/next?${encodeURIComponent(next)}` : '/in'}" method="post">${inputs}<button>Go on</button></form>`
+const form = formOf(username + password)
 const DOT = '\u00a0'
 
 const wait = (time: number) => new Promise((done) => setTimeout(done, time))
@@ -24,11 +27,13 @@ inBoth((rig) => {
     return page
   }
 
-  test('while the vault is locked there is only a dot, and the offer comes after unlocking', async () => {
+  for (const when of ['before', 'after'] as const) test(`locked ${when} the sign-in there is only a dot, and the offer comes after unlocking`, async () => {
     const { ask, popup } = rig()
+    if (when === 'before') await ask('lock')
+    const page = await signIn(formOf(username + password, formOf(code)))
+    await expect.poll(page.values).toEqual([''])
     await ask('lock')
-    const page = await signIn()
-    await expect.poll(page.badge).toBe(DOT)
+    await page.press('button')
     await expect.poll(page.text).toContain('Welcome')
     await wait(4000)
     expect([await popup.isOpen(), await page.badge()]).toEqual([false, DOT])
@@ -55,17 +60,21 @@ inBoth((rig) => {
   test('it waits as long as the page asks for a password or a code, and the last attempt counts', async () => {
     const { popup } = rig()
     // each step in the place of the one before, without another page
-    const page = await signIn(`<form>${fields}</form><script>
+    const page = await signIn(`${form}<script>
       const form = document.querySelector('form')
       let step = 0
       form.onsubmit = (event) => {
         event.preventDefault()
         if ((step += 1) === 1) form.reset()
-        else form.innerHTML = step === 2 ? '<input name="otp"><button>Go on</button>' : '<h1>Welcome</h1>'
+        else form.innerHTML = step === 2 ? '${code}<button>Go on</button>' : '<h1>Welcome</h1>'
       }
     </script>`)
     await wait(4000)
     expect([await popup.isOpen(), await page.badge()]).toEqual([false, DOT])
+    await popup.open()
+    await expect.poll(popup.text, 'whoever opens it now came to fill').toContain('No logins yet')
+    await popup.close()
+    await expect.poll(popup.isOpen).toBe(false)
     await page.fill({ '[name=email]': 'ada', '[type=password]': 'right' })
     await page.press('button')
     await expect.poll(page.values).toEqual([''])
@@ -77,11 +86,23 @@ inBoth((rig) => {
     await expect.poll(() => passwords(rig())).toEqual(['right'])
   })
 
+  test('a password that the website did not take is not offered', async () => {
+    const { popup } = rig()
+    const page = await signIn(formOf(username + password, form))
+    await expect.poll(page.values).toEqual(['', ''])
+    await expect.poll(() => waiting(rig())).toEqual([])
+    await expect.poll(page.badge).toBe('')
+    await page.fill({ '[name=email]': 'ada', '[type=password]': 'right' })
+    await page.press('button')
+    await expect.poll(popup.text).toContain('Save this login?')
+    await popup.press('Save')
+    await expect.poll(() => passwords(rig())).toEqual(['right'])
+  })
+
   test('a username and its password on two pages are one login', async () => {
     const { popup, ask } = rig()
-    const second = `<form action="/in" method="post"><input type="password"><button>Sign in</button></form>`
-    const page = await signIn(`<form action="/next?${encodeURIComponent(second)}" method="post"><input name="email"><button>Next</button></form>`, { '[name=email]': 'ada' })
-    await expect.poll(() => page.evaluate('document.querySelector("[type=password]")?.type').catch(() => '')).toBe('password')
+    const page = await signIn(formOf(username, formOf(password)), { '[name=email]': 'ada' })
+    await expect.poll(page.values).toEqual([''])
     expect([await popup.isOpen(), await page.badge()]).toEqual([false, ''])
     await page.fill({ '[type=password]': 'secret' })
     await page.press('button')
@@ -134,8 +155,8 @@ inBoth((rig) => {
 
   test('it waits for a web page, since it can say nothing beside one of the browser', async () => {
     const { popup } = rig()
-    const page = await signIn()
-    await expect.poll(page.badge).toBe(DOT)
+    const page = await signIn(formOf(username + password, formOf(code)))
+    await expect.poll(page.values).toEqual([''])
     await page.go('about:blank')
     await wait(4000)
     expect([await popup.isOpen(), await page.badge()]).toEqual([false, DOT])

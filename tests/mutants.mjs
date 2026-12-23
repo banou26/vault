@@ -129,6 +129,10 @@ const mutants = [
   ['a new password makes a second login', '../extension/offer', 'meant.filter(() => newPassword && !username && meant.length === 1),', ''],
   ['another service of the same company gets the password', '../extension/offer', "groupOf(toLogin(fields).sites, page) === 'here'", 'groupOf'],
   ['an update lets a login be filled on http', '../extension/offer', 'fields: { password: now } }', 'fields: { password: now, [`site ${site}`]: true } }'],
+  ['a username goes to another website', '../extension/offer', 'before && isNear(before.site, site) ? before', 'before ? before'],
+  ['a username that comes alone takes the place of a password', '../extension/offer', '{ ...waits, alone: typed.username }', '{ ...waits, ...typed, password: undefined }'],
+  ['who opens the popup to fill gets the offer', '../extension/offer', 'typed.newPassword || isCalm(kinds) ? found : undefined', 'found'],
+  ['a password that the website did not take is offered', '../extension/offer', 'if (isRefused && !newPassword) await drop(tabId)', ''],
   ['a choice that is taken back stays', '../extension/settings', 'value === undefined ? [name] : []', '[]'],
 ]
 

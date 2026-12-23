@@ -145,6 +145,42 @@ test('what is typed waits for five minutes, and only with an address to save it 
   expect(Object.keys(storage.session.kept)).toEqual(['key'])
 })
 
+test('a username that comes alone is for the password after it, and takes the place of none', async () => {
+  const { type, waits } = browser
+  type(SIGN_IN)
+  await expect.poll(waits).toMatchObject(SIGN_IN)
+  type({ username: 'old@bank.example' })
+  await expect.poll(waits, { message: 'a new account can ask for one more address' }).toMatchObject({ ...SIGN_IN, alone: 'old@bank.example' })
+  type({ username: 'eve' })
+  type({ password: 'another' })
+  await expect.poll(waits).toMatchObject({ username: 'eve', password: 'another' })
+
+  type({ username: 'eve' })
+  type({ password: 'third' }, 'https://bank.example')
+  await expect.poll(waits, { message: 'another website never gets it' }).toMatchObject({ password: 'third', site: 'https://bank.example' })
+  expect(waits()).not.toHaveProperty('username', 'eve')
+})
+
+test('a password that the website did not take is not offered, but a new one always is', async () => {
+  const { ask, type, waits } = browser
+  const kinds = ['username', 'password'] satisfies Seen['kinds']
+  const offered = async (kinds: string[]) => ((await ask('offer', 7, kinds)).value as unknown as { fields: object } | undefined)?.fields
+  const look = () => new Promise((done) => setTimeout(done, 200))
+  parts.seen = [{ documentId: 'first', kinds }]
+  type(SIGN_IN)
+  await expect.poll(waits).toMatchObject(SIGN_IN)
+  await look()
+  expect([await offered(kinds), await offered(['code'])], 'the page still asks, and may not have an answer yet').toEqual([undefined, undefined])
+  expect(await offered([])).toMatchObject(SIGN_IN)
+
+  parts.seen = [{ documentId: 'second', kinds }]
+  await expect.poll(waits, { timeout: 3000 }).toBeUndefined()
+  type({ password: 'secret', newPassword: 'another' })
+  await expect.poll(waits).toBeDefined()
+  await look()
+  expect(await offered(kinds)).toMatchObject({ password: 'another' })
+})
+
 test('nothing that is typed waits for a vault that nobody made', async () => {
   const { storage, ask, type } = browser
   await ask('forget')

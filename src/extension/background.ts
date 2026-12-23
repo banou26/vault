@@ -78,7 +78,7 @@ const openPopup = async ({ id, windowId }: chrome.tabs.Tab) => {
   await (type === 'normal' ? chrome.action.openPopup({ windowId }) : chrome.windows.create({ type: 'popup', url: `popup.html?${id}`, width: 380, height: 600 }))
 }
 
-chrome.runtime.onMessage.addListener((message: Call | Message, { origin, tab }) => {
+chrome.runtime.onMessage.addListener((message: Call | Message, { origin, tab, documentId }) => {
   // a page of the extension. Whoever else sends something runs in a website, and gets no answer
   if (origin === location.origin) {
     if (!('call' in message)) return undefined
@@ -86,7 +86,7 @@ chrome.runtime.onMessage.addListener((message: Call | Message, { origin, tab }) 
   }
   if ('open' in message) void openPopup(tab!).catch(() => {})
   // a frame that its page has locked in has no address of its own, so nothing can be saved for it
-  if ('typed' in message && origin?.startsWith('http')) void ready.then(lockIfLate).then(() => offers.hear(message.typed, origin, tab!.id!)).catch(() => {})
+  if ('typed' in message && origin?.startsWith('http')) void ready.then(lockIfLate).then(() => offers.hear(message.typed, origin, tab!.id!, documentId!)).catch(() => {})
   return undefined
 })
 
