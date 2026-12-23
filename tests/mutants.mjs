@@ -43,7 +43,7 @@ const mutants = [
   ['a new vault replaces the one that is there', 'device', "if ((await store.read()).file) throw new Refused('other')", ''],
   ['a copy from FKN replaces ours', 'device', 'file ? mergeCopies(await open(file, own ?? theirs.key), theirs) : theirs', 'theirs'],
   ['who learns nothing writes', 'device', 'same(both, theirs) ? bytes : await', 'await'],
-  ['a sync opens a locked window', 'device', 'seen: { version, end: end(bytes) } })', 'seen: { version, end: end(bytes) } })\n      key = theirs.key'],
+  ['a sync opens a locked window', 'device', 'passkey: stays })', 'passkey: stays })\n      key = theirs.key'],
   ['a vault that was taken off comes back', 'device', 'if (own && !(await keyOf(file, own))) return undefined', ''],
   ['a window goes by a key that is no longer good', 'device', 'await keyOf(before.file)', 'key'],
   ['an empty account is not asked about', 'device', 'version === null && over !== null', 'false'],
