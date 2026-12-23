@@ -51,8 +51,11 @@ export const countOf = (all: { fields: Fields }[]) => {
   return [(logins || !notes) && number(logins, 'login'), notes && number(notes, 'note')].filter(Boolean).join(', ')
 }
 
-/** By the word and not by its class, which an error loses on its way out of the extension's background. */
-export const whyOf = (error: unknown) => (error as { why?: string }).why ?? ''
+/**
+ * By the word and not by its class, which an error loses on its way out of the extension's background. `memory`: a main password needs 64 MiB for a moment,
+ * and each browser says in its own words that they are not there.
+ */
+export const whyOf = (error: unknown) => (error as { why?: string }).why ?? (/RangeError|out of memory/.test(String(error)) ? 'memory' : '')
 
 /** `why` this device's copy cannot be used: the disk gave back something else than was written, or a newer version of Vault wrote it. */
 export type Seen = { status: Status, items: Item[], why?: 'damaged' | 'newer' }
@@ -81,6 +84,7 @@ export const WORDS: Record<string, string> = {
   'signed out': 'Signed out of FKN',
   shut: 'FKN is locked',
   silent: 'FKN was not reached',
+  memory: 'Not enough memory',
 }
 export const FILE_WORDS: typeof WORDS = { ...WORDS, newer: 'Update Vault to open it', damaged: 'Not a file that Vault can read' }
 

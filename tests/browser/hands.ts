@@ -92,6 +92,16 @@ export const add = async (page: Page, login: Record<string, string>) => {
   await expect(title(page)).toHaveText(login.Name!)
 }
 
+/** The next main password finds no room for its 64 MiB. */
+export const fillMemory = (page: Page) =>
+  page.evaluate(() => {
+    const { Uint32Array } = globalThis
+    globalThis.Uint32Array = class { constructor() {
+      globalThis.Uint32Array = Uint32Array
+      throw new RangeError('Array buffer allocation failed')
+    } } as unknown as typeof Uint32Array
+  })
+
 /** How many pixels of two pictures differ clearly. */
 export const changed = (page: Page, ...pictures: Buffer[]) =>
   page.evaluate(async (pictures) => {

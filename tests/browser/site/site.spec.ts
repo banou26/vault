@@ -4,7 +4,7 @@ import { join } from 'node:path'
 
 import { expect } from '@playwright/test'
 
-import { add, begin, create, exchange, field, fill, names, PASSWORD, press, search, startDisk, stopDisk, test, title, unlock } from '../hands'
+import { add, begin, create, exchange, field, fill, fillMemory, names, PASSWORD, press, search, startDisk, stopDisk, test, title, unlock } from '../hands'
 
 test.use({ timezoneId: 'Asia/Tokyo' })
 
@@ -31,6 +31,9 @@ test('the first visit makes a vault', async ({ page }) => {
   const words = await field(page, 'Main password').inputValue()
   expect(words).toMatch(/^[a-z-]+( [a-z-]+){5}$/)
   await fill(page, 'Again', words)
+  await fillMemory(page)
+  await press(page, 'Create')
+  await expect(page.getByRole('alert')).toHaveText('Not enough memory')
   await press(page, 'Create')
   await expect(title(page)).toHaveText('Sync')
   await expect(page.getByRole('button', { name: 'Sign in to FKN' })).toBeVisible()
@@ -475,13 +478,7 @@ test('a disk that does not answer for a moment is no damage', async ({ page, con
   await unlock(page)
   await expect(page.getByRole('alert')).toHaveText('Try again')
   await startDisk(page)
-  await page.evaluate(() => {
-    const { Uint32Array } = globalThis
-    globalThis.Uint32Array = class { constructor() {
-      globalThis.Uint32Array = Uint32Array
-      throw new RangeError('Array buffer allocation failed')
-    } } as unknown as typeof Uint32Array
-  })
+  await fillMemory(page)
   await unlock(page)
   await expect(page.getByRole('alert')).toHaveText('Not enough memory')
   await unlock(page)
