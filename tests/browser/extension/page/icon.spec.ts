@@ -7,9 +7,8 @@ const form = '<form><input name="email"><input type="password"><button>Sign in</
 /** Where it belongs: at the end of the room for text, in the middle of the field's height. */
 const place = (page: Rig, selector: string, padding = 12, zoom = 1): Promise<[left: number, top: number, size: number]> =>
   page.evaluate(`(({ left, top, width, height }) => [left + width - ${(2 + padding + 20) * zoom}, top + height / 2 - ${10 * zoom}, ${20 * zoom}])(box(all('${selector}')[0]))`)
-/** There, and still there in the next frame. */
 const isIn = (page: Rig, ...where: [selector: string, padding?: number, zoom?: number]) =>
-  expect.poll(async () => page.evaluate(`((at) => isIconAt(...at) && new Promise((done) => requestAnimationFrame(() => done(isIconAt(...at)))))(${JSON.stringify(await place(page, ...where))})`)).toBe(true)
+  expect.poll(async () => page.evaluate(`isIconAt(...${JSON.stringify(await place(page, ...where))})`)).toBe(true)
 const isGone = (page: Rig) => expect.poll(() => page.evaluate('!icon()')).toBe(true)
 /** Long enough for an icon to turn up. */
 const wait = () => new Promise((done) => setTimeout(done, 300))

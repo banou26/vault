@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test'
 
 import { inBoth } from './rig'
 
+/** Only a number in several fields is split at its spaces, so the username has some too. */
 const values = { username: 'ada at home', password: 'the old one', newPassword: 'the new one', code: '492118' }
 type Field = [gets: keyof typeof values | null, value: string, before: string]
 

@@ -14,10 +14,12 @@ Object.assign(globalThis, {
   box,
   middle: (selector) => { const { left, top, width, height } = box(all(selector)[0]); return [left + width / 2, top + height / 2] },
   icon,
-  // A page cannot look into it, so this asks where a press would meet it: up to each side of its square, and not beyond.
-  isIconAt: (left, top, size) => {
+  // A page cannot look into it, so this asks where a press would meet it, now and in the next frame: up to each side of its square, and not beyond.
+  isIconAt: async (left, top, size) => {
     const meets = ([x, y]) => document.elementFromPoint(left + x, top + y) === icon()
     const half = size / 2
-    return [[1, half], [size - 1, half], [half, 1], [half, size - 1]].every(meets) && ![[-1, half], [size + 1, half], [half, -1], [half, size + 1]].some(meets)
+    const isThere = () =>
+      [[1, half], [size - 1, half], [half, 1], [half, size - 1]].every(meets) && ![[-1, half], [size + 1, half], [half, -1], [half, size + 1]].some(meets)
+    return isThere() && new Promise((done) => requestAnimationFrame(() => done(isThere())))
   },
 })
