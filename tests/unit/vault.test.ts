@@ -7,19 +7,23 @@ import { account, computer } from '../fakes'
 
 const begin = async () => {
   const [mine, { store, alone }] = [account(), computer()]
-  const asked = { looks: 0, open: 0, most: 0, reached: true, closing: Promise.resolve() }
+  const asked = { looks: 0, open: 0, most: 0, reached: true, name: 'Ben', closing: Promise.resolve() }
   const vault = startVault(store, alone, async (work) => {
     if (!asked.reached) throw new Unreached('signed out')
     asked.open += 1
     asked.most = Math.max(asked.most, asked.open)
     const look = async () => ((asked.looks += 1), mine.fkn.look())
-    const result = await work({ ...mine.fkn, look, name: async () => 'Ben' })
+    const result = await work({ ...mine.fkn, look, name: async () => asked.name })
     await asked.closing
     asked.open -= 1
     return result
   })
   await vault.create('correct horse battery staple')
-  return { mine, asked, vault }
+  const share = async () => {
+    await vault.sync()
+    await vault.replace(null)
+  }
+  return { mine, asked, vault, share }
 }
 
 test('nothing goes to FKN before the first sync, and every change after it goes by itself', async () => {
@@ -34,9 +38,18 @@ test('nothing goes to FKN before the first sync, and every change after it goes 
   expect(mine.writes).toBe(2)
 })
 
-test('one sync at a time, and whoever asks in the middle gets one that saw their change', async () => {
+test('the yes to an empty account does not count for another one', async () => {
   const { mine, asked, vault } = await begin()
-  await vault.replace(null)
+  expect((await vault.sync()).account).toBe('Ben')
+  asked.name = 'Ada'
+  expect(await vault.replace(null)).toEqual({ state: 'empty', version: null, account: 'Ada' })
+  expect(mine.writes).toBe(0)
+  expect((await vault.replace(null)).state).toBe('done')
+})
+
+test('one sync at a time, and whoever asks in the middle gets one that saw their change', async () => {
+  const { mine, asked, vault, share } = await begin()
+  await share()
   const closing = Promise.withResolvers<void>()
   Object.assign(asked, { looks: 0, closing: closing.promise })
   const first = vault.sync()
@@ -50,8 +63,8 @@ test('one sync at a time, and whoever asks in the middle gets one that saw their
 })
 
 test('it says why FKN could not be asked, and goes on later', async () => {
-  const { asked, vault } = await begin()
-  await vault.replace(null)
+  const { asked, vault, share } = await begin()
+  await share()
   asked.reached = false
   await vault.set('bank', { password: 'first' })
   expect(await vault.sync()).toEqual({ state: 'signed out', version: null })

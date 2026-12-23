@@ -62,6 +62,7 @@ const mutants = [
   ['a file has no date', 'device', 'Math.floor(Date.now() / 1000)', '0'],
   ['an edit takes back what came in meanwhile', 'login', '!equal(was[name], is[name])', 'was || equal'],
   ['a change goes out before the first sync', 'vault', 'if ((await store.read()).seen) await', 'await'],
+  ['the yes to one empty account counts for another', 'vault', '(await fkn.name()) === asked', '(await fkn.name()) !== undefined || asked'],
   ['two syncs at once', 'vault', 'if (running) return', 'if (running && !running) return'],
   ['whoever asks in the middle gets the sync that did not see their change', 'vault', 'changed ? running', 'false ? running'],
   ['a secret of a counter gives a code', 'code', '/^otpauth:\\/\\/totp\\//i', '/^otpauth:/i'],

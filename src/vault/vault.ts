@@ -19,9 +19,12 @@ export type Reach = <T>(work: (fkn: Fkn & { name: () => Promise<string> }) => Pr
 export const startVault = (store: Store, alone: Alone, reach: Reach) => {
   let last: Outcome | undefined
   const attempt = async (over?: string | null) => {
+    const asked = last?.account
     try {
       last = await reach(async (fkn) => {
-        const met = await device.sync(fkn, over)
+        // an empty account has no version, and somebody else may have signed in since the person was asked
+        const isAsked = over !== null || (await fkn.name()) === asked
+        const met = await device.sync(fkn, isAsked ? over : undefined)
         return met.state === 'empty' ? { ...met, account: await fkn.name() } : met
       })
     } catch (error) {
