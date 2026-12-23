@@ -31,12 +31,12 @@ inBoth((rig, name) => {
     const { ask, popup, touch } = rig()
     const page = await begin(rig())
     const before = await openTabs(rig())
-    for (const how of ['cancelled', 'fine', 'fine'] as const) {
+    for (const how of ['NotAllowedError', 'fine', 'fine'] as const) {
       await touch(how)
       await popup.open()
       await expect.poll(popup.text).toContain('Use a passkey')
       await popup.press('Use a passkey')
-      if (how === 'cancelled') {
+      if (how !== 'fine') {
         await expect.poll(async () => [await popup.isOpen(), await openTabs(rig()), await inFront(rig())]).toEqual([false, before, page.id])
         expect((await ask('status')).value.open).toBe(false)
         continue

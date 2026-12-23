@@ -27,9 +27,11 @@ const ask = async ({ id, transports, question }: Passkey) => {
     },
   })) as PublicKeyCredential
   const answers = used.getClientExtensionResults().prf?.results
-  if (!answers?.first || !answers.second) throw new Error('a passkey without answers')
-  const [answer, later] = [answers.first, answers.second].map((bytes) => new Uint8Array(bytes as ArrayBuffer)) as [Bytes, Bytes]
-  return { answer, next: { question: next, answer: later } }
+  if (!answers?.second) throw new Error('a passkey without answers')
+  return {
+    answer: new Uint8Array(answers.first as ArrayBuffer),
+    next: { question: next, answer: new Uint8Array(answers.second as ArrayBuffer) },
+  }
 }
 
 /** So that no entry without a use stays in the person's password manager. Not every browser can be told, and nobody waits for it. */
@@ -53,8 +55,8 @@ export const makePasskey = async () => {
   if (!made) return undefined
   const transports = (made.response as AuthenticatorAttestationResponse).getTransports() as AuthenticatorTransport[]
   const passkey: Passkey = { id: new Uint8Array(made.rawId), transports, question: random(32) }
-  // used once before it is kept: many answer only then, and some can be made and not be used
-  const answered = made.getClientExtensionResults().prf?.enabled && (await ask(passkey).catch(() => undefined))
+  // used once before it is kept, whatever it said when it was made: Samsung Pass promises no answers and gives them, Edge's own keeper the other way round
+  const answered = await ask(passkey).catch(() => undefined)
   if (answered) return { ...passkey, answer: answered.answer }
   forgetPasskey(passkey.id)
   return 'cannot'

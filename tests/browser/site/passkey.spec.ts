@@ -43,7 +43,7 @@ test('a passkey opens the vault each time, with the main password beside it, unt
 
 test('whoever says no is where they were, without a word', async ({ page }) => {
   const sayNo = async (press: () => Promise<void>) => {
-    await touch(page, 'cancelled')
+    await touch(page, 'NotAllowedError')
     await press()
     await expect.poll(() => page.evaluate(() => refused)).toBe(1)
     await page.waitForTimeout(200)

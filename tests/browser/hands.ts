@@ -118,41 +118,49 @@ export const addKey = async (page: Page) => {
   await devtools.send('WebAuthn.addVirtualAuthenticator', { options })
 }
 
-/** What comes of a touch: a passkey can have no answers or only be made, and somebody can say no, or wait until a `touch` event. */
-export type Touch = 'fine' | 'without answers' | 'only made' | 'cancelled' | 'late'
+/** What comes of a touch: a passkey can have no answers or only be made, the browser can refuse with such an error, or it waits for a `touch` event. */
+export type Touch = 'fine' | 'without answers' | 'only made' | 'NotAllowedError' | 'AbortError' | 'SecurityError' | 'late'
 declare global {
   var touch: Touch
-  /** How often somebody said no, and the ids that the browser was told to forget. */
+  /** How often the browser refused, whether each passkey had to be a stored one, and the ids that the browser was told to forget. */
   var refused: number
+  var stored: string[]
   var forgotten: string[]
 }
 /** A passkey for pages where the browser gives a test none. For `addInitScript`. */
 export const standInPasskey = (touch: Touch) => {
-  Object.assign(globalThis, { touch, refused: 0, forgotten: [] })
-  const refuse = () => {
+  Object.assign(globalThis, { touch, refused: 0, stored: [], forgotten: [] })
+  const refuse = (name: string) => {
     refused += 1
-    throw new DOMException('', 'NotAllowedError')
+    throw new DOMException('', name)
+  }
+  const ask = (userVerification?: string) => {
+    if (userVerification !== 'required') console.error('no PIN is asked for')
+    if (globalThis.touch.endsWith('Error')) refuse(globalThis.touch)
   }
   const answer = async (id: BufferSource, question: BufferSource) =>
     crypto.subtle.sign('HMAC', await crypto.subtle.importKey('raw', id, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']), question)
   const credentials = {
-    create: async () => {
-      if (globalThis.touch === 'cancelled') refuse()
+    create: async ({ publicKey }: { publicKey: PublicKeyCredentialCreationOptions }) => {
+      const { residentKey, userVerification } = publicKey.authenticatorSelection!
+      ask(userVerification)
+      stored.push(residentKey!)
       // as in Safari, where the page gets the focus back only some time after the browser's own window has closed
       document.hasFocus = () => false
       setTimeout(() => {
         document.hasFocus = () => true
         dispatchEvent(new Event('focus'))
       }, 100)
-      const prf = { enabled: globalThis.touch !== 'without answers' }
-      return { rawId: crypto.getRandomValues(new Uint8Array(16)).buffer, response: { getTransports: () => ['internal'] }, getClientExtensionResults: () => ({ prf }) }
+      // no word about answers, as from Samsung Pass, which gives them all the same
+      const getClientExtensionResults = () => ({})
+      return { rawId: crypto.getRandomValues(new Uint8Array(16)).buffer, response: { getTransports: () => ['internal'] }, getClientExtensionResults }
     },
     get: async ({ publicKey }: { publicKey: PublicKeyCredentialRequestOptions }) => {
+      ask(publicKey.userVerification)
       if (globalThis.touch === 'late') await new Promise((done) => addEventListener('touch', done, { once: true }))
-      if (['cancelled', 'only made'].includes(globalThis.touch) || !document.hasFocus()) refuse()
+      if (globalThis.touch === 'only made' || !document.hasFocus()) refuse('NotAllowedError')
       const [{ id }] = publicKey.allowCredentials as [PublicKeyCredentialDescriptor]
       const { first, second } = publicKey.extensions!.prf!.eval!
-      if (globalThis.touch === 'without answers') console.error('one more touch for nothing')
       const results = { first: await answer(id, first), second: await answer(id, second!) }
       return { getClientExtensionResults: () => ({ prf: globalThis.touch === 'without answers' ? {} : { results } }) }
     },
