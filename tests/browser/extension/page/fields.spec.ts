@@ -7,7 +7,7 @@ type Field = [gets: keyof typeof values | null, value: string, before: string]
 
 const inRoot = (html: string) => `<div><template shadowrootmode="open">${html}</template></div>`
 const boxes = '<input maxlength="1" inputmode="numeric" gets="code">'.repeat(6)
-const others = ['search', 'firstName', 'last_name', 'given-name', 'family-name', 'surname', 'cc-number', 'cvv', 'cvc', 'securityCode', 'ssn', 'secretAnswer']
+const others = ['search', 'recherche', 'firstName', 'last_name', 'given-name', 'family-name', 'surname', 'cc-number', 'cvv', 'cvc', 'securityCode', 'ssn', 'secretAnswer']
 
 type Page = string | { html: string, path?: string, host?: string }
 /** A page for each of these names. */

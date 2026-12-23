@@ -8,7 +8,7 @@ const USERNAME = /user|account|login|mail|phone|identi|\btel\b/i
 const PASSWORD = /passw|pwd/i
 const NO_PASSWORD = /mail|user.?name|hint|code/i
 const CODE = /one.?time|\b(t?otp|2fa|mfa)|two.?factor|(verif|authenti).{0,12}code|c[oó]d.{0,12}v[eé]rif/i
-const OTHER = /search|(first|last|given|family|sur).?name|\bcc-|cv[cv]|security.?(code|number)|answer|\bssn/i
+const OTHER = /search|recherch|(first|last|given|family|sur).?name|\bcc-|cv[cv]|security.?(code|number)|answer|\bssn/i
 // how a form or a page calls itself
 const SIGN_IN = /log[ _-]?[io]n|\bsign[ _-]?in|identi|password|account|\bsso/i
 const NEWS = /news|subscri/i
