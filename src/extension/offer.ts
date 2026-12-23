@@ -1,6 +1,6 @@
 import type { Page } from '../screens/host'
-import type { Fields } from '../vault/items'
 import { newId, toLogin } from '../vault/login'
+import { groupOf } from '../vault/site'
 import { hostOf } from '../vault/tidy'
 import type { Vault } from '../vault/vault'
 import { isNear } from './near'
@@ -13,21 +13,22 @@ type Waiting = Typed & { id: string, site: string, turn: string }
 
 const isSame = (one: unknown, other: string) => typeof one === 'string' && one.trim().toLowerCase() === other.trim().toLowerCase()
 
-/** What the vault does not have of a sign-in, a new account or a new password. */
+/** What the vault does not have of a sign-in, a new account or a new password. An update is the password and nothing else. */
 export const compare = (typed: Omit<Waiting, 'turn'>, logins: Awaited<ReturnType<Vault['list']>>, near: typeof isNear): Page['offer'] => {
   const { id, site, username, password, newPassword } = typed
   const now = newPassword ?? password
-  const here = logins.filter(({ deleted, fields }) => !deleted && toLogin(fields).sites.some((address) => near(address, site)))
-  // by its username, else by the password before, else it is the only one there
-  const theirs = [
-    here.filter(({ fields }) => username && isSame(fields.username, username)),
-    here.filter(({ fields }) => password && (newPassword || !username) && fields.password === password),
-    here.filter(() => !username && here.length === 1),
-  ].find((found) => found.length) ?? []
-  if ([...theirs, ...here.filter(({ fields }) => !fields.username)].some(({ fields }) => fields.password === now)) return undefined
-  const known = theirs.find(({ fields }) => fields[`site ${site}`]) ?? theirs[0]
-  const fields: Fields = { password: now, [`site ${site}`]: true }
-  return known ? { id: known.id, fields } : { id, fields: { name: hostOf(site), username, ...fields } }
+  const page = { origin: site, isNear: (address: string) => near(address, site) }
+  const meant = logins.filter(({ deleted, fields }) =>
+    !deleted && toLogin(fields).sites.some(page.isNear) && (!username || !fields.username || isSame(fields.username, username)))
+  if (meant.some(({ fields }) => fields.password === now)) return undefined
+  const [known] = [
+    // only at this very address, since two services of one company can know somebody by the same name
+    meant.filter(({ fields }) => username && fields.username && groupOf(toLogin(fields).sites, page) === 'here'),
+    // a new password is for the login with the one before, or for the only one there
+    meant.filter(({ fields }) => newPassword && password && fields.password === password),
+    meant.filter(() => newPassword && !username && meant.length === 1),
+  ].flat()
+  return known ? { id: known.id, fields: { password: now } } : { id, fields: { name: hostOf(site), username, password: now, [`site ${site}`]: true } }
 }
 
 /** A badge without a word. An ordinary space would leave a thin line of it in Firefox. */

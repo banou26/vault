@@ -126,7 +126,9 @@ const mutants = [
   ['a sign-in without an address is offered', '../extension/background', "&& origin?.startsWith('http')", ''],
   ['what is typed waits for good', '../extension/background', "else if (name !== 'sync') await chrome.storage.session.remove(name)", "else if (name !== 'sync') void name"],
   ['what the vault has is offered again', '../extension/offer', 'fields.password === now)) return', 'now === undefined)) return'],
-  ['a new password makes a second login', '../extension/offer', 'here.filter(() => !username && here.length === 1)', ''],
+  ['a new password makes a second login', '../extension/offer', 'meant.filter(() => newPassword && !username && meant.length === 1),', ''],
+  ['another service of the same company gets the password', '../extension/offer', "groupOf(toLogin(fields).sites, page) === 'here'", 'groupOf'],
+  ['an update lets a login be filled on http', '../extension/offer', 'fields: { password: now } }', 'fields: { password: now, [`site ${site}`]: true } }'],
   ['a choice that is taken back stays', '../extension/settings', 'value === undefined ? [name] : []', '[]'],
 ]
 
