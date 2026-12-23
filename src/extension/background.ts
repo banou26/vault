@@ -122,8 +122,8 @@ chrome.runtime.onUpdateAvailable.addListener(() => {})
 
 chrome.runtime.onInstalled.addListener(async ({ reason }) => {
   if (reason === 'install') await chrome.tabs.create({ url: 'tab.html' })
-  // Firefox puts the script into tabs that are older than the extension by itself, and after an update of Chrome there are none
-  if (import.meta.env.MODE === 'firefox' || reason === 'chrome_update') return
+  // Firefox puts the script into tabs that are older than the extension by itself. A tab that has it already is none the worse for a second one
+  if (import.meta.env.MODE === 'firefox') return
   for (const { id, url } of await chrome.tabs.query({ url: '*://*/*' })) {
     if (url!.startsWith('https://vault.fkn.app/')) continue
     chrome.scripting.executeScript({ target: { tabId: id!, allFrames: true }, files: ['page.js'] }).catch(() => {})

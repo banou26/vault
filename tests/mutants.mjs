@@ -118,7 +118,6 @@ const mutants = [
   ['the vault locks with the computer though nobody asked for it', '../extension/background', '|| !(await settings.read()).lockAfter', ''],
   ['the vault stays open without a window', '../extension/background', 'if ((await chrome.windows.getAll()).length) return', 'return'],
   ['the script for web pages gets into our own website', '../extension/background', "if (url!.startsWith('https://vault.fkn.app/')) continue", ''],
-  ['a tab gets the script twice', '../extension/background', " || reason === 'chrome_update'", ''],
   ['FKN is asked though nothing waits', '../extension/background', 'if (shared && unsent)', 'if (shared)'],
   ['what waits is never sent', '../extension/background', 'if (shared && unsent)', 'if (false)'],
   ['the next vault on this device shows what was typed before', '../extension/background', 'await chrome.storage.session.clear()', ''],
