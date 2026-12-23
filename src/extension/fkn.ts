@@ -114,10 +114,10 @@ export const signIn = () =>
   awake(async () => {
     const from = await latest()
     const tab = await chrome.tabs.create({ url: `${page}#sign-in`, windowId: from?.windowId, openerTabId: from?.id })
-    // not in front yet when the person comes from a private window
-    await chrome.windows.update(tab.windowId, { focused: true })
     const { promise, resolve } = Promise.withResolvers<void>()
     const gone = (id: number) => void (id === tab.id && resolve())
     chrome.tabs.onRemoved.addListener(gone)
+    // not in front yet when the person comes from a private window
+    await chrome.windows.update(tab.windowId, { focused: true })
     await promise.finally(() => chrome.tabs.onRemoved.removeListener(gone))
   })
