@@ -58,6 +58,8 @@ h1:focus { outline: none }
 header, footer { display: flex; flex: none; align-items: center; overflow: hidden }
 /* where a scrollbar takes room, the bars above and below leave it free, too */
 header, main, footer { scrollbar-gutter: stable; scrollbar-width: thin }
+/* no bars there, so it stands in the middle */
+.front, .offer { scrollbar-gutter: auto }
 header { gap: .25rem; height: 3.5rem; padding-inline: .5rem; border-bottom: 1px solid var(--line) }
 /* the arrow and the wheel stand on the margins of what is below them */
 header > .icon:first-child { margin-left: -.5rem }

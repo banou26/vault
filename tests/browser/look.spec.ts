@@ -49,6 +49,8 @@ const walk = (format: string, name: string, way: (page: Page, look: (screen: str
             .filter((one) => one.getBoundingClientRect().left < one.previousElementSibling!.getBoundingClientRect().right - 1)
             .map((one) => one.outerHTML.slice(0, 80)))
         expect.soft(over, `${screen}: what stands in the bar covers something`).toEqual([])
+        const aside = await page.evaluate(() => [...document.querySelectorAll<HTMLElement>('.front, .offer')].map((one) => one.offsetWidth - one.clientWidth))
+        expect.soft(aside.filter(Boolean), `${screen} keeps room free for a scrollbar, which a Mac does not have`).toEqual([])
         const { width, height } = page.viewportSize()!
         const whole = await page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.scrollHeight])
         expect.soft(whole, `${screen}: only what is inside of the page scrolls`).toEqual([width, height])
