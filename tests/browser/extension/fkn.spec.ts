@@ -41,10 +41,13 @@ for (const name of ['chrome', 'firefox'] as const) {
       await expect.poll(device.open).toEqual([])
     })
 
-    test('FKN does not answer', async () => {
+    test('FKN does not answer, and a tab for signing in says so', async () => {
       network.silent.push('fkn.app')
+      device.ask('signIn').catch(() => {})
       expect(await device.ask('sync')).toEqual(silent)
-      await expect.poll(device.open).toEqual([])
+      const said = async () => (await device.documents()).find(({ url }) => url.endsWith('/carry/#sign-in'))?.evaluate('document.body.innerText')
+      await expect.poll(said).toBe('FKN was not reached')
+      expect(await device.open()).toEqual(['https://vault.fkn.app/carry/#sign-in'])
     })
 
     test('the website does not answer, and later it does', async () => {

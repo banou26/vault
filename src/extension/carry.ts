@@ -24,7 +24,7 @@ const answer = async ([name, ...asked]: Asked): Promise<Answer> => {
 const signIn = async () => (await import('../fkn/calls')).signIn()
 
 const name = location.hash.slice(1)
-if (name === 'sign-in') signIn().finally(() => window.close())
+if (name === 'sign-in') signIn().then(() => window.close(), () => (document.body.textContent = 'FKN was not reached'))
 else if (import.meta.env.MODE === 'firefox') Object.assign(globalThis, { carry: answer })
 else {
   const end = `https://${chrome.runtime.id}.chromiumapp.org/`
