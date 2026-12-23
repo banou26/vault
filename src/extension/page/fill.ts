@@ -3,6 +3,7 @@ import { forms, isCode, type Kind, kinds } from './fields'
 export type Values = { [kind in Kind]?: string }
 
 const rootOf = (field: HTMLInputElement) => field.getRootNode() as Document | ShadowRoot
+/** Not by `:focus`, which says no while the popup is open. No test here can tell: in their browsers every page has the keyboard. */
 const hasKeyboard = (field: HTMLInputElement) => rootOf(field).activeElement === field
 
 const middleOf = (field: HTMLInputElement) => {
