@@ -1,7 +1,6 @@
 import './extension.css'
 
 import type { Draft, Host } from '../screens/host'
-import type { Vault } from '../vault/vault'
 import type { Background } from './background'
 import { far } from './bridge'
 import { settings } from './settings'
@@ -10,8 +9,7 @@ export const background = far<Background>()
 
 /** What the popup and the tab have in common. */
 export const host: Host = {
-  // all but the key, which stays in the background
-  vault: background as unknown as Vault,
+  vault: background,
   listen: (heard) => {
     const hear = (message: object) => {
       if ('changed' in message) heard()

@@ -37,7 +37,8 @@ export type Page = {
 
 /** What differs between the places where the screens show: the website, the extension's tab and its popup. */
 export type Host = {
-  vault: Vault
+  /** The key stays out of every screen. */
+  vault: Omit<Vault, 'key' | 'lock'>
   /** Calls `heard` when something changed that this window did not do: another window's edit, a sync, a lock. Answers how to stop. */
   listen: (heard: () => void) => () => void
   /** Shows FKN's own sign-in, or its unlock. Answers whether FKN can be asked now. A popup is closed by then. */
