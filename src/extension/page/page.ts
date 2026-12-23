@@ -37,8 +37,8 @@ const send = () => {
   fresh.clear()
 }
 
-addEventListener('focusin', onFocus, true)
-addEventListener('input', (event) => {
+window.addEventListener('focusin', onFocus, true)
+window.addEventListener('input', (event) => {
   const [field] = event.composedPath()
   // a page can say this too, of what it put there itself
   if (!event.isTrusted || !isField(field)) return
@@ -46,11 +46,11 @@ addEventListener('input', (event) => {
   fresh.add(field)
   if (!field.value) void getReady(field)
 }, true)
-addEventListener('click', (event) => {
+window.addEventListener('click', (event) => {
   if (!isField(event.composedPath()[0])) send()
 }, true)
 window.addEventListener('keydown', (event) => {
   if (event.key === 'Enter') send()
 }, true)
-addEventListener('submit', send, true)
-addEventListener('pagehide', send)
+window.addEventListener('submit', send, true)
+window.addEventListener('pagehide', send)
