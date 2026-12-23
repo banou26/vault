@@ -146,7 +146,7 @@ inBoth((rig) => {
 
   test('fills a field that the edge of the window cuts, wherever', async () => {
     const page = rig()
-    // next to nothing of its 38 and 260 px, exactly half, and a bit more
+    // next to nothing of its 38 and 260 px, exactly half, and a bit more: then its middle lies under the scrollbar, where the system draws one
     for (const [high, wide] of [[1, 1], [19, 130], [20, 131]] as const) {
       for (const place of [`top: ${462 + high}px`, `left: ${240 + wide}px`, `top: calc(500px + 100vh - ${high}px)`, `left: calc(500px + 100vw - ${wide}px)`]) {
         await page.open(`<style>body { width: 300vw; height: 300vh }</style>

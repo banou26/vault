@@ -20,7 +20,8 @@ const isSeen = (field: HTMLInputElement) => {
   // some are transparent, and show a label or the boxes of a code in their place
   if (![field, ...(field.labels ?? [])].some(isOpaque) && !isCode(field)) return false
   const [x, y] = middleOf(field)
-  const isScrolledAway = x < 0 || y < 0 || x >= innerWidth || y >= innerHeight
+  // the size of the window without its scrollbars, under which nothing of a page is found
+  const isScrolledAway = x < 0 || y < 0 || x >= visualViewport!.width || y >= visualViewport!.height
   return isScrolledAway ? x + scrollX > 0 && y + scrollY > 0 : isInView(field)
 }
 
