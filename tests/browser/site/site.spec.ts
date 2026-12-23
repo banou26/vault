@@ -412,7 +412,7 @@ test('what goes in comes out: import, export and a backup', async ({ page, brows
   await fresh.locator('input[type=file]').setInputFiles(file)
   await fill(fresh, 'Main password', 'not this one')
   await press(fresh, 'Open')
-  await expect(fresh.getByRole('alert')).toHaveText('Wrong password')
+  await expect(fresh.getByRole('alert'), 'a backup can have the main password before').toHaveText(/^Wrong password\. It was set on 23 Dec$/)
   await fill(fresh, 'Main password', PASSWORD)
   await press(fresh, 'Open')
   await expect(names(fresh)).toHaveText(['Bank', 'Wi-Fi'])

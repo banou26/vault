@@ -18,7 +18,7 @@ beforeEach(() => {
   vi.spyOn(Date, 'now').mockImplementation(() => (clock.now += 1) + clock.skew)
 })
 
-const refused = (why: Refused['why']) => new Refused(why)
+const refused = (why: Refused['why']) => expect.objectContaining({ why })
 const shows = async (device: Device) => Object.fromEntries((await device.list()).filter(({ deleted }) => !deleted).map(({ id, fields }) => [id, fields]))
 const password = async (device: Device, id = 'bank') => (await shows(device))[id]?.password
 const earlier = async (device: Device, id = 'bank', field = 'password') => (await device.earlier(id)).filter((one) => one.field === field).map(({ value }) => value)
@@ -420,6 +420,21 @@ test('of two new main passwords the later stays, whatever the clocks say', async
     device.lock()
     await device.unlock('the last one')
   }
+})
+
+test('a refusal says when the main password that it takes was set', async () => {
+  const { mine, laptop, phone } = await pair()
+  const since = (asked: Promise<unknown>) => asked.then(() => 'opened', (error: Refused) => error.since)
+  const backup = (await laptop.backup())!
+  const before = await since(laptop.unlock(NEW))
+  clock.skew = 9_000_000
+  await laptop.changePassword(NEW)
+  const after = await since(laptop.unlock(PASSWORD))
+  expect(after).toBeGreaterThanOrEqual((before as number) + 9_000_000)
+  expect(await since(laptop.unlockFrom(mine.fkn, PASSWORD)), 'the copy at FKN still opens with it').toBe(after)
+  await laptop.sync(mine.fkn)
+  expect(await since(phone.unlockFrom(mine.fkn, PASSWORD)), 'this device has not heard of the new one').toBe(after)
+  expect(await since(computer().window().startFrom(backup, NEW))).toBe(before)
 })
 
 test('the main password before does not open a device that has a new one', async () => {

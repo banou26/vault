@@ -134,7 +134,7 @@ export const startDevice = (store: Store, alone: Alone, changed = async () => {}
   const goOnWith = async ({ file, version, vault }: Awaited<ReturnType<typeof there>>, own?: Bytes) => {
     const both = await take(vault, file, version, own)
     // the copy at FKN still opens with the main password before, until the new one gets there
-    if (!equal(both?.header, vault.header)) throw new Refused('password')
+    if (!equal(both?.header, vault.header)) throw new Refused('password', both?.header.password.stamp[0])
     key = vault.key
   }
 

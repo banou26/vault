@@ -2,7 +2,7 @@ import { useEffect, useState } from 'preact/hooks'
 
 import { type Bytes, read } from '../vault/file'
 import { sixWords, weakness } from '../vault/maker'
-import { dayOf, FILE_WORDS, type Status, useHere, whyOf, WORDS } from './here'
+import { FILE_WORDS, type Status, useHere, whyOf, WORDS, wordsFor } from './here'
 import { Ask, Choose, Field, Form, Front, Refusal, Screen, Text, useWork } from './parts'
 import { forgetPasskey, unlockWithPasskey } from './passkey'
 import { back } from './place'
@@ -146,8 +146,11 @@ export const Remove = ({ text, next = '', close }: { text?: string, next?: strin
 }
 
 export const Unlock = () => {
-  const { host: { vault, openTab }, status, refresh, go } = useHere()
+  const { host: { vault, openTab, signIn }, status, refresh, go } = useHere()
+  const work = useWork()
   const [password, setPassword] = useState('')
+  /** FKN may know a newer main password, and answers only after a sign-in. */
+  const [isAway, setAway] = useState(false)
   const [removes, setRemoves] = useState(false)
 
   const goOn = async () => {
@@ -156,26 +159,31 @@ export const Unlock = () => {
     if (status.shared) vault.sync().then(refresh, () => {})
   }
 
-  /** The day tells somebody which of their passwords it is. */
-  const since = async () => `It was set on ${dayOf(read((await vault.backup())!).header.password.stamp[0])}`
-
-  const unlock = async (say: (words: string) => void) => {
+  /** It may be a new one that this device has not heard of. */
+  const askFkn = async () => {
+    try {
+      await vault.unlockFrom(password)
+      await refresh()
+    } catch (error) {
+      const why = whyOf(error)
+      setAway(why === 'signed out' || why === 'shut')
+      const known = wordsFor(error)
+      return why === 'password' ? known : [WORDS.password, known].filter(Boolean).join('. ')
+    }
+  }
+  const unlock = async () => {
     try {
       await vault.unlock(password)
     } catch (error) {
-      const why = whyOf(error)
-      if (why !== 'password') return FILE_WORDS[why] ?? 'Try again'
-      if (!status.shared) return `Wrong password. ${await since()}`
-      // it may be a new one that this device has not heard of. FKN can answer at once, and still speaks after the word below
-      setTimeout(() =>
-        vault.unlockFrom(password).then(refresh, async (error) => {
-          const why = whyOf(error)
-          const known = why === 'password' ? await since() : WORDS[why]
-          if (known) say(`Wrong password. ${known}`)
-        }))
-      return 'Wrong password'
+      if (whyOf(error) !== 'password' || !status.shared) return wordsFor(error, FILE_WORDS) ?? 'Try again'
+      // it can answer at once, and still speaks after the word below
+      setTimeout(async () => work.say(await askFkn()))
+      return WORDS.password
     }
     await goOn()
+  }
+  const connect = async () => {
+    if (await signIn()) return askFkn()
   }
   const askPasskey = async () => {
     if (await unlockWithPasskey(vault)) await goOn()
@@ -183,9 +191,10 @@ export const Unlock = () => {
 
   return (
     <Front>
-      <Form button="Unlock" send={unlock}>
+      <Form button="Unlock" work={work} send={unlock}>
         <Field label="Main password" type="password" autocomplete="current-password" value={password} set={setPassword} keyboard />
       </Form>
+      {isAway && <button type="button" aria-disabled={work.busy} onClick={() => work.run(connect)}>Sign in to FKN</button>}
       {status.passkey && <button type="button" onClick={() => (openTab ? go('passkey') : askPasskey())}>Use a passkey</button>}
       <button type="button" class="quiet" onClick={() => setRemoves(true)}>Remove from this device</button>
       {removes && <Remove close={() => setRemoves(false)} />}

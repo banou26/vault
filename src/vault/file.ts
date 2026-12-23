@@ -11,9 +11,12 @@ export type Vault = { header: Header, key: Bytes, items: Items }
 /** Why a vault did not open: a wrong password or none yet, an account without a vault, another vault, a file by a newer version of the app, or one that is not whole. */
 export class Refused extends Error {
   why: 'password' | 'empty' | 'other' | 'newer' | 'damaged'
-  constructor(why: Refused['why']) {
+  /** When the right main password was set. The day tells somebody which of their passwords it is. */
+  since?: number
+  constructor(why: Refused['why'], since?: number) {
     super(why)
     this.why = why
+    this.since = since
   }
 }
 const refuse = (why: Refused['why']) => () => {
@@ -55,9 +58,11 @@ const stretch = (password: string, salt: Bytes) =>
 
 export const nameOf = async (key: Bytes) => new Uint8Array(await crypto.subtle.digest('SHA-256', key), 0, 16).toHex()
 
-const keyIn = async ({ password: { salt, locked } }: Header, password: string) => {
+const keyIn = async ({ password: { stamp, salt, locked } }: Header, password: string) => {
   const made = stretch(password, Uint8Array.fromHex(salt)) // throws where there are no 64 MiB, and that is not a wrong password
-  return unlockKey(Uint8Array.fromHex(locked), made)
+  return unlockKey(Uint8Array.fromHex(locked), made).catch(() => {
+    throw new Refused('password', stamp[0])
+  })
 }
 const headerFor = async (key: Bytes, password: string, stamp: Stamp): Promise<Header> => {
   const salt = random(16)

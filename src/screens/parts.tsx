@@ -2,7 +2,7 @@ import type { ComponentChildren } from 'preact'
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'preact/hooks'
 
 import type { Bytes } from '../vault/file'
-import { whyOf, WORDS } from './here'
+import { WORDS, wordsFor } from './here'
 
 const ICONS = {
   back: <path d="M12 4 6 10l6 6" />,
@@ -73,7 +73,7 @@ export const useWork = (words = WORDS) => {
     if (busy) return
     setBusy(true)
     say(undefined)
-    const wrong = await work().catch((error) => words[whyOf(error)] ?? 'Not saved')
+    const wrong = await work().catch((error) => wordsFor(error, words) ?? 'Not saved')
     say(wrong || undefined)
     setBusy(false)
     return wrong
@@ -84,14 +84,16 @@ export const useWork = (words = WORDS) => {
 /** Keeps its place while it is empty, so that nothing moves when it speaks. */
 export const Refusal = ({ children }: { children?: string }) => <p class="refusal" role="alert">{children}</p>
 
-export const Form = ({ button, words, send, children }: {
+export const Form = ({ button, words, work, send, children }: {
   button: string
   words?: typeof WORDS
-  /** Can `say` something later, too. */
-  send: (say: (words: string) => void) => Promise<string | void>
+  /** Its own, unless something beside the form speaks in the same place. */
+  work?: ReturnType<typeof useWork>
+  send: () => Promise<string | void>
   children: ComponentChildren
 }) => {
-  const { busy, said, say, run } = useWork(words)
+  const own = useWork(words)
+  const { busy, said, say, run } = work ?? own
   const forget = () => say(undefined)
   return (
     <form
@@ -104,7 +106,7 @@ export const Form = ({ button, words, send, children }: {
         const wrong = await run(async () => {
           // on the website the password step holds up the page, and the button has to look pressed before that
           await new Promise((done) => setTimeout(done, 20))
-          return send(say)
+          return send()
         })
         // what was wrong is typed over. Not after a later word, when somebody already types
         if (wrong) form.querySelector<HTMLInputElement>('input, textarea')?.select()

@@ -95,3 +95,9 @@ export const dayOf = (at: number) => {
   const year = new Date(at).getFullYear() === new Date().getFullYear() ? undefined : 'numeric'
   return new Date(at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year })
 }
+
+/** What to say about an error, or nothing for one that nobody thought of. */
+export const wordsFor = (error: unknown, words = WORDS) => {
+  const { since } = error as { since?: number }
+  return since ? `${words.password}. It was set on ${dayOf(since)}` : words[whyOf(error)]
+}

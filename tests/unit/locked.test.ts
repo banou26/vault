@@ -8,7 +8,7 @@ import { Refused } from '../../src/vault/file'
 import { readExport } from '../../src/vault/import'
 
 const INSIDE = JSON.stringify({ encrypted: false, folders: [], items: [{ id: 'shop', type: 1, name: 'Shop', login: { username: 'me', password: 'pw' } }] })
-const refused = (why: Refused['why']) => new Refused(why)
+const refused = (why: Refused['why']) => expect.objectContaining({ why })
 const open = (file: object, password?: string) => readExport(new TextEncoder().encode(JSON.stringify(file)), password)
 
 const lock = (password: string, kdf: { kdfType: 0 | 1, kdfIterations: number, kdfMemory?: number, kdfParallelism?: number }) => {

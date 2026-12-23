@@ -6,6 +6,7 @@ import { LOGINS } from '../logins'
 test.use({ baseURL: 'http://localhost:4570' })
 
 const OTHER = 'another main password'
+const WRONG = /^Wrong password\. It was set on \d+ \w{3}$/
 const line = (page: Page) => page.getByRole('status')
 const writes = (page: Page) => page.evaluate(() => standIn.mine.writes)
 /** The person comes back to this window, when no sync runs that began before. */
@@ -141,7 +142,7 @@ test('another vault is looked at before both are put together', async ({ page })
   await press(page, 'Open it')
   await fill(page, 'Its main password', PASSWORD)
   await press(page, 'Open')
-  await expect(page.getByRole('alert')).toHaveText('Wrong password')
+  await expect(page.getByRole('alert')).toHaveText(WRONG)
   await fill(page, 'Its main password', OTHER)
   await press(page, 'Open')
   await expect(page.locator('main')).toContainText('1 loginBakery')
@@ -198,9 +199,9 @@ test('a copy at FKN that does not open is replaced only by the person', async ({
   expect(await writes(page)).toBe(2)
 })
 
-test('a main password from another device opens this one by itself', async ({ page }) => {
-  await share(page)
-  await page.evaluate(async ({ password, next }) => {
+/** Another device has a new main password for the vault, and this one is locked. */
+const changeElsewhere = (page: Page) =>
+  page.evaluate(async ({ password, next }) => {
     const other = standIn.computer()
     await other.unlockFrom(standIn.mine.fkn, password)
     await other.changePassword(next)
@@ -208,8 +209,12 @@ test('a main password from another device opens this one by itself', async ({ pa
     standIn.vault.lock()
     standIn.tell()
   }, { password: PASSWORD, next: OTHER })
+
+test('a main password from another device opens this one by itself', async ({ page }) => {
+  await share(page)
+  await changeElsewhere(page)
   await unlock(page, 'not this one')
-  await expect(page.getByRole('alert')).toHaveText(/^Wrong password\. It was set on \d+ \w{3}$/)
+  await expect(page.getByRole('alert')).toHaveText(WRONG)
   await page.evaluate(() => {
     const { read } = standIn.mine.fkn
     standIn.mine.fkn.read = async () => {
@@ -226,6 +231,35 @@ test('a main password from another device opens this one by itself', async ({ pa
   await expect(page.getByRole('alert')).toHaveText('Wrong password. FKN was not reached')
   await fknIs(page)
   await unlock(page, OTHER)
+  await expect(line(page)).toHaveText('Synced')
+})
+
+test('a device that is signed out of FKN gets to a new main password by signing in', async ({ page }) => {
+  const signIn = page.getByRole('button', { name: 'Sign in to FKN' })
+  await share(page)
+  await changeElsewhere(page)
+  await expect(signIn, 'nobody needs it yet').toHaveCount(0)
+  for (const [why, words] of [['shut', 'FKN is locked'], ['signed out', 'Signed out of FKN']] as const) {
+    await fknIs(page, why)
+    await unlock(page, OTHER)
+    await expect(page.getByRole('alert')).toHaveText(`Wrong password. ${words}`)
+    await expect(signIn).toBeVisible()
+  }
+  await page.evaluate(() => void (standIn.whyThen = 'silent'))
+  await signIn.click()
+  await expect(page.getByRole('alert')).toHaveText('FKN was not reached')
+  await page.evaluate(() => void (standIn.whyThen = 'signed out'))
+  await signIn.click()
+  await expect(page.getByRole('alert'), 'the person closed it').toBeEmpty()
+
+  await page.evaluate(() => void (standIn.whyThen = undefined))
+  await fill(page, 'Main password', 'not this one')
+  await signIn.click()
+  await expect(page.getByRole('alert')).toHaveText(WRONG)
+  await expect(signIn).toHaveCount(0)
+  await fknIs(page, 'signed out')
+  await unlock(page, OTHER)
+  await signIn.click()
   await expect(line(page)).toHaveText('Synced')
 })
 
@@ -393,7 +427,7 @@ test('a new device opens the vault of the account', async ({ page }) => {
   await press(page, 'Sign in to FKN')
   await fill(page, 'Main password', PASSWORD)
   await press(page, 'Open')
-  await expect(page.getByRole('alert')).toHaveText('Wrong password')
+  await expect(page.getByRole('alert')).toHaveText(WRONG)
   await fill(page, 'Main password', OTHER)
   await press(page, 'Open')
   await expect(page.locator('main li')).toHaveText(["Turn off Chrome's password saving", 'Pin Vault', 'Import'])

@@ -13,7 +13,7 @@ import { newId, newLineId, toFields, toLogin } from '../../src/vault/login'
 import { computer } from '../fakes'
 
 const bytes = (text: string) => new TextEncoder().encode(text)
-const refused = (why: Refused['why']) => new Refused(why)
+const refused = (why: Refused['why']) => expect.objectContaining({ why })
 const found = async (file: string) => {
   const all = await readExport(bytes(file))
   if (typeof all === 'string') throw new Error(all)
