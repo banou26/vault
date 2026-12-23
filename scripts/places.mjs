@@ -14,14 +14,13 @@ const reach = (url, { headers, ...options } = {}, by) =>
     throw new Error(`No answer from ${new URL(url).host}: ${error.cause?.message ?? error.name}`)
   })
 
-/** Everything but a yes ends the release, with the words of the server. */
-const ask = async (...request) => {
-  const answer = await reach(...request)
-  if (!answer.ok) throw new Error(`${new URL(request[0]).host} says ${answer.status}: ${await answer.text()}`)
-  return answer
+/** The JSON of a yes, or nothing for the status `none`, which says that there is no such thing. All else ends the release, with the server's words. */
+export const read = async (url, options, by, none) => {
+  const answer = await reach(url, options, by)
+  if (answer.status === none) return undefined
+  if (!answer.ok) throw new Error(`${new URL(url).host} says ${answer.status}: ${await answer.text()}`)
+  return answer.json()
 }
-
-export const read = async (...request) => (await ask(...request)).json()
 
 export const until = async (what, look, seconds = 5, times = 120) => {
   for (let turn = 0; turn < times; turn++) {
@@ -105,6 +104,7 @@ export const website = ({ version, commit, site }, { account, token }) => {
   }
 }
 
+/** https://developer.chrome.com/docs/webstore/using-api */
 export const chrome = ({ version, chrome }, { publisher, item, account }) => {
   const api = 'https://chromewebstore.googleapis.com'
   const path = `v2/publishers/${publisher}/items/${item}`
@@ -142,6 +142,7 @@ export const chrome = ({ version, chrome }, { publisher, item, account }) => {
   }
 }
 
+/** https://mozilla.github.io/addons-server/topics/api/addons.html */
 export const firefox = ({ version, firefox, source, manifest, description, notes }, { issuer, secret }) => {
   const api = 'https://addons.mozilla.org/api/v5/addons'
   const addon = `${api}/addon/${manifest.browser_specific_settings.gecko.id}/`
@@ -158,31 +159,32 @@ export const firefox = ({ version, firefox, source, manifest, description, notes
     homepage: text('https://vault.fkn.app'),
     support_url: text('https://github.com/banou26/vault/issues'),
   }
+  let known
   let there
   let upload
 
   return {
     look: async () => {
-      const answer = await reach(place, {}, by())
-      if (answer.status === 404) return
-      if (!answer.ok) throw new Error(`addons.mozilla.org says ${answer.status}: ${await answer.text()}`)
-      there = await answer.json()
-      return there.source ? `${version} is ${there.file.status}` : undefined
+      known = await read(addon, {}, by(), 404)
+      there = known && (await read(place, {}, by(), 404))
+      return there?.source ? `${version} is ${there.file.status}` : undefined
     },
     prepare: async () => {
       if (there) return
       upload = (await read(`${api}/upload/`, form({ upload: file(firefox), channel: 'listed' }), by())).uuid
+      // the full check also says what would otherwise only come at the very end, such as that the number is too low for this add-on
+      const check = `${api}/upload/${upload}/?full_check=true${known ? `&addon=${known.id}` : ''}`
       const { valid, validation } = await until("Mozilla's check", async () => {
-        const result = await read(`${api}/upload/${upload}/`, {}, by())
+        const result = await read(check, {}, by())
         return result.processed && result
       })
       if (!valid) throw new Error(`Mozilla does not take the package: ${JSON.stringify(validation.messages)}`)
     },
     send: async () => {
       // makes the add-on too, when it is the first version
-      if (!there) await ask(addon, json({ ...listing, version: { upload, license: 'MIT', approval_notes: notes } }, 'PUT'), by())
+      if (!there) await read(addon, json({ ...listing, version: { upload, license: 'MIT', approval_notes: notes } }, 'PUT'), by())
       // the call that makes a version takes no file with it
-      await ask(place, form({ source: file(source) }, 'PATCH'), by())
+      await read(place, form({ source: file(source) }, 'PATCH'), by())
     },
   }
 }

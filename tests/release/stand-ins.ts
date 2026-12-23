@@ -149,6 +149,10 @@ const hosts: Record<string, (asked: Asked, world: World, keys: Keys) => Answer |
     if (claims?.iss !== issuer || !claims.jti) return no(401, 'Error decoding signature')
     const [, , , , kind, id, , named] = url.pathname.split('/') as string[]
     const version = named?.slice(1) ?? ''
+    const last = Object.keys(mozilla.versions).toSorted().at(-1)
+    /** `addon` is the number of the add-on that a package is said to be a version of. */
+    const refusal = (version: string, addon: string | null) =>
+      last && (addon !== '7' ? 'Duplicate add-on ID found.' : version <= last && `Version ${version} must be greater than ${last}.`)
     if (kind === 'upload' && method === 'POST') {
       const fields = await form(asked)
       const zip = fields.get('upload') as File
@@ -158,19 +162,23 @@ const hosts: Record<string, (asked: Asked, world: World, keys: Keys) => Answer |
       return { status: 201, body: { uuid, processed: false } }
     }
     if (kind === 'upload') {
-      const processed = mozilla.uploads[id!]!.looks++ > 0
-      return { body: { uuid: id, processed, valid: processed, validation: processed ? { messages: [] } : null } }
+      const upload = mozilla.uploads[id!]!
+      const processed = upload.looks++ > 0
+      const why = processed && url.searchParams.get('full_check') === 'true' && refusal(upload.version, url.searchParams.get('addon'))
+      return { body: { uuid: id, processed, valid: processed && !why, validation: processed ? { messages: why ? [{ message: why }] : [] } : null } }
     }
     if (method === 'PUT' && id === 'vault@fkn.app') {
       const { version: made, categories, ...listing } = json(asked)
       const upload = mozilla.uploads[made.upload]
       if (!upload || upload.looks < 2 || made.license !== 'MIT' || !made.approval_notes) return no(400, 'not a version')
       if (!categories.length || ['name', 'summary', 'description'].some((name) => !listing[name]['en-US'])) return no(400, 'not a listing')
-      if (upload.version in mozilla.versions) return no(409, `Version ${upload.version} already exists.`)
+      const why = refusal(upload.version, '7')
+      if (why) return no(409, why)
       mozilla.versions[upload.version] = null
       sent.push('firefox')
       return { body: {} }
     }
+    if (method === 'GET' && !version && last) return { body: { id: 7 } }
     if (!(version in mozilla.versions)) return no(404, 'Not found.')
     if (method === 'PATCH') {
       const source = (await form(asked)).get('source') as File

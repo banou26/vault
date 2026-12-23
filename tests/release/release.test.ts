@@ -303,6 +303,12 @@ test.each<[who: string, words: string, meet: Meet, before?: (world: World) => vo
     'Mozilla does not take the package: [{"message":"why"}]',
     refuse('GET https://addons.mozilla.org/api/v5/addons/upload/', { processed: true, valid: false, validation: { messages: [{ message: 'why' }] } }),
   ],
+  [
+    'Mozilla, which has a higher version since a rollback,',
+    'Version 0.1.0 must be greater than 0.2.0.',
+    (_, answer) => answer(),
+    ({ mozilla }) => (mozilla.versions['0.2.0'] = 'vault-0.2.0-source.zip'),
+  ],
 ])('publishes nothing anywhere when %s refuses', async (_, words, meet, before) => {
   const it = computer()
   before?.(it.world)
@@ -338,6 +344,20 @@ test('publishes nothing before GitHub has checked the new commit, and then that 
   change(it, { 'new.txt': '' })
   expect((await it.release()).output).toContain('Going on with 0.1.0 as it was begun. Later commits of main are not in it\n')
   expect(it.world.cloudflare.live!.commit).toBe(begun)
+})
+
+test('releases the next version over the one before, also when only a header is new, and then not the one before again', async () => {
+  const it = computer()
+  await it.release()
+  Object.assign(it.world.chrome, { submitted: undefined, published: it.world.chrome.submitted })
+  more({ 'site/_headers': `${headers}  cache-control: no-transform\n  x-frame-options: DENY\n` })(it)
+  expect((await it.release(['0.1.1'])).code).toBe(0)
+  const sent = ['website', 'chrome', 'firefox', 'website', 'chrome', 'firefox']
+  expect(it.world.sent).toEqual(sent)
+  expect(it.world.cloudflare.live!.headers).toContain('x-frame-options')
+
+  expect((await it.release()).code).toBe(1)
+  expect(it.world.sent).toEqual(sent)
 })
 
 test.each<[what: string, change: (page: Buffer) => string | Buffer, headers: Record<string, string>]>([
