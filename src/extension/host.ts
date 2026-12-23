@@ -34,3 +34,18 @@ export const host: Host = {
 // opening one of these pages counts too
 void background.use()
 for (const type of ['pointerdown', 'keydown']) addEventListener(type, () => void background.use(), true)
+
+/**
+ * Firefox (159) asks whether it should keep what stands in a password field as soon as its form is sent, before any listener hears of that. Here it would
+ * be the main password. So no form of these pages is sent, and its listeners hear of it all the same.
+ */
+HTMLFormElement.prototype.requestSubmit = function () {
+  this.dispatchEvent(new SubmitEvent('submit', { bubbles: true, cancelable: true }))
+}
+// Enter in a field comes as a click on the button, too
+addEventListener('click', (event) => {
+  const { form, type } = (event.target as Element).closest('button') ?? {}
+  if (!form || type !== 'submit') return
+  event.preventDefault()
+  form.requestSubmit()
+})

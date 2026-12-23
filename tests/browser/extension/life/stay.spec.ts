@@ -60,10 +60,11 @@ inBoth((rig, name) => {
   })
 
   if (name === 'firefox') test('an update does not come in the middle of an edit', async () => {
-    const { isUpdateLate, sleep } = rig()
-    await expect.poll(isUpdateLate!).toBe(true)
+    const { inWindow, sleep } = rig()
+    const isLate = () => inWindow!(`ChromeUtils.importESModule('resource://gre/modules/AddonManager.sys.mjs').AddonManagerPrivate.hasUpgradeListener('vault@fkn.app')`)
+    await expect.poll(isLate).toBe(true)
     await sleep()
-    expect(await isUpdateLate!()).toBe(true)
+    expect(await isLate()).toBe(true)
   })
 
   test('after an update it is locked, and has all that it had', async () => {

@@ -2,6 +2,7 @@ import { test } from '@playwright/test'
 
 import { expect, inBoth, PASSWORD, type Rig } from './rig'
 
+const wait = (time: number) => new Promise((done) => setTimeout(done, time))
 const steps = async ({ own }: Rig) => (await own.text()).split('\n').map((line) => line.trim()).filter(Boolean)
 
 inBoth((rig, name) => {
@@ -30,6 +31,25 @@ inBoth((rig, name) => {
     }
     await own.press('Done')
     await expect.poll(own.text).toContain('No logins yet')
+  })
+
+  if (name === 'firefox') test('it does not ask whether it should keep the main password', async () => {
+    const { own, visit, inWindow } = rig()
+    // the driver switches it off
+    await inWindow!(`Services.prefs.setBoolPref('signon.rememberSignons', true)`)
+    const asks = () => inWindow!(`PopupNotifications.getNotification('password', gBrowser.selectedBrowser)?.dismissed === false`)
+    await expect.poll(own.text).toContain('Create a vault')
+    await own.press('Create a vault')
+    await own.type('Main password', PASSWORD)
+    await own.type('Again', PASSWORD)
+    await own.press('Create')
+    await expect.poll(own.text).toContain('Import')
+    await wait(2000)
+    expect(await asks()).toBe(false)
+    const page = await visit('<form action="/in" method="post"><input name="email"><input type="password"><button>Sign in</button></form>')
+    await page.fill({ '[name=email]': 'ada', '[type=password]': 'secret' })
+    await page.press('button')
+    await expect.poll(asks, 'as it asks on a website').toBe(true)
   })
 
   test('the shortcut is free in this browser', async () => {

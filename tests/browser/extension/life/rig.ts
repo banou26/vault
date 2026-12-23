@@ -31,8 +31,8 @@ type Browser = {
   inPopup?: Evaluate
   /** Puts the button beside the address, as a person does in Chromium. In Firefox it is there by itself. */
   pin?: () => Promise<unknown>
-  /** Whether an update waits for the next start of the browser. Only Firefox tells. */
-  isUpdateLate?: () => Promise<boolean>
+  /** Runs in the window of the browser itself, which only Firefox lets a test do. */
+  inWindow?: Evaluate
   close: () => Promise<void>
 }
 
@@ -125,7 +125,7 @@ const firefox = async (isAllowed: boolean): Promise<Browser> => {
       await inWindow(`void (gBrowser.selectedTab = gBrowser.addTrustedTab(${EXTENSION}.getURL('tab.html')))`)
     },
     sleep: () => inWindow(`${EXTENSION}.extension.terminateBackground()`),
-    isUpdateLate: () => inWindow(`ChromeUtils.importESModule('resource://gre/modules/AddonManager.sys.mjs').AddonManagerPrivate.hasUpgradeListener('vault@fkn.app')`),
+    inWindow,
     inPopup: async (expression) => {
       const { value, error } = await inWindow(`new Promise((done) => {
         const { messageManager } = Services.wm.getMostRecentWindow('navigator:browser').document.querySelector('browser[webextension-view-type=popup]')
@@ -172,9 +172,13 @@ const HANDS = `({
     if (!found) throw Error('no button ' + name + ' in: ' + view.document.body.innerText)
     return found
   },
-  type: (label, text) => {
-    const field = [...view.document.querySelectorAll('input, textarea')].find((one) => one.ariaLabel === label || one.labels[0]?.innerText === label)
-    if (!field) throw Error('no field ' + label + ' in: ' + view.document.body.innerText)
+  field: (label) => {
+    const found = [...view.document.querySelectorAll('input, textarea')].find((one) => one.ariaLabel === label || one.labels[0]?.innerText === label)
+    if (!found) throw Error('no field ' + label + ' in: ' + view.document.body.innerText)
+    return found
+  },
+  type(label, text) {
+    const field = this.field(label)
     field.value = text
     field.dispatchEvent(new view.Event('input', { bubbles: true }))
   },
@@ -196,6 +200,11 @@ const start = async (name: 'chrome' | 'firefox', isAllowed: boolean) => {
     throw error
   })
   const inside: Evaluate = (expression) => own.evaluate(expression)
+  /** As a person does it, since Firefox asks them something only after a real press, and about what they really typed. */
+  const pressOwn = async (what: string) => {
+    const [x, y] = await inside(`${MIDDLE}(((view) => ${HANDS}.${what})(window).getBoundingClientRect())`)
+    await own.press(x, y)
+  }
 
   const inPopup: Evaluate = browser.inPopup ?? ((expression) => inside(`((view) => ${expression})(chrome.extension.getViews({ type: 'popup' })[0])`))
 
@@ -215,10 +224,10 @@ const start = async (name: 'chrome' | 'firefox', isAllowed: boolean) => {
     inside,
     own: {
       ...screen((expression) => inside(`((view) => ${expression})(window)`)),
-      /** With the mouse, since Firefox asks the person something only after a real press. */
-      press: async (button: string) => {
-        const [x, y] = await inside(`${MIDDLE}(((view) => ${HANDS})(window).find(${JSON.stringify(button)}).getBoundingClientRect())`)
-        await own.press(x, y)
+      press: (button: string) => pressOwn(`find(${JSON.stringify(button)})`),
+      type: async (label: string, text: string) => {
+        await pressOwn(`field(${JSON.stringify(label)})`)
+        await own.type(text)
       },
     },
     /** The extension starts again, as it does for an update. Its tabs are gone then, so it opens another one. */
