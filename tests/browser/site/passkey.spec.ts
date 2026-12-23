@@ -59,7 +59,10 @@ test('whoever says no is where they were, without a word', async ({ page }) => {
   await passkey(page).click()
   await expect(passkey(page)).toBeChecked()
   await page.reload()
+  // the tab of the extension asks by itself, and may not have the keyboard
+  await page.evaluate(() => void (document.hasFocus = () => false))
   await sayNo(() => use(page).click())
+  await page.reload()
   await use(page).click()
   await expect(passkey(page)).toBeChecked()
 })

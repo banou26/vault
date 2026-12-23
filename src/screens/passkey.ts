@@ -12,8 +12,6 @@ const timeout = 120_000
  * took too long looks the same in every browser.
  */
 const ask = async ({ id, transports, question }: Passkey) => {
-  // Safari (27.2) refuses until the page has the focus back, about 0.6 s after its window for a security key has closed
-  if (!document.hasFocus()) await new Promise((done) => addEventListener('focus', done, { once: true }))
   const next = random(32)
   const used = (await navigator.credentials.get({
     publicKey: {
@@ -62,6 +60,8 @@ export const makePasskey = async () => {
   if (!made) return undefined
   const transports = (made.response as AuthenticatorAttestationResponse).getTransports() as AuthenticatorTransport[]
   const passkey: Passkey = { id: new Uint8Array(made.rawId), transports, question: random(32) }
+  // Safari (27.2) refuses until the page has the focus back, about 0.6 s after its window for a security key has closed
+  if (!document.hasFocus()) await new Promise((done) => addEventListener('focus', done, { once: true }))
   // used once before it is kept, whatever it said when it was made: Samsung Pass promises no answers and gives them, Edge's own keeper the other way round
   const answered = await ask(passkey).catch(() => undefined)
   if (answered) return { ...passkey, answer: answered.answer }
