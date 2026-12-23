@@ -18,10 +18,10 @@ type Waiting = Typed & { id: string, site: string, turn: string, alone?: string 
 const isSame = (one: unknown, other: string) => typeof one === 'string' && one.trim().toLowerCase() === other.trim().toLowerCase()
 
 /** What the vault does not have of a sign-in, a new account or a new password. An update is the password and nothing else. */
-export const compare = (typed: Omit<Waiting, 'turn'>, logins: Awaited<ReturnType<Vault['list']>>, near: typeof isNear): Page['offer'] => {
+export const compare = (typed: Omit<Waiting, 'turn'>, logins: Awaited<ReturnType<Vault['list']>>): Page['offer'] => {
   const { id, site, username, password, newPassword } = typed
   const now = newPassword ?? password
-  const page = { origin: site, isNear: (address: string) => near(address, site) }
+  const page = { origin: site, isNear: (address: string) => isNear(address, site) }
   const meant = logins.filter(({ deleted, fields }) =>
     !deleted && toLogin(fields).sites.some(page.isNear) && (!username || !fields.username || isSame(fields.username, username)))
   if (meant.some(({ fields }) => fields.password === now)) return undefined
@@ -59,7 +59,7 @@ export const startOffers = (vault: Pick<Vault, 'key' | 'list' | 'status'>) => {
   const offer = async (tabId: number, kinds: Kind[] = []) => {
     const typed = await read(tabId)
     if (!vault.key() || !(typed?.password || typed?.newPassword)) return undefined
-    const found = compare(typed, await vault.list(), isNear)
+    const found = compare(typed, await vault.list())
     if (!found) await drop(tabId)
     // a page that still asks did not take the password, or not yet, and the person came to fill
     return typed.newPassword || isCalm(kinds) ? found : undefined
