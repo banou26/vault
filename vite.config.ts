@@ -32,6 +32,7 @@ const extension = (browser: 'chrome' | 'firefox') => ({
       build: { emptyOutDir: false, lib: { entry: path('src/extension/carry.ts'), formats: ['iife' as const], name: 'vault', fileName: () => 'carry.js' } },
     },
   },
+  // no left-over: without it only the part called client is built, and nothing says so
   builder: {},
 })
 
