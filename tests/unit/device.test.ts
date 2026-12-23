@@ -490,10 +490,13 @@ test('a passkey opens the vault, with another question each time, and no old cop
 test('it stays through every change and sync, and a new main password does not touch it', async () => {
   const { mine, laptop, phone } = await pair()
   await makePasskey(laptop)
+  const isSent = { shared: true, unsent: false }
+  expect(await laptop.status(), 'and what is known of FKN stays, too').toMatchObject(isSent)
   await laptop.set('bank', { password: 'second' })
   expect(await opensWithTouch(laptop)).toBe(true)
   await laptop.sync(mine.fkn)
   expect(await opensWithTouch(laptop), 'after it was sent').toBe(true)
+  expect(await laptop.status()).toMatchObject(isSent)
   await phone.changePassword(NEW)
   await settle(mine.fkn, phone, laptop)
   expect(await opensWithTouch(laptop), 'after another device changed the main password').toBe(true)
@@ -538,7 +541,7 @@ test('it goes with its vault, and opens no other one', async () => {
   expect(await device.status()).toMatchObject({ open: false, passkey: undefined })
 })
 
-test('of two windows that ask at the same time one opens, and an edit in a third one stays', async () => {
+test('of two windows that ask at the same time one opens, and an edit in another one stays', async () => {
   const { window } = computer()
   const [popup, one, other] = [window(), window(), window()]
   await popup.create(PASSWORD)
@@ -548,6 +551,10 @@ test('of two windows that ask at the same time one opens, and an edit in a third
   expect(came).toMatchObject([{ status: 'fulfilled' }, { reason: { why: 'password' } }, { status: 'fulfilled' }])
   expect([(await other.status()).open, await password(one)]).toEqual([false, 'first'])
   expect(await opensWithTouch(other), 'the next time').toBe(true)
+  await Promise.all([one.set('bank', { password: 'second' }), popup.dropPasskey()])
+  expect([(await popup.status()).passkey, await password(one)]).toEqual([undefined, 'second'])
+  await Promise.all([one.set('bank', { password: 'third' }), makePasskey(popup)])
+  expect([await opensWithTouch(popup), await password(one)]).toEqual([true, 'third'])
 })
 
 test('a stop before the disk has the new question leaves the one that opens', async () => {
