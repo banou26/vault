@@ -70,6 +70,8 @@ export default defineConfig(({ mode }) => {
   return {
     ...(browser ? extension(browser) : mode === 'screens' ? screens : site),
     plugins: [
+      // of every library that a build has in it. Each environment writes its own, or the last one would take the place of the others
+      { name: 'licenses', configEnvironment: (name) => ({ build: { license: { fileName: `licenses/${name}.txt` } } }) },
       preact(),
       !browser && {
         name: 'files',
@@ -81,8 +83,6 @@ export default defineConfig(({ mode }) => {
           },
         },
       },
-      // of every library that a build has in it. Each environment writes its own, or the last one would take the place of the others
-      { name: 'licenses', configEnvironment: (name) => ({ build: { license: { fileName: `licenses/${name}.txt` } } }) },
       browser && {
         name: 'manifest',
         applyToEnvironment: ({ name }) => name === 'client',
