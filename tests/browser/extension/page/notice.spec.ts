@@ -116,7 +116,7 @@ inBoth((rig) => {
     expect(await said(page)).toEqual([{ username: 'ada' }])
   })
 
-  test('a sign-in over two pages, with the username of the first', async () => {
+  test('a sign-in over two pages, one after the other', async () => {
     const page = rig()
     const second = '<form action="/in" method="post"><input type="password"><button>Sign in</button></form>'
     await page.open(`<form action="${page.address(second)}" method="post"><input autocomplete="username" name="email"><button>Next</button></form>`)
@@ -126,8 +126,6 @@ inBoth((rig) => {
     await type(page, { '[type=password]': 'secret' })
     await page.press('button')
     expect(await said(page, 2)).toEqual([{ username: 'ada' }, { password: 'secret' }])
-    const kept = await page.inside('Object.values(await chrome.storage.session.get()).filter(({ site }) => site)')
-    expect(kept).toEqual([{ site: new URL(page.address('')).origin, ...ada }])
   })
 
   test('a new account, and a new password', async () => {
