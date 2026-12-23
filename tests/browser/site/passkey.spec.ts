@@ -42,10 +42,11 @@ test('a passkey opens the vault each time, with the main password beside it, unt
 })
 
 test('whoever says no is where they were, without a word', async ({ page }) => {
-  const sayNo = async (press: () => Promise<void>) => {
-    await touch(page, 'NotAllowedError')
+  const sayNo = async (press: () => Promise<void>, how: Touch = 'NotAllowedError') => {
+    const before = await page.evaluate(() => refused)
+    await touch(page, how)
     await press()
-    await expect.poll(() => page.evaluate(() => refused)).toBe(1)
+    await expect.poll(() => page.evaluate(() => refused)).toBe(before + 1)
     await page.waitForTimeout(200)
     expect((await page.getByRole('alert').allInnerTexts()).join('')).toBe('')
     await touch(page, 'fine')
@@ -53,6 +54,7 @@ test('whoever says no is where they were, without a word', async ({ page }) => {
   await page.addInitScript(standInPasskey, 'fine' as const)
   await beginAtSettings(page)
   await sayNo(() => passkey(page).click())
+  await sayNo(() => passkey(page).click(), 'AbortError')
   await expect(passkey(page)).not.toBeChecked()
   await passkey(page).click()
   await expect(passkey(page)).toBeChecked()
@@ -65,10 +67,11 @@ test('whoever says no is where they were, without a word', async ({ page }) => {
 test('a passkey that gives no answer is refused, and leaves nothing behind', async ({ page }) => {
   await page.addInitScript(standInPasskey, 'fine' as const)
   await beginAtSettings(page)
-  for (const how of ['without answers', 'only made'] as const) {
+  const cannot = 'This passkey cannot open the vault. Try another one.'
+  for (const [how, words] of [['without answers', cannot], ['only made', cannot], ['SecurityError', 'Not saved']] as const) {
     await touch(page, how)
     await passkey(page).click()
-    await expect(page.getByRole('alert')).toHaveText('This passkey cannot open the vault. Try another one.')
+    await expect(page.getByRole('alert')).toHaveText(words)
     await expect(passkey(page)).not.toBeChecked()
     await touch(page, 'fine')
     await passkey(page).click()
@@ -82,5 +85,5 @@ test('a passkey that gives no answer is refused, and leaves nothing behind', asy
   await press(page, 'Remove from this device')
   await press(page, 'Remove')
   await expect(page.getByRole('button', { name: 'Create a vault' })).toBeVisible()
-  expect(await page.evaluate(() => new Set(forgotten).size), 'each one that opens nothing').toBe(5)
+  expect(await page.evaluate(() => new Set(forgotten).size), 'each one that opens nothing').toBe(6)
 })

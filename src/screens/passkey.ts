@@ -51,7 +51,10 @@ export const makePasskey = async () => {
     authenticatorSelection: { residentKey: 'discouraged', userVerification: 'required' },
     extensions: { prf: {} },
   }
-  const made = (await navigator.credentials.create({ publicKey: options }).catch(() => null)) as PublicKeyCredential | null
+  const made = (await navigator.credentials.create({ publicKey: options }).catch((error) => {
+    // somebody said no. Firefox on Android has the second name for it
+    if (!['NotAllowedError', 'AbortError'].includes(error.name)) throw error
+  })) as PublicKeyCredential | undefined
   if (!made) return undefined
   const transports = (made.response as AuthenticatorAttestationResponse).getTransports() as AuthenticatorTransport[]
   const passkey: Passkey = { id: new Uint8Array(made.rawId), transports, question: random(32) }
