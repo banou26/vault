@@ -34,7 +34,7 @@ inBoth((rig) => {
     'by a button that takes the form away': [form.replace('<button', '<button type="button" onclick="form.remove()"'), pressButton],
     'by what only looks like a button': [`${fields}<div onclick="document.body.replaceChildren()">Sign in</div>`, (page) => page.press('div')],
     'by Enter': [`${fields}<script>document.onkeydown = ({ key }) => { if (key === 'Enter') document.body.replaceChildren() }</script>`, (page) => page.key('Enter')],
-    'by the page itself': [`<form onsubmit="this.remove(); return false">${fields}</form><script>
+    'by the page itself': [`<form onsubmit="this.reset(); return false">${fields}</form><script>
       oninput = ({ target }) => { if (target.value === 'secret') target.form.requestSubmit() }
     </script>`],
     'by going away': [form, (page) => page.open('')],
@@ -43,7 +43,8 @@ inBoth((rig) => {
       for (const name of ['input', 'click', 'submit']) addEventListener(name, (event) => event.stopImmediatePropagation(), true)
     </script>`, pressButton],
     'beside decoys': [`<form action="/in"><div hidden><input name="user"><input type="password" class="no"></div>${fields}<button>Sign in</button></form>`, pressButton],
-    'before something else': [`<form action="/in">${fields}<textarea></textarea><button>Sign in</button></form>`, async (page) => {
+    'before something else': [`<form action="/in">${fields}<button>Sign in</button></form><textarea></textarea>`, async (page) => {
+      await page.key('Tab')
       await page.key('Tab')
       await page.type('hello')
       await pressButton(page)
@@ -150,6 +151,14 @@ inBoth((rig) => {
     expect((await said(page, 3)).at(-1)).toEqual({ password: 'old', newPassword: 'new' })
   })
 
+  test('a username that the page has kept', async () => {
+    const page = rig()
+    await page.open(form.replace('<input', '<input value="ada"'))
+    await type(page, { '[type=password]': 'secret' })
+    await page.press('button')
+    expect(await said(page)).toEqual([ada])
+  })
+
   test('what our own filling put there', async () => {
     const page = rig()
     await page.open(form)
@@ -209,7 +218,8 @@ inBoth((rig) => {
       await type(page, Object.fromEntries((await page.evaluate('all("input").map(({ name }) => name)')).map((name: string) => [`[name="${name}"]`, '492118'])))
       await page.key('Enter')
     }
-    await page.open(form)
+    await page.open(`<form><input name="q"></form>${form}`)
+    await type(page, { '[name=q]': 'shoes' })
     await typeAda(page)
     await page.press('button')
     expect(await said(page)).toEqual([ada])
