@@ -44,6 +44,12 @@ const nameOf = (tabId: number) => `typed ${tabId}`
 const read = async (tabId: number) => (await chrome.storage.session.get<Record<string, Waiting | undefined>>(nameOf(tabId)))[nameOf(tabId)]
 const drop = (tabId: number) => chrome.storage.session.remove(nameOf(tabId))
 
+/** A window that a website opened for itself has no button of ours, so there the popup is a window as well. */
+export const openPopup = async ({ id, windowId }: chrome.tabs.Tab) => {
+  const { type } = await chrome.windows.get(windowId)
+  await (type === 'normal' ? chrome.action.openPopup({ windowId }) : chrome.windows.create({ type: 'popup', url: `popup.html?${id}`, width: 380, height: 600 }))
+}
+
 /** What somebody typed to sign in waits in memory for five minutes, one sign-in for each tab. */
 export const startOffers = (vault: Pick<Vault, 'key' | 'list' | 'status'>) => {
   // Firefox would make it red, and nothing is wrong
@@ -72,7 +78,7 @@ export const startOffers = (vault: Pick<Vault, 'key' | 'list' | 'status'>) => {
       if (isRefused && !newPassword) await drop(tabId)
       opens &&= !!vault.key()
       calm = opens && tab.active && tab.url?.startsWith('http') && seen.every(({ kinds }) => isCalm(kinds)) ? calm + 1 : 0
-      if (calm > 1) opens = await chrome.action.openPopup({ windowId: tab.windowId }).then(() => false, () => true)
+      if (calm > 1) opens = await openPopup(tab).then(() => false, () => true)
     }
     if (!(await read(tabId))) await chrome.action.setBadgeText({ tabId, text: '' })
   }

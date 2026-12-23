@@ -96,7 +96,7 @@ inBoth((rig) => {
     await expect.poll(page.values, { timeout: 5000 }).toEqual(['ada', 'secret'])
   })
 
-  test('in a small window, which has no button, the popup is a window as well', async () => {
+  test('in a small window, which has no button, the popup is a window as well, also with an offer', async () => {
     const { ask, inside, popup, visit, originOf } = rig()
     await ask('set', 'one', { name: 'Shop', username: 'ada', password: 'secret', [`site ${originOf('shop.example')}`]: true })
     const page = await visit(form, { window: { type: 'popup' } })
@@ -109,6 +109,14 @@ inBoth((rig) => {
     await small.press('Shop')
     await expect.poll(page.values).toEqual(['ada', 'secret'])
     await expect.poll(windows).toBe(before)
+
+    await page.fill({ '[type=password]': 'er' })
+    await page.press('button')
+    const offer = await popup.findWindow()
+    await expect.poll(offer.text).toContain('Update the password?')
+    await offer.press('Update')
+    await expect.poll(windows).toBe(before)
+    expect((await ask('list')).value).toMatchObject([{ fields: { password: 'secreter' } }])
   })
 
   test('nothing once that page is gone', async () => {

@@ -2,7 +2,7 @@ import { alone, store } from '../vault/disk'
 import { startVault } from '../vault/vault'
 import { answer, type Call } from './bridge'
 import { reach, signIn } from './fkn'
-import { startOffers } from './offer'
+import { openPopup, startOffers } from './offer'
 import type { Message } from './page/page'
 import { settings } from './settings'
 
@@ -71,12 +71,6 @@ const asked = {
   },
 }
 export type Background = typeof asked
-
-/** A small window that a website opened has no button of ours, so there the popup is a window as well. */
-const openPopup = async ({ id, windowId }: chrome.tabs.Tab) => {
-  const { type } = await chrome.windows.get(windowId)
-  await (type === 'normal' ? chrome.action.openPopup({ windowId }) : chrome.windows.create({ type: 'popup', url: `popup.html?${id}`, width: 380, height: 600 }))
-}
 
 chrome.runtime.onMessage.addListener((message: Call | Message, { origin, tab, documentId }) => {
   // a page of the extension. Whoever else sends something runs in a website, and gets no answer
