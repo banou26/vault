@@ -12,11 +12,11 @@ import { openChromium } from '../chromium'
 import { openFirefox } from '../firefox'
 
 type Evaluate = (expression: string, host?: string) => Promise<any>
-/** A web page in a tab. `host` names a frame in it. */
+/** A web page in a tab. `host` names a frame in it, and keys go to where the last press was. */
 type Tab = {
   evaluate: Evaluate
   go: (url: string) => Promise<unknown>
-  press: (x: number, y: number) => Promise<unknown>
+  press: (x: number, y: number, host?: string) => Promise<unknown>
   touch: (x: number, y: number) => Promise<unknown>
   key: (key: string) => Promise<unknown>
   /** The system's colours in place of the page's, as in the high contrast of Windows. */
@@ -34,11 +34,15 @@ const chromium = async (build: string) => {
   const devtools = await context.newCDPSession(inside)
   await devtools.send('ServiceWorker.enable')
   const sleep: Sleep = () => devtools.send('ServiceWorker.stopAllWorkers')
+  const frameOf = (host?: string) => (host ? web.frames().find((frame) => frame.url().includes(`//${host}`))! : web.mainFrame())
   const tab: Tab = {
-    evaluate: async (expression, host) => (host ? web.frames().find((frame) => frame.url().includes(`//${host}`))! : web).evaluate(wrap(expression)),
+    evaluate: async (expression, host) => frameOf(host).evaluate(wrap(expression)),
     // again when it was cut off by a form on its way
     go: (url) => expect(() => web.goto(url, { waitUntil: 'domcontentloaded' })).toPass(),
-    press: (x, y) => web.mouse.click(x, y),
+    press: async (x, y, host) => {
+      const corner = host && (await (await frameOf(host).frameElement()).boundingBox())
+      return web.mouse.click(x + (corner ? corner.x : 0), y + (corner ? corner.y : 0))
+    },
     touch: (x, y) => web.touchscreen.tap(x, y),
     key: (key) => web.keyboard.press(key),
     forceColours: (on) => web.emulateMedia({ forcedColors: on ? 'active' : null }),
@@ -54,19 +58,30 @@ const firefox = async (build: string) => {
   const [{ context }] = (await send('browsingContext.getTree')).contexts
   const [{ context: window }] = (await send('browsingContext.getTree', { 'moz:scope': 'chrome' })).contexts
   const sleep: Sleep = () => evaluate(window, 'WebExtensionPolicy.getByID("vault@fkn.app").extension.terminateBackground()')
+  const contextOf = async (host?: string) => {
+    const [{ children }] = (await send('browsingContext.getTree', { root: context })).contexts
+    return host ? children.find(({ url }: { url: string }) => url.includes(`//${host}`)).context : context
+  }
+  // a press on the page does not get into a frame of another website (162)
+  let last = context
   const act = (type: string, actions: object[], pointerType = 'mouse') =>
-    send('input.performActions', { context, actions: [{ type, id: type + pointerType, ...(type === 'pointer' && { parameters: { pointerType } }), actions }] })
+    send('input.performActions', { context: last, actions: [{ type, id: type + pointerType, ...(type === 'pointer' && { parameters: { pointerType } }), actions }] })
   const press = (x: number, y: number, pointerType?: string) => {
     const move = { type: 'pointerMove', x: Math.round(x), y: Math.round(y) }
     return act('pointer', [move, { type: 'pointerDown', button: 0 }, { type: 'pointerUp', button: 0 }], pointerType)
   }
   const tab: Tab = {
-    evaluate: async (expression, host) => {
-      const [{ children }] = (await send('browsingContext.getTree', { root: context })).contexts
-      return evaluate(host ? children.find(({ url }: { url: string }) => url.includes(`//${host}`)).context : context, expression)
+    evaluate: async (expression, host) => evaluate(await contextOf(host), expression),
+    go: async (url) => {
+      // the test build gives the keyboard to every page. The official one only to the tab in front, and there Tab can lead out of the page
+      await evaluate(window, 'void (window.focus(), gBrowser.selectedTab = gBrowser.tabs[0], gBrowser.selectedBrowser.focus())')
+      last = context
+      await send('browsingContext.navigate', { context, url, wait: 'interactive' })
     },
-    go: (url) => send('browsingContext.navigate', { context, url, wait: 'interactive' }),
-    press: (x, y) => press(x, y),
+    press: async (x, y, host) => {
+      last = await contextOf(host)
+      return press(x, y)
+    },
     touch: (x, y) => press(x, y, 'touch'),
     key: (key) => act('key', ['keyDown', 'keyUp'].map((type) => ({ type, value: KEYS[key] ?? key }))),
     forceColours: (on) => evaluate(window, `Services.prefs.setIntPref('browser.display.document_color_use', ${on ? 2 : 0})`),
@@ -129,8 +144,7 @@ const start = async (browser: 'chrome' | 'firefox') => {
   /** Presses the middle of an element. */
   const press = async (selector: string, host?: string) => {
     const [x, y] = await tab.evaluate(`middle(${JSON.stringify(selector)})`, host)
-    const [left, top] = host ? await tab.evaluate(`(({ left, top }) => [left, top])(box(all('iframe[src*="//${host}"]')[0]))`) : [0, 0]
-    await tab.press(left + x, top + y)
+    await tab.press(x, y, host)
   }
   return {
     ...tab,

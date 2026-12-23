@@ -117,7 +117,8 @@ inBoth((rig) => {
   test('does not wait for a page that never finishes to load', async () => {
     const page = rig()
     await page.evaluate(`void (location.href = ${JSON.stringify(page.address(`${form}<script src="/never"></script>`))})`)
-    await expect.poll(async () => (await page.look())[0]?.kinds).toEqual(['username', 'password'])
+    // in its first moment the tab has no address in Firefox (162), and the rig does not find it
+    await expect.poll(async () => (await page.look().catch(() => []))[0]?.kinds).toEqual(['username', 'password'])
     expect(await fill(page)).toEqual(['username', 'password'])
   })
 

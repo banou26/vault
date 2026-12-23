@@ -22,6 +22,9 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps
+      # the extension runs in the Firefox that people have. Playwright's own is some versions behind it, and lets every page think that it has the keyboard
       - run: npm run gate
+        env:
+          FIREFOX: /usr/bin/firefox
       # Mozilla's own check. It is not in the gate, since no lockfile holds what it brings, and here are no keys that it could take
       - run: npx --yes web-ext@10.10.0 lint --no-config-discovery --source-dir build/firefox

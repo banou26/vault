@@ -21,6 +21,7 @@ npm run gate     # every check that GitHub runs, but for Mozilla's own
 ```
 
 One check is not among them, since it needs a copy of FKN on your computer: [two devices with one account](./tests/signed-in/signed-in.spec.ts).
+With `FIREFOX=<the program>` the extension is checked in that Firefox, as GitHub does it, and else in the one that comes with Playwright.
 
 `npx playwright test --project=look` leaves a picture of every screen of the last build in `test-results/pictures`.
 
