@@ -275,6 +275,7 @@ walk('popup', 'all of it', async (page, look) => {
   await page.setViewportSize({ width: 540, height: 600 })
   await page.evaluate(() => (document.documentElement.style.fontSize = '150%'))
   await look('new-large')
+  await page.setViewportSize(formats.popup!.viewport!)
   await press(page, 'Cancel')
   await page.goto(`${SCREENS}/?popup&offer`)
   await look('offer')
