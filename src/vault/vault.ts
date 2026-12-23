@@ -18,8 +18,8 @@ export type Reach = <T>(work: (fkn: Fkn & { name: () => Promise<string> }) => Pr
 /** Everything that a screen can ask of the vault. */
 export const startVault = (store: Store, alone: Alone, reach: Reach) => {
   let last: Outcome | undefined
-  const attempt = async (over?: string | null) => {
-    const asked = last?.account
+  /** `over` and `asked` are the version and the account of the outcome that the person said yes to. */
+  const attempt = async (over?: string | null, asked?: string) => {
     try {
       last = await reach(async (fkn) => {
         // an empty account has no version, and somebody else may have signed in since the person was asked
@@ -55,7 +55,7 @@ export const startVault = (store: Store, alone: Alone, reach: Reach) => {
     /** `last` is what the last sync of this window came to. */
     status: async () => ({ ...(await device.status()), last }),
     sync,
-    /** Puts this vault in the place of what a sync met there: the `version` of its outcome. */
+    /** Puts this vault in the place of what a sync met there. */
     replace: attempt,
     unlockFrom: (password: string) => reach((fkn) => device.unlockFrom(fkn, password)),
     other: (password: string) => reach((fkn) => device.other(fkn, password)),

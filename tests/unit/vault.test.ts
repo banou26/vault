@@ -8,7 +8,7 @@ import { account, computer } from '../fakes'
 const begin = async () => {
   const [mine, { store, alone }] = [account(), computer()]
   const asked = { looks: 0, open: 0, most: 0, reached: true, name: 'Ben', closing: Promise.resolve() }
-  const vault = startVault(store, alone, async (work) => {
+  const start = () => startVault(store, alone, async (work) => {
     if (!asked.reached) throw new Unreached('signed out')
     asked.open += 1
     asked.most = Math.max(asked.most, asked.open)
@@ -18,12 +18,13 @@ const begin = async () => {
     asked.open -= 1
     return result
   })
+  const vault = start()
   await vault.create('correct horse battery staple')
   const share = async () => {
     await vault.sync()
-    await vault.replace(null)
+    await vault.replace(null, 'Ben')
   }
-  return { mine, asked, vault, share }
+  return { mine, asked, vault, share, start }
 }
 
 test('nothing goes to FKN before the first sync, and every change after it goes by itself', async () => {
@@ -32,19 +33,19 @@ test('nothing goes to FKN before the first sync, and every change after it goes 
   expect(asked.looks).toBe(0)
   expect(await vault.sync()).toEqual({ state: 'empty', version: null, account: 'Ben' })
   expect(mine.writes).toBe(0)
-  expect((await vault.replace(null)).state).toBe('done')
+  expect((await vault.replace(null, 'Ben')).state).toBe('done')
   await vault.set('bank', { password: 'second' })
   await expect.poll(async () => (await vault.status()).unsent).toBe(false)
   expect(mine.writes).toBe(2)
 })
 
-test('the yes to an empty account does not count for another one', async () => {
-  const { mine, asked, vault } = await begin()
+test('the yes to an empty account counts for that one and no other, also when the browser stopped the background after it asked', async () => {
+  const { mine, asked, vault, start } = await begin()
   expect((await vault.sync()).account).toBe('Ben')
   asked.name = 'Ada'
-  expect(await vault.replace(null)).toEqual({ state: 'empty', version: null, account: 'Ada' })
+  expect(await vault.replace(null, 'Ben')).toEqual({ state: 'empty', version: null, account: 'Ada' })
   expect(mine.writes).toBe(0)
-  expect((await vault.replace(null)).state).toBe('done')
+  expect((await start().replace(null, 'Ada')).state).toBe('done')
 })
 
 test('one sync at a time, and whoever asks in the middle gets one that saw their change', async () => {

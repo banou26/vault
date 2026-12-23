@@ -4,7 +4,7 @@ import { expect, inBoth, PASSWORD } from './rig'
 
 inBoth((rig) => {
   test('a change goes to FKN by itself, and what had to wait goes when the popup opens and after unlocking', async () => {
-    const { ask, inside, popup } = rig()
+    const { ask, inside, popup, sleep } = rig()
     const version = () => inside(`chrome.storage.local.get('fkn').then(({ fkn }) => fkn.version)`)
     const reach = (why?: 'silent') => inside(`chrome.storage.local.get('fkn').then(({ fkn }) => chrome.storage.local.set({ fkn: { ...fkn, why: ${JSON.stringify(why ?? '')} } }))`)
     const waits = async (id: string) => {
@@ -15,7 +15,9 @@ inBoth((rig) => {
     await ask('create', PASSWORD)
     expect(await ask('signIn')).toEqual({ value: true })
     expect(await ask('sync')).toMatchObject({ value: { state: 'empty', account: 'Ben' } })
-    await ask('replace', null)
+    // the browser stops it while the person reads whose account it is
+    await sleep()
+    await ask('replace', null, 'Ben')
     await ask('set', 'one', { name: 'one', password: 'secret' })
     await expect.poll(version).toBe(2)
 

@@ -83,7 +83,7 @@ for (const name of ['chrome', 'firefox'] as const) {
       await fkn(first, '/', 'Verify your email')
       await get(first, 'create', main)
       expect(await get(first, 'sync')).toEqual({ state: 'empty', version: null, account })
-      expect(await get(first, 'replace', null)).toMatchObject({ state: 'done' })
+      expect(await get(first, 'replace', null, account)).toMatchObject({ state: 'done' })
 
       expect(await get(second, 'sync')).toEqual({ state: 'signed out', version: null })
       await signIn(second, 'Connect your account', 'Sign in and connect')

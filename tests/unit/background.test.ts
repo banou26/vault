@@ -223,7 +223,7 @@ test('every quarter of an hour it sends what waits, and asks FKN for nothing els
   await heard.alarm!({ name: 'sync' })
   expect(fkn.asked, 'it is only on this device').toBe(0)
   await ask('sync')
-  await ask('replace', null)
+  await ask('replace', null, 'Ben')
   fkn.asked = 0
   await heard.alarm!({ name: 'sync' })
   expect([fkn.asked, await isUnsent()]).toEqual([0, false])

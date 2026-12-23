@@ -32,7 +32,7 @@ const useLine = () => {
   const press = {
     sync: act(vault.sync),
     'sign in': connect,
-    replace: act(() => vault.replace(last!.version)),
+    replace: act(() => vault.replace(last!.version, last!.account)),
     first: () => go('sync'),
     other: () => go('other'),
   }
