@@ -37,7 +37,7 @@ const openUnseen = async () => {
   }
 }
 
-/** The end is the name that Firefox gave this install. No website knows it, and no tab of the person has it. */
+/** The end is the name that Firefox gave this install. No website knows it, so a tab with this address is ours. */
 const address = `${page}#${new URL(chrome.runtime.getURL('')).hostname}`
 const ours = async () => (await browser.tabs.query({ url: `${page}*` })).filter((tab) => tab.url === address)
 
