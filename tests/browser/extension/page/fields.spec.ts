@@ -24,7 +24,7 @@ const pages: Record<string, Page> = {
   ...each('userId accountNo login_key phone identifiant', 'without a form, called', (name) => `<input name="q"><input id="${name}" gets="username"><input type="password" gets="password">`),
   'without a form, for a phone': '<input name="q"><input type="tel" gets="username"><input name="hotel"><input name="telegram"><input type="password" gets="password">',
   'beside fields that are none of our business': `<form><input name="accessno" gets="username">${others.map((name) => `<input name="${name}">`).join('')}<input type="password" gets="password"></form>`,
-  'a password that is shown': '<form><input name="user" gets="username"><input type="text" name="password" gets="password"></form>',
+  ...each('password userPwd', 'a password that is shown, called', (name) => `<form><input name="user" gets="username"><input type="text" name="${name}" gets="password"></form>`),
   'a password that is shown, by autocomplete': '<form><input name="user" gets="username"><label for=":r1:">Password</label><input id=":r1:" autocomplete="current-password" gets="password"></form>',
   'a username whose label is wrong': '<form><label for="who">Login</label><input id="who" gets="username"><label for="who">Password</label><input type="password" gets="password"></form>',
   'a password that passes for a code': '<form><input name="user" gets="username"><input type="password" autocomplete="one-time-code" placeholder="Password" gets="password"></form>',
