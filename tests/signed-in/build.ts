@@ -11,7 +11,7 @@ export default (env: ConfigEnv): UserConfig => {
   const config = build(env)
   config.build!.outDir = fileURLToPath(new URL(`../../build/rig-${env.mode}`, import.meta.url))
   // what that library needs itself comes from our packages
-  config.resolve = { alias: { '@fkn/lib': process.env.FKN_LIB! }, dedupe: ['osra', 'ip-address', 'buffer'] }
+  config.resolve = { alias: { '@fkn/lib': process.env.FKN_LIB! }, dedupe: ['osra', 'ip-address'] }
   config.plugins!.push({
     name: 'here',
     generateBundle(_, files) {

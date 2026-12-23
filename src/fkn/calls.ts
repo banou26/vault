@@ -1,4 +1,5 @@
 import { info, login } from '@fkn/lib/account'
+// bytes only: for text this needs the package "buffer", which the build says that it leaves out
 import { encryption, isConflict, isNotFound, list, promises, readFileSealed, unlock } from '@fkn/lib/cloud/fs'
 
 import type { Fkn } from '../vault/device'
