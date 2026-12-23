@@ -1,4 +1,4 @@
-// The four places a version goes to. Each of them can
+// The places that the command sends a version to. Each of them can
 //   look      say what is there, once this version is
 //   prepare   hand the files over, which publishes nothing yet
 //   send      publish them, or ask for the review that does
@@ -138,32 +138,6 @@ export const chrome = ({ version, chrome }, { publisher, item, account }) => {
       if (state !== 'SUCCEEDED') throw new Error(`The upload to Chrome is ${state}`)
     },
     send: () => call(`${api}/${path}:publish`, json({})),
-  }
-}
-
-export const edge = ({ version, chrome, notes }, { product, client, key }) => {
-  const submissions = `https://api.addons.microsoftedge.microsoft.com/v1/products/${product}/submissions`
-  const by = { authorization: `ApiKey ${key}`, 'x-clientid': client }
-  /** Edge does not say which version it has, only how the last step went. */
-  let now
-  const step = async (path, options) => {
-    const id = (await ask(`${submissions}${path}`, options, by)).headers.get('location')
-    const result = await until('Edge', async () => {
-      const result = await read(`${submissions}${path}/operations/${id}`, {}, by)
-      return result.status !== 'InProgress' && result
-    })
-    // the version in review there, or the one it has, is this one when the release was started again. It can also be the one before
-    if (['InProgressSubmission', 'NoModulesUpdated'].includes(result.errorCode)) now = result.message
-    else if (result.status !== 'Succeeded') throw new Error(`Edge says ${result.errorCode}: ${result.message} ${JSON.stringify(result.errors)}`)
-  }
-
-  return {
-    look: async () => now,
-    prepare: () => step('/draft/package', { method: 'POST', headers: { 'content-type': 'application/zip' }, body: readFileSync(chrome) }),
-    send: async () => {
-      if (!now) await step('', json({ notes }))
-      now ??= `${version} waits for review`
-    },
   }
 }
 

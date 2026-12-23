@@ -24,10 +24,9 @@ const keys: Keys = {
       private_key: generateKeyPairSync('rsa', { modulusLength: 2048 }).privateKey.export({ type: 'pkcs8', format: 'pem' }) as string,
     },
   },
-  edge: { product: 'made-up-product', client: 'made-up-client', key: 'secret-of-edge' },
   firefox: { issuer: 'user:1:1', secret: 'secret-of-mozilla' },
 }
-const secrets = [keys.cloudflare.token, keys.edge.key, keys.firefox.secret, ...keys.chrome.account.private_key.split('\n').slice(1, -2)]
+const secrets = [keys.cloudflare.token, keys.firefox.secret, ...keys.chrome.account.private_key.split('\n').slice(1, -2)]
 
 /** Builds at once what the real project builds in seconds: a website, and an extension for two browsers. `more.json` adds to it. */
 const build = `
@@ -132,7 +131,7 @@ const computer = (world: World = beginning(), before = join(all, 'origin')) => {
 }
 
 const expectReleased = ({ world, origin }: ReturnType<typeof computer>) => {
-  expect(world.sent).toEqual(['website', 'chrome', 'edge', 'firefox'])
+  expect(world.sent).toEqual(['website', 'chrome', 'firefox'])
   expect(git(origin, 'log', '--format=%s', 'main')).toBe('chore: 🔖release 0.1.0\nchange')
   expect(git(origin, 'rev-parse', 'v0.1.0^{commit}')).toBe(git(origin, 'rev-parse', 'main'))
   expect(world.cloudflare.live!.commit).toBe(git(origin, 'rev-parse', 'main'))
@@ -157,7 +156,7 @@ test('publishes a version everywhere, goes on from wherever it was stopped, and 
   expect(output.split('\n').slice(-5)).toEqual([
     'Website: 0.1.0 is at https://vault.fkn.app',
     'Chrome: 0.1.0 is PENDING_REVIEW',
-    'Edge: 0.1.0 waits for review',
+    'Edge: by hand, build/release/vault-0.1.0-chrome.zip to https://partner.microsoft.com/dashboard/microsoftedge',
     'Firefox: 0.1.0 is unreviewed',
     '',
   ])
@@ -170,7 +169,7 @@ test('publishes a version everywhere, goes on from wherever it was stopped, and 
   expect((await first.release()).code).toBe(0)
   expectReleased(first)
 
-  expect(moments.length).toBeGreaterThan(12)
+  expect(moments.length).toBeGreaterThan(10)
   for (const { after, world, origin } of moments) {
     const again = computer(world, origin)
     const { code, output } = await again.release()
@@ -207,7 +206,6 @@ test('leaves a place without its key to be done by hand', async () => {
   const { world, release } = computer()
   const { code, output } = await release(undefined, { input: JSON.stringify({ cloudflare: keys.cloudflare, firefox: keys.firefox }) })
   expect(output).toContain('Chrome: by hand, build/release/vault-0.1.0-chrome.zip to https://chrome.google.com/webstore/devconsole\n')
-  expect(output).toContain('Edge: by hand, build/release/vault-0.1.0-chrome.zip to https://partner.microsoft.com/dashboard/microsoftedge\n')
   expect(code).toBe(0)
   expect(world.sent).toEqual(['website', 'firefox'])
 })
@@ -271,11 +269,6 @@ test.each<[who: string, words: string, meet: Meet, before?: (world: World) => vo
     ({ chrome }) => (chrome.submitted = { state: 'PENDING_REVIEW', crxVersion: '0.0.9' }),
   ],
   ['Chrome, after a while', 'The upload to Chrome is FAILED', refuse(':upload', { uploadState: 'FAILED' })],
-  [
-    'Edge',
-    'Edge says PackageInvalid: Not like this. ["why"]',
-    refuse('/operations/', { status: 'Failed', errorCode: 'PackageInvalid', message: 'Not like this.', errors: ['why'] }),
-  ],
   [
     'Mozilla',
     'Mozilla does not take the package: [{"message":"why"}]',
@@ -342,7 +335,7 @@ test('says what is where when an answer is lost, and does not ask for the same t
   expect(output.split('\n').slice(-6)).toEqual([
     'Website: 0.1.0 is at https://vault.fkn.app',
     'Chrome: 0.1.0 is PENDING_REVIEW',
-    'Edge: 0.1.0 is not there',
+    expect.stringMatching(/^Edge: by hand, /),
     'Firefox: 0.1.0 is not there',
     expect.stringMatching(/^No answer from chromewebstore\.googleapis\.com: /),
     '',
@@ -364,14 +357,5 @@ test('goes on after it was killed', async () => {
   expect(code).toBe(null)
   expect(it.world.mozilla.versions).toEqual({ '0.1.0': null })
   expect((await it.release()).code).toBe(0)
-  expectReleased(it)
-})
-
-test('hands Edge nothing twice, and says what Edge says', async () => {
-  const it = computer()
-  await it.release()
-  expect((await it.release()).output).toContain("Edge: Can't publish extension as your extension submission is in progress.")
-  Object.assign(it.world.edge, { inReview: '', published: '0.1.0' })
-  expect((await it.release()).output).toContain("Edge: Can't publish extension since there are no updates.")
   expectReleased(it)
 })

@@ -11,13 +11,11 @@ import { join } from 'node:path'
 
 type Site = { commit: string; pages: Record<string, string>; headers: string }
 type Revision = { state: string; crxVersion: string }
-type Operation = { looks: number; status: string; message: string; errorCode: string; errors: null }
 
 export const beginning = () => ({
   github: {} as Record<string, string>,
   cloudflare: { assets: {} as Record<string, string>, live: undefined as Site | undefined },
   chrome: { uploading: false, draft: '', submitted: undefined as Revision | undefined, published: undefined as Revision | undefined },
-  edge: { draft: '', inReview: '', published: '', operations: [] as Operation[] },
   mozilla: { uploads: {} as Record<string, { version: string; looks: number }>, versions: {} as Record<string, string | null> },
   /** Every time something was published or handed in for review. */
   sent: [] as string[],
@@ -27,7 +25,6 @@ export type World = ReturnType<typeof beginning>
 export type Keys = {
   cloudflare: { account: string; token: string }
   chrome: { publisher: string; item: string; account: { client_email: string; private_key: string } }
-  edge: { product: string; client: string; key: string }
   firefox: { issuer: string; secret: string }
 }
 
@@ -141,35 +138,6 @@ const hosts: Record<string, (asked: Asked, world: World, keys: Keys) => Answer |
         return { body: { state: 'PENDING_REVIEW' } }
       default:
         return no(404, 'NOT_FOUND')
-    }
-  },
-
-  'api.addons.microsoftedge.microsoft.com': (asked, { edge, sent }, { edge: { product, client, key } }) => {
-    if (asked.headers.get('authorization') !== `ApiKey ${key}` || asked.headers.get('x-clientid') !== client) return no(401, 'Unauthorized')
-    const submissions = `/v1/products/${product}/submissions`
-    const begin = (message: string, errorCode = '') => {
-      edge.operations.push({ looks: 0, status: errorCode ? 'Failed' : 'Succeeded', message, errorCode, errors: null })
-      return { status: 202, headers: { location: String(edge.operations.length - 1) } }
-    }
-    switch (`${asked.method} ${asked.url.pathname}`) {
-      case `POST ${submissions}/draft/package`:
-        edge.draft = versionIn(asked.body)
-        return begin('Successfully updated package to it.zip')
-      case `POST ${submissions}`:
-        if (!json(asked).notes) return no(400, 'no notes')
-        if (edge.inReview) return begin("Can't publish extension as your extension submission is in progress.", 'InProgressSubmission')
-        if (edge.draft === edge.published) return begin("Can't publish extension since there are no updates.", 'NoModulesUpdated')
-        edge.inReview = edge.draft
-        sent.push('edge')
-        return begin('Successfully created submission with ID 1')
-      default: {
-        const id = asked.url.pathname.match(/\/operations\/(\d+)$/)?.[1]
-        const operation = edge.operations[Number(id ?? -1)]
-        if (!operation) return no(404, 'no such operation')
-        const { looks, ...result } = operation
-        operation.looks++
-        return { body: looks ? { id, ...result } : { id, status: 'InProgress', message: null, errorCode: null, errors: null } }
-      }
     }
   },
 

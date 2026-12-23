@@ -19,14 +19,14 @@ builds and checks everything, and says what would go where. This publishes it, w
 1. It stops unless everything is committed and pushed, and GitHub's check of it is green.
 2. It makes the commit `release 0.1.0`, builds from the archive that Mozilla gets, and looks through the packages.
 3. It pushes the commit with the tag `v0.1.0`, and waits until GitHub has checked it.
-4. It hands everything over, and then publishes: the website, Chrome, Edge, and at the end Firefox.
-5. It says what is where now. A place without a key is left to do **by hand**, and it names the file and the page.
+4. It hands everything over, and then publishes: the website, Chrome, and at the end Firefox.
+5. It says what is where now. What is left to do **by hand** stands there with its file and its page: Edge each time, and any place without a key.
 
 **It stopped?** Start the same command again, after a `git pull` if it asks for that. It goes on with the same commit and does nothing twice. If
 GitHub's check was only cancelled, run that again first.
 
-**Chrome or Edge still looks at the version before?** Chrome then stops the release before anything is published: press **Cancel review** in its
-dashboard, or wait. Edge says so in its line: start the command again later.
+**Chrome still looks at the version before?** It then stops the release before anything is published: press **Cancel review** in its dashboard, or
+wait.
 
 **The version is bad?** Release a better one. Until then the website can go back (Cloudflare: **Deployments**, **Rollback to this deployment**).
 Chrome and Mozilla have a **Rollback** that publishes the version before under a new number, and the next release needs a higher one.
@@ -71,10 +71,8 @@ They take it only by hand, after the command:
 
 1. Chrome: **Add new item**. Edge: **Create new extension**. Both get `build/release/vault-0.1.0-chrome.zip`.
 2. Fill in the pages from [answers.md](../store/answers.md), with its pictures, and send them off.
-3. Make the keys for the next versions:
-   - Chrome: in the [Google Cloud console](https://console.cloud.google.com) make a project, enable the **Chrome Web Store API**, and make a **service
-     account** with a JSON key. Add its address in the dashboard, under **Account**.
-   - Edge: **Publish API** > **Create API credentials**. The key ends after 72 days, and is made anew there.
+3. Make Chrome's key for the next versions: in the [Google Cloud console](https://console.cloud.google.com) make a project, enable the **Chrome Web
+   Store API**, and make a **service account** with a JSON key. Add its address in the dashboard, under **Account**.
 4. Take "There is nothing to install yet" out of the [README](../README.md).
 
 Mozilla takes the first version from the command.
@@ -91,8 +89,7 @@ One JSON, without the parts that there is no key for:
     "publisher": "Publisher ID",
     "item": "Item ID",
     "account": { "the file from Google": "as it is" }
-  },
-  "edge": { "product": "Product ID", "client": "Client ID", "key": "API key" }
+  }
 }
 ```
 

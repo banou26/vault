@@ -13,7 +13,7 @@ import { text } from 'node:stream/consumers'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
 
-import { chrome, edge, firefox, read, until, website } from './places.mjs'
+import { chrome, firefox, read, until, website } from './places.mjs'
 
 const here = fileURLToPath(new URL('..', import.meta.url))
 const say = console.log
@@ -146,7 +146,8 @@ const release = async (version, isTry, keys, work) => {
   const places = [
     { name: 'Website', files: [it.site], at: 'https://dash.cloudflare.com', ...(keys.cloudflare && website(it, keys.cloudflare)) },
     { name: 'Chrome', files: [it.chrome], at: 'https://chrome.google.com/webstore/devconsole', ...(keys.chrome && chrome(it, keys.chrome)) },
-    { name: 'Edge', files: [it.chrome], at: 'https://partner.microsoft.com/dashboard/microsoftedge', ...(keys.edge && edge(it, keys.edge)) },
+    // always by hand: its API does not say which version it has, so nobody could tell what a second start did
+    { name: 'Edge', files: [it.chrome], at: 'https://partner.microsoft.com/dashboard/microsoftedge' },
     // the last one: Mozilla may publish within minutes, and nothing calls a version back there
     { name: 'Firefox', files: [it.firefox, it.source], at: 'https://addons.mozilla.org/developers', ...(keys.firefox && firefox(it, keys.firefox)) },
   ]
