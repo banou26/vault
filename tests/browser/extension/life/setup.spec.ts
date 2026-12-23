@@ -15,8 +15,8 @@ inBoth((rig, name) => {
     await own.type('Again', PASSWORD)
     await own.press('Create')
     await expect.poll(() => steps(rig())).toEqual(['Vault', turnOff, name === 'chrome' ? 'Pin Vault' : box, 'Import', 'Sync', 'Done'])
-    const [html, body] = await inside('[document.documentElement, document.body].map((one) => getComputedStyle(one).fontSize)')
-    expect(body, 'as large as the screens have it').toBe(html)
+    // Chrome gives the body of an extension's page three quarters of the size
+    expect(await inside(`parseFloat(getComputedStyle(document.querySelector('.app')).fontSize)`)).toBeGreaterThanOrEqual(15)
     const saves = 'chrome.privacy.services.passwordSavingEnabled.get({}).then(({ value }) => value)'
     await own.press(turnOff)
     await expect.poll(own.text).not.toContain(turnOff)

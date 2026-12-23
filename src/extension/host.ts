@@ -1,5 +1,3 @@
-import './extension.css'
-
 import type { Draft, Host } from '../screens/host'
 import type { Background } from './background'
 import { far } from './bridge'
