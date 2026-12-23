@@ -134,7 +134,7 @@ const mutants = [
   ['the popup opens though the passkey did not', '../extension/background', 'if (opened) await openPopup(page)', 'await openPopup(page)'],
   ['a question that ends by itself brings the browser to the front', '../extension/background', 'if (opened || focused) await', 'await'],
   ['the popup cannot open after a window of the system', '../extension/background', 'if (opened || focused) await', 'if (focused) await'],
-  ['a page that is gone keeps the tab of the passkey open', '../extension/background', '.catch(() => undefined)) ?? own', ') ?? own'],
+  ['the tab of the passkey closes though the page is gone', '../extension/background', '{ active: true }).catch(() => undefined)', '{ active: true }).catch(() => own)'],
   ['what is typed waits though there is no vault', '../extension/offer', '|| !(await vault.status()).vault', ''],
   ['a sign-in without an address is offered', '../extension/background', "&& origin?.startsWith('http')", ''],
   ['what is typed waits for good', '../extension/background', "else if (name !== 'sync') await chrome.storage.session.remove(name)", "else if (name !== 'sync') void name"],

@@ -65,9 +65,9 @@ inBoth((rig, name) => {
     await expect.poll(page.values).toEqual(['ada', 'secret'])
   })
 
-  if (name === 'chrome') test('the tab that asks has nothing but the name, and leaves alone who went elsewhere', async () => {
-    const { ask, documents, popup, sleep, touch, visit } = rig()
-    await begin(rig())
+  if (name === 'chrome') test('the tab that asks has nothing but the name, leaves alone who went elsewhere, and stays when the page is gone', async () => {
+    const { ask, documents, inside, popup, sleep, touch, visit } = rig()
+    const page = await begin(rig())
     await touch('late')
     const tab = async () => (await documents()).find(({ url }) => url.includes('tab.html?'))
     const text = async (): Promise<string> => (await tab())?.evaluate('document.body.innerText')
@@ -85,6 +85,13 @@ inBoth((rig, name) => {
     await answer()
     await expect.poll(tab).toBeUndefined()
     expect([(await ask('status')).value.open, await inFront(rig()), await popup.isOpen()]).toEqual([true, elsewhere.id, false])
+
+    await ask('lock')
+    await page.show()
+    await start()
+    await inside(`chrome.tabs.remove(${page.id})`)
+    await answer()
+    await expect.poll(text).toContain('ada')
   })
 })
 

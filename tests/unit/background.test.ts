@@ -235,13 +235,12 @@ test('after the passkey it goes back to the page, then closes its tab, and opens
   Object.assign(chrome.action, { openPopup: note('popup') })
   const goBack = async (opened: boolean, { from = 7, active = true } = {}) => {
     did = []
-    await ask('goBack', { id: 5, windowId: 1, active }, from, opened)
+    expect(await ask('goBack', { id: 5, windowId: 1, active }, from, opened)).toEqual({ value: undefined })
     return did
   }
-  const [page, own] = [2, 1].map((id) => ['window', id, { focused: true }])
-  const [tab, close] = [['tab', 7, { active: true }], ['close', 5]]
+  const [tab, page, close] = [['tab', 7, { active: true }], ['window', 2, { focused: true }], ['close', 5]]
   expect(await goBack(true)).toEqual([tab, page, close, ['popup', { windowId: 2 }]])
-  expect(await goBack(true, { from: 9 }), 'the page is gone').toEqual([own, close, ['popup', { windowId: 1 }]])
+  expect(await goBack(true, { from: 9 }), 'the page is gone, and this may be the last tab of the browser').toEqual([])
   expect(await goBack(true, { active: false }), 'they went on to another tab').toEqual([close])
   expect(await goBack(false), 'they cancelled').toEqual([tab, page, close])
   focused = false

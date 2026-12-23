@@ -76,7 +76,9 @@ const asked = {
     // the question also ends by itself, and by then they may be in another program
     const { focused } = await chrome.windows.get(own.windowId)
     // by its id: Chrome would rather show another tab that was opened from that page
-    const page = (await chrome.tabs.update(from, { active: true }).catch(() => undefined)) ?? own
+    const page = await chrome.tabs.update(from, { active: true }).catch(() => undefined)
+    // it is gone, and with this tab the whole window could be. They go on here
+    if (!page) return
     if (opened || focused) await chrome.windows.update(page.windowId, { focused: true })
     // first the tab: Chrome closes a popup when another tab goes, and Firefox opens none
     await chrome.tabs.remove(own.id!)
