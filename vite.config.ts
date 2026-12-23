@@ -1,7 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
-import preact from '@preact/preset-vite'
 import { defineConfig } from 'vite-plus'
 
 import { version } from './package.json'
@@ -75,7 +74,6 @@ export default defineConfig(({ mode }) => {
       { name: 'licenses', configEnvironment: (name) => ({ build: { license: { fileName: `licenses/${name}.txt` } } }) },
       // so that a new version is another website, also when only its headers changed
       !browser && { name: 'version', transformIndexHtml: () => [{ tag: 'meta', attrs: { name: 'version', content: version }, injectTo: 'head' }] },
-      preact(),
       !browser && {
         name: 'files',
         transformIndexHtml: {
