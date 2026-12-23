@@ -1,6 +1,7 @@
 # Vault
 
-A password manager that keeps one locked file on each of your devices. Your main password opens it, and nothing else does.
+A password manager that keeps one locked file on each of your devices. Your main password opens it, or a passkey on a device where you switched that on,
+and nothing else does.
 
 - An extension for Chrome, Edge and Firefox, and the same vault as a website.
 - It works with no network and with no account.

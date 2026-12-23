@@ -9,6 +9,7 @@ import { countOf, FILE_WORDS, type Item, useHere, whyOf } from './here'
 import type { Host, Settings as Choices } from './host'
 import { lineOf } from './line'
 import { Ask, Choose, download, Field, Form, Icon, Refusal, Screen, useWork } from './parts'
+import { forgetPasskey, makePasskey } from './passkey'
 import { back } from './place'
 import { NewPassword, Remove } from './start'
 
@@ -41,12 +42,24 @@ export const Settings = () => {
     await vault.lock()
     await refresh()
   }
+  const turnPasskey = async () => {
+    if (status.passkey) {
+      await vault.dropPasskey()
+      forgetPasskey(status.passkey.id)
+    } else {
+      const made = await makePasskey()
+      if (made === 'cannot') return 'This passkey cannot open the vault. Try another one.'
+      if (made) await vault.keepPasskey(made)
+    }
+    await refresh()
+  }
   const deleted = items.filter(({ deleted }) => deleted).length
   return (
     <Screen title="Settings" back={back} said={said}>
       <ul class="settings">
         <Go to="sync">Sync<span>{lineOf(status).text}</span></Go>
         <Go to="password">Main password</Go>
+        <Switch name="Unlock with a passkey" isOn={!!status.passkey} turn={() => run(turnPasskey)} />
         <li>
           <label>
             Lock after

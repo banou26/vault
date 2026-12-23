@@ -3,7 +3,7 @@ import { type BrowserContextOptions, expect, type Page, test } from '@playwright
 import axe from 'axe-core'
 
 import { toLogin } from '../../src/vault/login'
-import { begin, changed, exchange, fill, noDisk, PASSWORD, press, stand } from './hands'
+import { begin, changed, exchange, fill, lockWithPasskey, noDisk, PASSWORD, press, stand, standInPasskey } from './hands'
 import { LOGINS } from './logins'
 
 const [SITE, SCREENS] = ['http://localhost:4569', 'http://localhost:4570']
@@ -186,6 +186,21 @@ for (const format of ['phone', 'website']) {
     await press(page, 'Not now')
     await look('44-list-sync-long')
   })
+
+  walk(format, 'a passkey', async (page, look) => {
+    await page.addInitScript(standInPasskey, 'without answers' as const)
+    await stand(page, `${SCREENS}/#settings`)
+    await page.getByRole('switch', { name: 'Unlock with a passkey' }).click()
+    await expect(page.getByText('Try another one.')).toBeVisible()
+    await look('45-passkey-refused')
+    await page.evaluate(() => void (globalThis.touch = 'fine'))
+    await page.getByRole('switch', { name: 'Unlock with a passkey' }).click()
+    await expect(page.getByRole('switch', { name: 'Unlock with a passkey' })).toBeChecked()
+    await look('46-passkey-on')
+    await press(page, 'Lock now')
+    await expect(page.getByRole('button', { name: 'Use a passkey' })).toBeVisible()
+    await look('47-unlock-passkey')
+  })
 }
 
 test('one sees where the keyboard is', async ({ browser }) => {
@@ -284,6 +299,11 @@ walk('popup', 'all of it', async (page, look) => {
   await page.evaluate(() => standIn.vault.lock())
   await page.goto(`${SCREENS}/?popup`)
   await look('unlock')
+  await page.evaluate((password) => standIn.vault.unlock(password), PASSWORD)
+  await lockWithPasskey(page)
+  await page.goto(`${SCREENS}/?popup`)
+  await expect(page.getByRole('button', { name: 'Use a passkey' })).toBeVisible()
+  await look('unlock-passkey')
   await page.addInitScript(noDisk)
   await page.reload()
   await look('no-storage')

@@ -1,6 +1,6 @@
 import { expect, type Page } from '@playwright/test'
 
-import { field, fill, names, press, search, stand, test, title } from '../hands'
+import { field, fill, lockWithPasskey, names, press, search, stand, test, title } from '../hands'
 import { LOGINS } from '../logins'
 
 test.use({ baseURL: 'http://localhost:4570' })
@@ -182,4 +182,8 @@ test('everything else opens in the tab', async ({ page }) => {
   await press(page, 'Sync')
   expect(await calls(page)).toEqual([['openTab', '#settings'], ['openTab', '#import'], ['openTab', '#sync']])
   await expect(search(page), 'and the popup stays where it is').toBeVisible()
+  await lockWithPasskey(page)
+  await page.goto('/?popup')
+  await press(page, 'Use a passkey')
+  expect(await calls(page)).toEqual([['openTab', '#passkey']])
 })

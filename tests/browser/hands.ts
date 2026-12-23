@@ -54,6 +54,14 @@ export const stand = async (page: Page, address: string, logins = LOGINS) => {
   await shown()
 }
 
+/** The vault of `stand` has a passkey from now on, and is locked. */
+export const lockWithPasskey = (page: Page) =>
+  page.evaluate(async () => {
+    const bytes = crypto.getRandomValues(new Uint8Array(32))
+    await standIn.vault.keepPasskey({ id: bytes, transports: ['usb'], question: bytes, answer: bytes })
+    standIn.vault.lock()
+  })
+
 /** Another file is on the disk: one that is not what was written, or one of a newer version of Vault. */
 export const exchange = (page: Page, by: 'damaged' | 'newer') =>
   page.evaluate(async (by) => {
@@ -101,6 +109,49 @@ export const fillMemory = (page: Page) =>
       throw new RangeError('Array buffer allocation failed')
     } } as unknown as typeof Uint32Array
   })
+
+/** What comes of a touch: a passkey can have no answers or only be made, and somebody can say no, or wait until a `touch` event. */
+export type Touch = 'fine' | 'without answers' | 'only made' | 'cancelled' | 'late'
+declare global {
+  var touch: Touch
+  /** How often somebody said no, and the ids that the browser was told to forget. */
+  var refused: number
+  var forgotten: string[]
+}
+/** A passkey for pages where the browser gives a test none. For `addInitScript`. */
+export const standInPasskey = (touch: Touch) => {
+  Object.assign(globalThis, { touch, refused: 0, forgotten: [] })
+  const refuse = () => {
+    refused += 1
+    throw new DOMException('', 'NotAllowedError')
+  }
+  const answer = async (id: BufferSource, question: BufferSource) =>
+    crypto.subtle.sign('HMAC', await crypto.subtle.importKey('raw', id, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']), question)
+  const credentials = {
+    create: async () => {
+      if (globalThis.touch === 'cancelled') refuse()
+      // as in Safari, where the page gets the focus back only some time after the browser's own window has closed
+      document.hasFocus = () => false
+      setTimeout(() => {
+        document.hasFocus = () => true
+        dispatchEvent(new Event('focus'))
+      }, 100)
+      const prf = { enabled: globalThis.touch !== 'without answers' }
+      return { rawId: crypto.getRandomValues(new Uint8Array(16)).buffer, response: { getTransports: () => ['internal'] }, getClientExtensionResults: () => ({ prf }) }
+    },
+    get: async ({ publicKey }: { publicKey: PublicKeyCredentialRequestOptions }) => {
+      if (globalThis.touch === 'late') await new Promise((done) => addEventListener('touch', done, { once: true }))
+      if (['cancelled', 'only made'].includes(globalThis.touch) || !document.hasFocus()) refuse()
+      const [{ id }] = publicKey.allowCredentials as [PublicKeyCredentialDescriptor]
+      const { first, second } = publicKey.extensions!.prf!.eval!
+      if (globalThis.touch === 'without answers') console.error('one more touch for nothing')
+      const results = { first: await answer(id, first), second: await answer(id, second!) }
+      return { getClientExtensionResults: () => ({ prf: globalThis.touch === 'without answers' ? {} : { results } }) }
+    },
+  }
+  Object.defineProperty(Navigator.prototype, 'credentials', { value: credentials, configurable: true })
+  Object.assign(globalThis, { PublicKeyCredential: { signalUnknownCredential: async ({ credentialId }: { credentialId: string }) => forgotten.push(credentialId) } })
+}
 
 /** How many pixels of two pictures differ clearly. */
 export const changed = (page: Page, ...pictures: Buffer[]) =>

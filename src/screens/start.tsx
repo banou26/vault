@@ -4,6 +4,7 @@ import { type Bytes, read } from '../vault/file'
 import { sixWords, weakness } from '../vault/maker'
 import { dayOf, FILE_WORDS, type Status, useHere, whyOf, WORDS } from './here'
 import { Ask, Choose, Field, Form, Front, Refusal, Screen, Text, useWork } from './parts'
+import { forgetPasskey, unlockWithPasskey } from './passkey'
 import { back } from './place'
 
 /** Chrome's store wants this said in the extension itself, with a yes to it, before it handles anything. */
@@ -137,6 +138,7 @@ export const Remove = ({ text, next = '', close }: { text?: string, next?: strin
   }, [])
   const forget = async () => {
     await vault.forget()
+    if (status.passkey) forgetPasskey(status.passkey.id)
     await refresh()
     go(next, true)
   }
@@ -144,9 +146,15 @@ export const Remove = ({ text, next = '', close }: { text?: string, next?: strin
 }
 
 export const Unlock = () => {
-  const { host: { vault }, status, refresh } = useHere()
+  const { host: { vault, openTab }, status, refresh, go } = useHere()
   const [password, setPassword] = useState('')
   const [removes, setRemoves] = useState(false)
+
+  const goOn = async () => {
+    await refresh()
+    // the list does it by itself, but the person may be at a login
+    if (status.shared) vault.sync().then(refresh, () => {})
+  }
 
   /** The day tells somebody which of their passwords it is. */
   const since = async () => `It was set on ${dayOf(read((await vault.backup())!).header.password.stamp[0])}`
@@ -167,9 +175,10 @@ export const Unlock = () => {
         }))
       return 'Wrong password'
     }
-    await refresh()
-    // the list does it by itself, but the person may be at a login
-    if (status.shared) vault.sync().then(refresh, () => {})
+    await goOn()
+  }
+  const askPasskey = async () => {
+    if (await unlockWithPasskey(vault)) await goOn()
   }
 
   return (
@@ -177,6 +186,7 @@ export const Unlock = () => {
       <Form button="Unlock" send={unlock}>
         <Field label="Main password" type="password" autocomplete="current-password" value={password} set={setPassword} keyboard />
       </Form>
+      {status.passkey && <button type="button" onClick={() => (openTab ? go('passkey') : askPasskey())}>Use a passkey</button>}
       <button type="button" class="quiet" onClick={() => setRemoves(true)}>Remove from this device</button>
       {removes && <Remove close={() => setRemoves(false)} />}
     </Front>
