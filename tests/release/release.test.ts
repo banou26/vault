@@ -5,9 +5,12 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { afterAll, beforeAll, expect, test } from 'vitest'
+import { afterAll, beforeAll, expect, test, vi } from 'vitest'
 
 import { beginning, type Keys, type Meet, serve, type World } from './stand-ins'
+
+// nearly every test runs the whole command, with git and npm, which takes some seconds each time on a busy computer
+vi.setConfig({ testTimeout: 200_000 })
 
 const root = fileURLToPath(new URL('../..', import.meta.url))
 
@@ -136,7 +139,7 @@ const expectReleased = ({ world, origin }: ReturnType<typeof computer>) => {
   expect(world.mozilla.versions).toEqual({ '0.1.0': 'vault-0.1.0-source.zip' })
 }
 
-test('publishes a version everywhere, goes on from wherever it was stopped, and does nothing twice', { timeout: 200_000 }, async () => {
+test('publishes a version everywhere, goes on from wherever it was stopped, and does nothing twice', async () => {
   const moments: { after: string; world: World; origin: string }[] = []
   const first = computer()
   const { code, output } = await first.release(undefined, {
