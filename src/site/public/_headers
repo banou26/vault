@@ -8,5 +8,12 @@
   referrer-policy: no-referrer
   permissions-policy: camera=(), microphone=(), display-capture=(), geolocation=(), clipboard-read=(), usb=(), serial=(), hid=(), bluetooth=(), midi=(), payment=(), clipboard-write=(self)
 
+/
+  cache-control: public, max-age=0, must-revalidate, no-transform
+
+/privacy/*
+  cache-control: public, max-age=0, must-revalidate, no-transform
+
 /carry/*
+  cache-control: public, max-age=0, must-revalidate, no-transform
   Content-Security-Policy: default-src 'none'; frame-src https://fkn.app; frame-ancestors 'none'
