@@ -31,6 +31,7 @@ const PLACES: Record<string, FunctionComponent> = {
 export const App = ({ host }: { host: Host }) => {
   const place = usePlace()
   const [seen, setSeen] = useState<Seen>()
+  const [isStuck, setStuck] = useState(false)
   const [draft, setDraft] = useState<Draft>([])
   const [offer, setOffer] = useState(host.page?.offer)
   const list = useRef({ query: '', rows: ROWS, top: 0 })
@@ -38,7 +39,7 @@ export const App = ({ host }: { host: Host }) => {
 
   const refresh = async () => {
     const mine = (looks.current.begun += 1)
-    const next = await look(host.vault)
+    const next = await look(host.vault, () => setStuck(true))
     // a slow answer never takes the place of a newer one
     if (mine < looks.current.shown) return
     looks.current.shown = mine
@@ -72,7 +73,7 @@ export const App = ({ host }: { host: Host }) => {
     })
     return host.listen(refresh)
   }, [])
-  if (!seen) return null
+  if (!seen) return isStuck ? <div class="app"><Front><p>Vault cannot use this browser's storage</p></Front></div> : null
 
   const { status, items, why } = seen
   const name = place.split('/')[0]!

@@ -4,7 +4,7 @@ import { join } from 'node:path'
 
 import { expect } from '@playwright/test'
 
-import { add, begin, create, exchange, field, fill, fillMemory, names, PASSWORD, press, search, startDisk, stopDisk, test, title, unlock } from '../hands'
+import { add, begin, create, exchange, field, fill, fillMemory, names, noDisk, PASSWORD, press, search, startDisk, stopDisk, test, title, unlock } from '../hands'
 
 test.use({ timezoneId: 'Asia/Tokyo' })
 
@@ -483,6 +483,14 @@ test('a disk that does not answer for a moment is no damage', async ({ page, con
   await expect(page.getByRole('alert')).toHaveText('Not enough memory')
   await unlock(page)
   await expect(names(page)).toHaveText(['Bank', 'Shop'])
+})
+
+test('a browser without storage says so, and goes on once there is some', async ({ page }) => {
+  await page.addInitScript(noDisk)
+  await page.goto('/')
+  await expect(page.locator('.app')).toHaveText("VaultVault cannot use this browser's storage")
+  await startDisk(page)
+  await expect(page.getByRole('button', { name: 'Create a vault' })).toBeVisible()
 })
 
 test('an older version leaves the file of a newer one alone', async ({ page }) => {

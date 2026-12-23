@@ -61,7 +61,8 @@ export const whyOf = (error: unknown) => (error as { why?: string }).why ?? (/Ra
 export type Seen = { status: Status, items: Item[], why?: 'damaged' | 'newer' }
 const CLOSED: Status = { vault: true, open: false, shared: false, unsent: false, last: undefined }
 
-export const look = async (vault: Vault): Promise<Seen> => {
+/** Looks again until the disk answers. `wait` hears each time that it did not. */
+export const look = async (vault: Vault, wait: () => void): Promise<Seen> => {
   try {
     const status = await vault.status()
     const items = status.open ? (await vault.list()).map(toItem).sort((a, b) => order(a.name, b.name)) : []
@@ -70,8 +71,9 @@ export const look = async (vault: Vault): Promise<Seen> => {
     const why = whyOf(error)
     if (why === 'damaged' || why === 'newer') return { status: CLOSED, items: [], why }
     // it was locked in between, or the disk did not answer: an iPhone stops the process for it while Vault is in the background
+    if (why !== 'password') wait()
     await new Promise((done) => setTimeout(done, 1000))
-    return look(vault)
+    return look(vault, wait)
   }
 }
 
