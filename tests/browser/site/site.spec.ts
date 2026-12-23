@@ -103,7 +103,8 @@ test('a login is added, found, copied and changed', async ({ page }) => {
   await search(page).click()
   await page.keyboard.press('ControlOrMeta+V')
   await expect(search(page)).toHaveValue('Rye 0O1l!')
-  await expect(page.getByText('Nothing found'), 'nobody finds a password by searching for it').toBeVisible()
+  await expect(page.locator('main'), 'nobody finds a password by searching for it').toHaveText('Nothing found')
+  await expect(search(page)).toHaveAccessibleDescription('Nothing found')
   for (const words of ['BACK', 'ada', 'bakery.ex', 'ada back']) {
     await search(page).fill(words)
     await expect(names(page), words).toHaveText(['Bäckerei'])

@@ -77,6 +77,7 @@ export const List = () => {
             type="search"
             ref={search}
             aria-label="Search"
+            aria-describedby="chosen"
             placeholder="Search"
             autocomplete="off"
             value={query}
@@ -85,6 +86,10 @@ export const List = () => {
               change({ query: currentTarget.value, rows: ROWS })
             }}
           />
+          {/* the row that is lit, for those who only hear it */}
+          <span id="chosen" class="unseen" aria-live="polite">
+            {chosen ? [chosen.name, chosen.login.username].join(' ') : query && !found.length && 'Nothing found'}
+          </span>
         </form>
         <button type="button" class="icon" aria-label="New login" onClick={add}><Icon of="plus" /></button>
         <button type="button" class="icon" aria-label="Settings" onClick={() => go('settings')}><Icon of="settings" /></button>
