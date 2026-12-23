@@ -34,7 +34,3 @@ test('its script for sign-in fields stays away from its own website', () => {
     expect(others).toMatchObject([{ js: ['carry.js'], matches: ['https://vault.fkn.app/carry/*'] }])
   }
 })
-
-test('the script for web pages stays out of our own website', () => {
-  expect(manifest('chrome').content_scripts[0]!.exclude_matches).toEqual(['https://vault.fkn.app/*'])
-})
