@@ -35,11 +35,19 @@ for (const type of ['pointerdown', 'mousedown', 'touchstart', 'pointerup', 'mous
   }, true)
 }
 
+/** Whether one of these is the first thing of the page there. */
+const isFirst = (own: Element[], x: number, y: number): boolean => {
+  const root = own[0]!.getRootNode() as Document | ShadowRoot
+  const first = root.elementsFromPoint(x, y).find((one) => one !== icon!.host)
+  // a shadow root in Firefox (159) leaves out what lies over it from outside
+  return own.includes(first!) && (root instanceof Document || isFirst([root.host], x, y))
+}
+
 /** Puts the icon over the end of a field for as long as the field is empty and has the keyboard. */
 export const showIcon = (field: HTMLInputElement) => {
   const { host, button } = (icon ??= make())
   const follow = () => {
-    const { right, top, width, height } = field.getBoundingClientRect()
+    const { left, right, top, width, height } = field.getBoundingClientRect()
     if (!field.matches(':focus') || field.value || width < 4 * SIZE) return host.remove()
     // nothing outside of an open dialog can be pressed
     const home = closest(field, ':modal, :popover-open') ?? document.body
@@ -50,8 +58,12 @@ export const showIcon = (field: HTMLInputElement) => {
     }
     const { borderRightWidth, paddingRight } = getComputedStyle(field)
     const zoom = button.getBoundingClientRect().width / SIZE // that the page has set for itself
-    const x = right / zoom - parseFloat(borderRightWidth) - parseFloat(paddingRight) - SIZE
+    let x = right / zoom - parseFloat(borderRightWidth) - parseFloat(paddingRight) - SIZE
     const y = (top + height / 2) / zoom - SIZE / 2
+    // further in than a button of the page, and unseen while something hides the field
+    const own = [field, ...(field.labels ?? [])]
+    while (x > left / zoom && ![SIZE / 2, SIZE - 1].every((part) => isFirst(own, (x + part) * zoom, top + height / 2))) x -= SIZE
+    button.style.visibility = x > left / zoom ? 'visible' : 'hidden'
     button.style.translate = `${x}px ${y}px`
     frame = requestAnimationFrame(follow)
   }

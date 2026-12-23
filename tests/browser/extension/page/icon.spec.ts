@@ -7,8 +7,9 @@ const form = '<form><input name="email"><input type="password"><button>Sign in</
 /** Where it belongs: at the end of the room for text, in the middle of the field's height. */
 const place = (page: Rig, selector: string, padding = 12, zoom = 1): Promise<[left: number, top: number, size: number]> =>
   page.evaluate(`(({ left, top, width, height }) => [left + width - ${(2 + padding + 20) * zoom}, top + height / 2 - ${10 * zoom}, ${20 * zoom}])(box(all('${selector}')[0]))`)
+/** There, and still there in the next frame. */
 const isIn = (page: Rig, ...where: [selector: string, padding?: number, zoom?: number]) =>
-  expect.poll(async () => page.evaluate(`isIconAt(...${JSON.stringify(await place(page, ...where))})`)).toBe(true)
+  expect.poll(async () => page.evaluate(`((at) => isIconAt(...at) && new Promise((done) => requestAnimationFrame(() => done(isIconAt(...at)))))(${JSON.stringify(await place(page, ...where))})`)).toBe(true)
 const isGone = (page: Rig) => expect.poll(() => page.evaluate('!icon()')).toBe(true)
 /** Long enough for an icon to turn up. */
 const wait = () => new Promise((done) => setTimeout(done, 300))
@@ -73,6 +74,27 @@ inBoth((rig) => {
       await page.evaluate(`void (document.documentElement.style.zoom = ${zoom})`)
       await isIn(page, 'input', 12, zoom)
     }
+  })
+
+  test('stands beside a button of the page, and is unseen while something hides the field', async () => {
+    const page = rig()
+    const style = `${STYLE}<style>
+      div { position: relative; width: 280px }
+      button { position: absolute; right: 27px; top: 7px; width: 24px; height: 24px; z-index: 2 }
+      [for] { position: absolute; inset: 0; z-index: 1 }
+    </style>`
+    const field = '<input type="password" id="password"><button type="button">o</button>'
+    const inside = `<template shadowrootmode="open">${style}<div>${field}</div></template>`
+    for (const html of [field, `<label>${field}</label>`, `<label for="password"></label>${field}`, inside]) {
+      await page.open(`${style}<div>${html}</div>`)
+      await page.press('input')
+      await isIn(page, 'input', 52)
+    }
+    await page.evaluate(`void document.body.insertAdjacentHTML('beforeend', '<p style="position: fixed; inset: 0; margin: 0; z-index: 9">This site uses cookies</p>')`)
+    const isMet = `(({ left, top, width, height }) => Array.from({ length: width }, (_, x) => document.elementFromPoint(left + x, top + height / 2)).includes(icon()))(box(all('input')[0]))`
+    await expect.poll(() => page.evaluate(isMet)).toBe(false)
+    await page.evaluate(`all('p')[0].remove()`)
+    await isIn(page, 'input', 52)
   })
 
   test('opens the popup, and the page hears nothing of it', async () => {
