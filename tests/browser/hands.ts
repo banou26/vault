@@ -91,3 +91,15 @@ export const add = async (page: Page, login: Record<string, string>) => {
   await press(page, 'Save')
   await expect(title(page)).toHaveText(login.Name!)
 }
+
+/** How many pixels of two pictures differ clearly. */
+export const changed = (page: Page, ...pictures: Buffer[]) =>
+  page.evaluate(async (pictures) => {
+    const [one, other] = await Promise.all(pictures.map(async (picture) => {
+      const bitmap = await createImageBitmap(new Blob([Uint8Array.fromBase64(picture)]))
+      const canvas = new OffscreenCanvas(bitmap.width, bitmap.height).getContext('2d')!
+      canvas.drawImage(bitmap, 0, 0)
+      return canvas.getImageData(0, 0, bitmap.width, bitmap.height).data
+    }))
+    return one!.filter((green, at) => at % 4 === 1 && Math.abs(green - other![at]!) > 64).length
+  }, pictures.map((picture) => picture.toString('base64')))

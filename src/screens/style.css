@@ -152,11 +152,12 @@ input:not([type=checkbox], [type=range]):focus-visible, textarea:focus-visible {
 ::-webkit-search-cancel-button { filter: grayscale(1) }
 ::placeholder { color: var(--dim); opacity: 1 }
 
-/* both layers have to break their lines at the same letters */
+/* both layers have to break their lines at the same letters. WebKit goes by the letter after, and does not see the one behind a coloured part */
 .text { display: grid }
 .text > * { grid-area: 1 / 1; min-width: 0; border: 0; border-radius: inherit; font: inherit; white-space: pre-wrap; overflow-wrap: anywhere }
 .text > textarea { display: block; width: 100%; height: 100%; overflow: hidden; background: none; resize: none }
 .text:not(.secret) > div { visibility: hidden }
+.text.secret > * { line-break: anywhere }
 .text.secret > textarea { color: transparent; caret-color: var(--ink) }
 .text.secret > textarea::selection { background: color-mix(in srgb, var(--digit) 35%, transparent); color: transparent }
 

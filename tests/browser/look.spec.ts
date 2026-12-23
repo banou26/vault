@@ -3,7 +3,7 @@ import { type BrowserContextOptions, expect, type Page, test } from '@playwright
 import axe from 'axe-core'
 
 import { toLogin } from '../../src/vault/login'
-import { begin, damage, fill, PASSWORD, press, stand } from './hands'
+import { begin, changed, damage, fill, PASSWORD, press, stand } from './hands'
 import { LOGINS } from './logins'
 
 const [SITE, SCREENS] = ['http://localhost:4569', 'http://localhost:4570']
@@ -184,18 +184,6 @@ for (const format of ['phone', 'website']) {
     await look('44-list-sync-long')
   })
 }
-
-/** How many pixels of two pictures differ clearly. */
-const changed = (page: Page, ...pictures: Buffer[]) =>
-  page.evaluate(async (pictures) => {
-    const [one, other] = await Promise.all(pictures.map(async (picture) => {
-      const bitmap = await createImageBitmap(new Blob([Uint8Array.fromBase64(picture)]))
-      const canvas = new OffscreenCanvas(bitmap.width, bitmap.height).getContext('2d')!
-      canvas.drawImage(bitmap, 0, 0)
-      return canvas.getImageData(0, 0, bitmap.width, bitmap.height).data
-    }))
-    return one!.filter((green, at) => at % 4 === 1 && Math.abs(green - other![at]!) > 64).length
-  }, pictures.map((picture) => picture.toString('base64')))
 
 test('one sees where the keyboard is', async ({ browser }) => {
   const context = await browser.newContext(formats.popup)

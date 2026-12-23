@@ -1,6 +1,6 @@
 import { expect, type Page } from '@playwright/test'
 
-import { field, fill, names, PASSWORD, press, search, stand, test, title, unlock } from '../hands'
+import { changed, field, fill, names, PASSWORD, press, search, stand, test, title, unlock } from '../hands'
 import { LOGINS } from '../logins'
 
 test.use({ baseURL: 'http://localhost:4570' })
@@ -421,6 +421,27 @@ test('it sends what waits before it says what is lost', async ({ page }) => {
   expect(await writes(page)).toBe(2)
   await press(page, 'Remove')
   await expect(page.getByRole('button', { name: 'Create a vault' })).toBeVisible()
+})
+
+test('a coloured letter stands where the typed one is', async ({ page }) => {
+  await stand(page, '/?tab#edit/new')
+  const both = page.locator('.text.secret')
+  for (const width of [360, 390, 1280]) {
+    await page.setViewportSize({ width, height: 800 })
+    for (const typed of ['123456-234567-345678-456789-567890-678901-789012-890123', 'https://shop.example/one/two?three=4&five=6#seven-8.nine/10']) {
+      await fill(page, 'Password', typed)
+      const pictures: Buffer[] = []
+      for (const layer of ['div', 'textarea']) {
+        await both.evaluate((both, layer) => {
+          ;(document.activeElement as HTMLElement).blur()
+          for (const one of both.querySelectorAll<HTMLElement>('i, textarea')) one.style.color = 'inherit'
+          for (const one of both.querySelectorAll<HTMLElement>('div, textarea')) one.style.opacity = one.matches(layer) ? '1' : '0'
+        }, layer)
+        pictures.push(await both.screenshot())
+      }
+      expect(await changed(page, ...pictures), `${typed} at ${width}`).toBeLessThan(100)
+    }
+  }
 })
 
 test('the choices of this browser stay', async ({ page }) => {
