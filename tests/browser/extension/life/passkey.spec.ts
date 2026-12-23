@@ -10,7 +10,7 @@ const form = '<form action="/in" method="post"><input name="email"><input type="
 const begin = async ({ ask, inside, own, sleep, touch, visit, originOf }: Rig) => {
   await touch('fine')
   await ask('create', PASSWORD)
-  await ask('set', 'one', { username: 'ada', password: 'secret', [`site ${originOf('shop.example')}`]: true })
+  await ask('set', 'one', { name: 'Shop', username: 'ada', password: 'secret', [`site ${originOf('shop.example')}`]: true })
   await expect.poll(own.text).toContain('ada')
   await own.press('Settings')
   await expect.poll(own.text).toContain('Unlock with a passkey')
@@ -49,6 +49,20 @@ inBoth((rig, name) => {
       await page.go(page.address(form))
       await ask('lock')
     }
+  })
+
+  test('the same from a small window, which a website opened for itself', async () => {
+    const { popup, visit } = rig()
+    await begin(rig())
+    const page = await visit(form, { window: { type: 'popup' } })
+    await page.press('input')
+    await page.pressIcon()
+    const small = await popup.findWindow()
+    await expect.poll(small.text).toContain('Use a passkey')
+    await small.press('Use a passkey')
+    await expect.poll(async () => (await popup.findWindow()).text()).toContain('ada')
+    await (await popup.findWindow()).press('Shop')
+    await expect.poll(page.values).toEqual(['ada', 'secret'])
   })
 
   if (name === 'chrome') test('it stays where somebody went while it asked, and opens the vault though its background was stopped', async () => {

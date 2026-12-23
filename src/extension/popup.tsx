@@ -8,7 +8,9 @@ import { host } from './host'
 /** The tab's address says which page the popup is beside, as that of a popup in a window of its own does. */
 const openTab = async (place: string) => {
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true })
-  await chrome.tabs.create({ url: `tab.html${location.search || `?${tab?.id}`}${place}` })
+  const { windowId } = await chrome.tabs.create({ url: `tab.html${location.search || `?${tab?.id}`}${place}` })
+  // not in front yet when this popup is a window of its own, and Firefox lets only the tab in front ask for a passkey
+  await chrome.windows.update(windowId, { focused: true })
   close()
 }
 /** The key has it start again, since an offer comes first. */
