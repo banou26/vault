@@ -57,10 +57,10 @@ const sendLater = () => send().then(tell, () => {})
 sendLater()
 setInterval(sendLater, 15 * MINUTE)
 
-// it holds passwords, so it stays in this page, and the browser asks before the page goes
+// it holds passwords, so it stays in this page, and the browser asks before they are gone: also the one of a new login, which may be in use already. Once
+// its form was left without a letter it asks no more, since nobody would know what for
 let draft: Draft = []
 addEventListener('beforeunload', (event) => {
-  // a new login that nobody typed into has a password that may be in use, but once its form is left nobody would know what the question is about
   if (draft.some(({ before, after }) => location.hash === '#edit' || !equal(before, after))) event.preventDefault()
 })
 

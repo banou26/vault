@@ -293,5 +293,5 @@ dialog {
 }
 dialog::backdrop { background: rgb(0 0 0 / .4) }
 /* its words can change, and the buttons stay where they are */
-dialog > p:first-child { min-height: 2.8em }
+dialog > p:first-child { min-height: 2.8em; text-wrap: balance }
 .two { display: grid; grid-auto-columns: 1fr; grid-auto-flow: column; gap: .75rem; padding-top: 1rem }
