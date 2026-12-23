@@ -92,6 +92,7 @@ inBoth((rig, name) => {
     await inside(`chrome.tabs.remove(${page.id})`)
     await answer()
     await expect.poll(text).toContain('ada')
+    expect((await tab())!.url, 'it asks once, also when it is opened again').not.toContain('passkey')
   })
 })
 
