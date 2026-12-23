@@ -4,7 +4,7 @@ import type { FunctionComponent } from 'preact'
 import { useEffect, useRef, useState } from 'preact/hooks'
 
 import { Edit } from './edit'
-import { Context, FILE_WORDS, leftAt, look, type Seen } from './here'
+import { Context, FILE_WORDS, look, type Seen } from './here'
 import type { Draft, Host } from './host'
 import { List, ROWS } from './list'
 import { Login } from './login'
@@ -31,7 +31,7 @@ const PLACES: Record<string, FunctionComponent> = {
 export const App = ({ host }: { host: Host }) => {
   const place = usePlace()
   const [seen, setSeen] = useState<Seen>()
-  const [draft, setDraft] = useState<Draft>({})
+  const [draft, setDraft] = useState<Draft>([])
   const [offer, setOffer] = useState(host.page?.offer)
   const list = useRef({ query: '', rows: ROWS, top: 0 })
   const looks = useRef({ begun: 0, shown: 0 })
@@ -45,7 +45,7 @@ export const App = ({ host }: { host: Host }) => {
     if (!next.status.open) list.current = { query: '', rows: ROWS, top: 0 }
     // or the next vault on this device would show them
     if (!next.status.vault) {
-      setDraft({})
+      setDraft([])
       host.draft.write()
     }
     setSeen(next)
@@ -54,20 +54,20 @@ export const App = ({ host }: { host: Host }) => {
     if (host.openTab && !IN_POPUP.includes(to.split('/')[0]!)) host.openTab(`#${to}`)
     else move(to, replace)
   }
-  const keep = async (id: string, edit?: Draft[string]) => {
+  const keep = async (id: string, edit?: Draft[number]) => {
     // another window may have left one there meanwhile
-    const { [id]: _, ...others } = (await host.draft.read()) ?? {}
-    const next = edit ? { ...others, [id]: edit } : others
+    const others = ((await host.draft.read()) ?? []).filter((one) => one.id !== id)
+    const next = edit ? [...others, edit] : others
     setDraft(next)
     await host.draft.write(next)
   }
 
   useEffect(() => {
-    host.draft.read().then((draft = {}) => {
+    host.draft.read().then((draft = []) => {
       setDraft(draft)
       // an edit goes on where the popup closed on it
-      const last = leftAt(draft, host.page).at(-1)
-      if (last && !place) move(`edit/${last}`)
+      const last = draft.findLast(({ origin }) => origin === host.page?.origin)
+      if (last && !place) move(`edit/${last.id}`)
       return refresh()
     })
     return host.listen(refresh)
@@ -86,7 +86,7 @@ export const App = ({ host }: { host: Host }) => {
     : !status.open ? <Unlock />
     : offer ? <Offer done={() => setOffer(undefined)} />
     : name === 'login' && item && !item.deleted ? <Login key={id} item={item} />
-    : name === 'edit' && id && (draft[id] || !item?.deleted) ? <Edit key={id} id={id} item={item} />
+    : name === 'edit' && id && (!item?.deleted || draft.some((one) => one.id === id)) ? <Edit key={id} id={id} item={item} />
     : <Place />
   return (
     <Context.Provider value={{ host, status, items, refresh, go, draft, keep, list }}>

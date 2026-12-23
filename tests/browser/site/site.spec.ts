@@ -542,6 +542,9 @@ test('a browser writes nothing of an open vault to its disk but the locked file'
   const typed = { Username: 'fern_and_moss', Password: 'uV6kTe9sWb3y', Note: 'Hotline 0800 555 0100' }
   await press(page, '+ Note')
   for (const [label, value] of Object.entries(typed)) await fill(page, label, value)
+  await press(page, 'Save')
+  await press(page, 'Edit')
+  await expect(field(page, 'Password')).toHaveValue(typed.Password)
   await context.close()
 
   const files = (await readdir(profile, { recursive: true, withFileTypes: true })).filter((one) => one.isFile())

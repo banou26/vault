@@ -14,10 +14,10 @@ export type Settings = {
 }
 
 /**
- * The edits that are not finished, by the ids of their logins and the last one at the end. A new login has an id that the vault does not know yet, from the
- * moment its form opens. `before` is what the form began with, and `origin` the web page beside it.
+ * The edits that are not finished, one for each login and the last one at the end. A new login has an id that the vault does not know yet, from the moment
+ * its form opens. `before` is what the form began with, and `origin` the web page beside it.
  */
-export type Draft = Record<string, { before: Login, after: Login, origin?: string }>
+export type Draft = { id: string, before: Login, after: Login, origin?: string }[]
 
 /** The web page beside the popup. */
 export type Page = {

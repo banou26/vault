@@ -24,9 +24,9 @@ export const Edit = ({ id, item }: { id: string, item?: Item }) => {
   const { fits, fill } = useFill()
   const { busy, said, run } = useWork()
   const form = useRef<HTMLFormElement>(null)
-  const [{ before, after }, show] = useState((): Draft[string] => {
+  const [{ before, after }, show] = useState((): Draft[number] => {
     const start = item?.login ?? { name: page && hostOf(page.origin), password: newPassword(), sites: [page?.origin ?? ''], lines: [] }
-    return draft[id] ?? { before: start, after: start }
+    return draft.find((one) => one.id === id) ?? { id, before: start, after: start }
   })
   const [makes, setMakes] = useState(!item)
   const [signs, setSigns] = useState(true)
@@ -36,7 +36,7 @@ export const Edit = ({ id, item }: { id: string, item?: Item }) => {
   const [wrong, setWrong] = useState(-1)
 
   const set = (to: Partial<Login>) => {
-    const next = { before, after: { ...after, ...to }, origin: page?.origin }
+    const next = { id, before, after: { ...after, ...to }, origin: page?.origin }
     show(next)
     keep(id, next)
     setWrong(-1)
@@ -74,7 +74,7 @@ export const Edit = ({ id, item }: { id: string, item?: Item }) => {
     await refresh()
     if (fills) {
       if (await fill(id, login, toFields(login))) return
-      show(({ after }) => ({ before: login, after }))
+      show({ id, before: login, after })
       return 'Not filled'
     }
     if (item) back()

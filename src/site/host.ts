@@ -58,10 +58,10 @@ sendLater()
 setInterval(sendLater, 15 * MINUTE)
 
 // it holds passwords, so it stays in this page, and the browser asks before the page goes
-let draft: Draft = {}
+let draft: Draft = []
 addEventListener('beforeunload', (event) => {
   // a new login that nobody typed into has a password that may be in use, but once its form is left nobody would know what the question is about
-  if (Object.values(draft).some(({ before, after }) => location.hash === '#edit' || !equal(before, after))) event.preventDefault()
+  if (draft.some(({ before, after }) => location.hash === '#edit' || !equal(before, after))) event.preventDefault()
 })
 
 export const host: Host = {
@@ -76,5 +76,5 @@ export const host: Host = {
     read: async () => read(),
     write: async (change) => localStorage.setItem('settings', JSON.stringify({ ...read(), ...change })),
   },
-  draft: { read: async () => draft, write: async (next = {}) => void (draft = next) },
+  draft: { read: async () => draft, write: async (next = []) => void (draft = next) },
 }

@@ -2,7 +2,7 @@ import { useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks'
 
 import { newId } from '../vault/login'
 import { useFill } from './fill'
-import { type Item, leftAt, plain, useHere } from './here'
+import { type Item, plain, useHere } from './here'
 import { Copy, Icon } from './parts'
 import { Line } from './sync'
 
@@ -46,7 +46,10 @@ export const List = () => {
   }
 
   /** Goes on with a new login that was left unfinished here. */
-  const add = () => go(`edit/${leftAt(draft, page).findLast((id) => !items.some((item) => item.id === id)) ?? newId()}`)
+  const add = () => {
+    const left = draft.findLast(({ id, origin }) => origin === page?.origin && !items.some((item) => item.id === id))
+    go(`edit/${left?.id ?? newId()}`)
+  }
 
   /** The arrows move through the rows, and what somebody types always goes to the search. */
   const walk = (event: KeyboardEvent) => {

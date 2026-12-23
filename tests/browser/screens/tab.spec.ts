@@ -337,10 +337,11 @@ test('an edit that was left goes on, whatever else is edited meanwhile', async (
   // the popup leaves another one while this tab is open
   await page.evaluate(() => {
     const login = { name: 'Bakery', sites: [], lines: [] }
-    sessionStorage.setItem('draft', JSON.stringify({ ...JSON.parse(sessionStorage.getItem('draft')!), bakery: { before: login, after: login } }))
+    sessionStorage.setItem('draft', JSON.stringify([...JSON.parse(sessionStorage.getItem('draft')!), { id: 'bakery', before: login, after: login }]))
   })
   await fill(page, 'Username', 'ada')
-  await expect.poll(() => page.evaluate(() => Object.keys(JSON.parse(sessionStorage.getItem('draft')!)))).toEqual([expect.any(String), 'bakery', 'bank'])
+  const names = () => page.evaluate(() => JSON.parse(sessionStorage.getItem('draft')!).map(({ after }: { after: { name: string } }) => after.name))
+  await expect.poll(names).toEqual(['Swimming pool', 'Bakery', 'Bank'])
 })
 
 test('an edit goes on when its login is deleted meanwhile, and saving brings it back', async ({ page }) => {

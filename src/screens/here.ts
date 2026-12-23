@@ -5,7 +5,7 @@ import type { Fields } from '../vault/items'
 import { isLogin, type Login, toLogin } from '../vault/login'
 import { hostOf } from '../vault/tidy'
 import type { Vault } from '../vault/vault'
-import type { Draft, Host, Page } from './host'
+import type { Draft, Host } from './host'
 
 export type Status = Awaited<ReturnType<Vault['status']>>
 /** `name` is never empty, and `text` is what a search looks through. */
@@ -23,7 +23,7 @@ export type Here = {
   go: (place: string, replace?: boolean) => void
   draft: Draft
   /** Without an `edit` that login has none any more. */
-  keep: (id: string, edit?: Draft[string]) => Promise<void>
+  keep: (id: string, edit?: Draft[number]) => Promise<void>
   /** How the list was left, for the way back to it. */
   list: RefObject<{ query: string, rows: number, top: number }>
 }
@@ -53,9 +53,6 @@ export const countOf = (all: { fields: Fields }[]) => {
 
 /** By the word and not by its class, which an error loses on its way out of the extension's background. */
 export const whyOf = (error: unknown) => (error as { why?: string }).why ?? ''
-
-/** The edits that were left beside this page, or in a tab. */
-export const leftAt = (draft: Draft, page?: Page) => Object.keys(draft).filter((id) => draft[id]!.origin === page?.origin)
 
 /** `why` this device's copy cannot be used: the disk gave back something else than was written, or a newer version of Vault wrote it. */
 export type Seen = { status: Status, items: Item[], why?: 'damaged' | 'newer' }
