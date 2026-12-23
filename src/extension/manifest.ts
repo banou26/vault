@@ -13,7 +13,7 @@ export const manifest = (browser: 'chrome' | 'firefox') => ({
   action: { default_popup: 'popup.html', default_icon: icons, ...(browser === 'firefox' && { default_area: 'navbar' }) },
   // Firefox on Linux opens its downloads with the first one, and Ctrl+Shift+U never gets out of a field there. On a Mac both take Ctrl for Command
   commands: { _execute_action: { suggested_key: { default: 'Ctrl+Shift+Y', ...(browser === 'firefox' && { linux: 'Ctrl+Shift+L' }) } } },
-  permissions: ['storage', 'unlimitedStorage', 'alarms', 'idle', 'scripting', 'publicSuffix', browser === 'chrome' ? 'identity' : 'tabHide'],
+  permissions: ['storage', 'unlimitedStorage', 'alarms', 'scripting', 'publicSuffix', ...(browser === 'chrome' ? ['identity', 'idle'] : ['tabHide'])],
   optional_permissions: ['privacy'],
   host_permissions: everywhere,
   background: {

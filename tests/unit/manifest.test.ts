@@ -10,8 +10,8 @@ test('each browser gets the background it knows', () => {
 })
 
 test('it asks for no more than it needs', () => {
-  const both = ['storage', 'unlimitedStorage', 'alarms', 'idle', 'scripting', 'publicSuffix']
-  expect(chrome.permissions).toEqual([...both, 'identity'])
+  const both = ['storage', 'unlimitedStorage', 'alarms', 'scripting', 'publicSuffix']
+  expect(chrome.permissions).toEqual([...both, 'identity', 'idle'])
   expect(firefox.permissions).toEqual([...both, 'tabHide'])
   for (const one of [chrome, firefox]) {
     expect([one.host_permissions, one.optional_permissions]).toEqual([['*://*/*'], ['privacy']])

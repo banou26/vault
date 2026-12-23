@@ -104,8 +104,8 @@ chrome.windows.onRemoved.addListener(async () => {
   await lock()
 })
 
-// Firefox does not say when the computer locks
-chrome.idle.onStateChanged.addListener(async (state) => {
+// not in Firefox, which does not say when the computer locks
+chrome.idle?.onStateChanged.addListener(async (state) => {
   if (state !== 'locked' || !(await settings.read()).lockAfter) return
   await ready
   await lock()
