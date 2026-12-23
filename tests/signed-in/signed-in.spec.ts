@@ -9,6 +9,7 @@ import { openNetwork } from '../browser/extension/network'
 //   FKN_LIB=../fkn/lib npm run test:signed-in
 
 const web = 'http://localhost:1234'
+const site = 'http://localhost/'
 const main = 'correct horse battery staple'
 
 type Device = Awaited<ReturnType<typeof openDevice>>
@@ -21,32 +22,36 @@ const get = async (device: Device, ...asked: [name: string, ...unknown[]]) => {
   return value
 }
 
-/** A page or frame of FKN, once it says something. */
-const fkn = async (device: Device, path: string, words: string) => {
+/** A page or frame, once it says something. */
+const find = async (device: Device, address: string, words: string) => {
   let found: Document | undefined
   const said = async () => {
-    found = (await device.documents()).find(({ url }) => url.startsWith(web + path))
+    found = (await device.documents()).find(({ url }) => url.startsWith(address))
     return found?.evaluate('document.body.innerText').catch(() => undefined)
   }
-  await expect.poll(said, { message: `${path} says "${words}"` }).toContain(words)
+  await expect.poll(said, { message: `${address} says "${words}"` }).toContain(words)
   return found!
 }
+const fkn = (device: Device, path: string, words: string) => find(device, web + path, words)
+
+const type = (page: Document, texts: Record<string, string>) =>
+  page.evaluate(`document.querySelectorAll('input').forEach((field) => {
+    const text = ${JSON.stringify(texts)}[field.type]
+    if (!text) return
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(field, text)
+    field.dispatchEvent(new Event('input', { bubbles: true }))
+  })`)
 
 for (const name of ['chrome', 'firefox'] as const) {
   test(`two devices of one person keep one vault in ${name}`, async () => {
-    execFileSync('npx', ['vp', 'build', '--config', 'tests/signed-in/build.ts', '--mode', name], { stdio: 'ignore' })
+    for (const mode of ['site', name]) execFileSync('npx', ['vp', 'build', '--config', 'tests/signed-in/build.ts', '--mode', mode], { stdio: 'ignore' })
     const account = `vault-${name}-${Date.now()}`
     const enter = async (page: Document, button: string) => {
-      const fields = { email: `${account}@rig.local`, password: 'vault-rig-Rk5vTq9WmZc3Hn7Y' }
-      await page.evaluate(`document.querySelectorAll('[type=email], [type=password]').forEach((field) => {
-        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(field, ${JSON.stringify(fields)}[field.type])
-        field.dispatchEvent(new Event('input', { bubbles: true }))
-      })`)
+      await type(page, { email: `${account}@rig.local`, password: 'vault-rig-Rk5vTq9WmZc3Hn7Y' })
       await page.press(button)
     }
-    /** Signs in where the extension asks for it, and comes back when its tab has closed by itself. */
-    const signIn = async (device: Device, card: string, button: string) => {
-      const signedIn = get(device, 'signIn')
+    /** What a person does with FKN's card. */
+    const connect = async (device: Device, card: string, button: string) => {
       const { press } = await fkn(device, '/api', card)
       const window = async () => (await device.documents()).some(({ url }) => url.startsWith(`${web}/connect`))
       // FKN takes no press in the first moment of its card
@@ -55,13 +60,18 @@ for (const name of ['chrome', 'firefox'] as const) {
         await expect.poll(window, { timeout: 2_000 }).toBe(true)
       }).toPass()
       await enter(await fkn(device, '/connect', button), button)
+    }
+    /** Signs in where the extension asks for it, and comes back when its tab has closed by itself. */
+    const signIn = async (device: Device, card: string, button: string) => {
+      const signedIn = get(device, 'signIn')
+      await connect(device, card, button)
       await signedIn
       expect(await device.open()).toEqual([])
     }
 
     const network = await openNetwork({ rig: true })
-    const devices = [await openDevice(name, network, 'rig'), await openDevice(name, network, 'rig')] as const
-    const [first, second] = devices
+    const devices = [await openDevice(name, network, 'rig'), await openDevice(name, network, 'rig'), await openDevice(name, network, 'rig')] as const
+    const [first, second, third] = devices
     const sync = async (...all: Device[]) => {
       for (const device of all) expect(await get(device, 'sync')).toMatchObject({ state: 'done' })
       expect([await first.open(), await second.open()]).toEqual([[], []])
@@ -104,6 +114,18 @@ for (const name of ['chrome', 'firefox'] as const) {
       expect(await get(first, 'sync')).toEqual({ state: 'shut', version: null })
       await signIn(first, 'Sign in again to open your encrypted files', 'Unlock with account password')
       await sync(first)
+
+      // the website alone, in a browser that has nothing yet
+      await third.page(site)
+      const says = (words: string) => find(third, site, words)
+      await (await says('Open my vault')).press('Open my vault')
+      await (await says('Sign in to FKN')).press('Sign in to FKN')
+      await connect(third, 'Connect your account', 'Sign in and connect')
+      const locked = await says('Main password')
+      await type(locked, { password: main })
+      await locked.press('Open')
+      const open = await says('Synced')
+      expect(await open.evaluate(`[...document.querySelectorAll('.row b')].map(({ innerText }) => innerText)`)).toEqual(['bank.example', 'shop.example'])
       expect(network.asked.filter((host) => host.includes('fkn'))).toEqual([])
     } finally {
       for (const { close } of devices) await close()

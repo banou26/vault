@@ -4,10 +4,10 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 import { createServer as createSecureServer } from 'node:https'
 import { type AddressInfo, connect } from 'node:net'
 
-const site = 'build/site'
+const TYPES: Record<string, string> = { js: 'text/javascript', css: 'text/css', svg: 'image/svg+xml', png: 'image/png', webmanifest: 'application/manifest+json' }
 
 /** What `_headers` says about a path, read as Cloudflare Pages reads it. Every rule there ends in a star. */
-const headersOf = (path: string) =>
+const headersOf = (site: string, path: string) =>
   readFileSync(`${site}/_headers`, 'utf8')
     .split(/\n(?=\S)/)
     .map((rule) => rule.split('\n'))
@@ -24,17 +24,18 @@ const certified = () => {
 /**
  * A network for a browser, which reaches everything through it. vault.fkn.app is the built website, and the rest is as it is: a name in `silent` takes a
  * connection and never says a word, and one in `gone` refuses it. With `rig` the website is http://localhost, for the copy of FKN on
- * http://localhost:1234, and there is nothing else. `asked` is every other name so far.
+ * http://localhost:1234 and built for it, and there is nothing else. `asked` is every other name so far.
  */
 export const openNetwork = async ({ rig = false } = {}) => {
   const state = { silent: [] as string[], gone: [] as string[], asked: [] as string[] }
+  const site = rig ? 'build/rig-site' : 'build/site'
   const answer = ({ url }: IncomingMessage, response: ServerResponse) => {
     const { host, pathname } = new URL(url!, 'http://localhost')
     if (host !== 'localhost') state.asked.push(host)
     const file = `${site}${pathname}${pathname.endsWith('/') ? 'index.html' : ''}`
     const found = host === 'localhost' && existsSync(file)
-    const headers = headersOf(pathname).map((part) => (rig ? part.replace('https://fkn.app', 'http://localhost:1234') : part))
-    response.writeHead(found ? 200 : 404, ['Content-Type', 'text/html', ...headers]).end(found && readFileSync(file))
+    const headers = headersOf(site, pathname).map((part) => (rig ? part.replace('https://fkn.app', 'http://localhost:1234') : part))
+    response.writeHead(found ? 200 : 404, ['Content-Type', TYPES[file.split('.').pop()!] ?? 'text/html', ...headers]).end(found && readFileSync(file))
   }
   const pages = rig ? undefined : createSecureServer(certified(), answer)
   const proxy = createServer(answer)
