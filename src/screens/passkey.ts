@@ -24,12 +24,9 @@ const ask = async ({ id, transports, question }: Passkey) => {
       extensions: { prf: { eval: { first: question, second: next } } },
     },
   })) as PublicKeyCredential
-  const answers = used.getClientExtensionResults().prf?.results
+  const answers = used.getClientExtensionResults().prf?.results as { first: ArrayBuffer, second?: ArrayBuffer } | undefined
   if (!answers?.second) throw new Error('a passkey without answers')
-  return {
-    answer: new Uint8Array(answers.first as ArrayBuffer),
-    next: { question: next, answer: new Uint8Array(answers.second as ArrayBuffer) },
-  }
+  return { answer: new Uint8Array(answers.first), next: { question: next, answer: new Uint8Array(answers.second) } }
 }
 
 /** So that no entry without a use stays in the person's password manager. Not every browser can be told, and nobody waits for it. */
@@ -62,7 +59,7 @@ export const makePasskey = async () => {
   const passkey: Passkey = { id: new Uint8Array(made.rawId), transports, question: random(32) }
   // Safari (27.2) refuses until the page has the focus back, about 0.6 s after its window for a security key has closed
   if (!document.hasFocus()) await new Promise((done) => addEventListener('focus', done, { once: true }))
-  // used once before it is kept, whatever it said when it was made: Samsung Pass promises no answers and gives them, Edge's own keeper the other way round
+  // used once before it is kept, whatever it said when it was made: Samsung Pass promises nothing and answers, Edge's own manager the other way round
   const answered = await ask(passkey).catch(() => undefined)
   if (answered) return { ...passkey, answer: answered.answer }
   forgetPasskey(passkey.id)
