@@ -36,14 +36,16 @@ export const App = ({ host }: { host: Host }) => {
   const [draft, setDraft] = useState<Draft>()
   const [offer, setOffer] = useState(host.page?.offer)
   const list = useRef({ query: '', rows: ROWS, top: 0 })
-  const looks = useRef(0)
+  const looks = useRef({ begun: 0, shown: 0 })
 
   const refresh = async () => {
-    const mine = (looks.current += 1)
+    const mine = (looks.current.begun += 1)
     const next = await look(host.vault)
-    if (typeof next === 'string' || !next.status.open) list.current = { query: '', rows: ROWS, top: 0 }
     // a slow answer never takes the place of a newer one
-    if (mine === looks.current) setSeen(next)
+    if (mine < looks.current.shown) return
+    looks.current.shown = mine
+    if (typeof next === 'string' || !next.status.open) list.current = { query: '', rows: ROWS, top: 0 }
+    setSeen(next)
   }
   const go = (to: string, replace = false) => {
     if (host.openTab && !IN_POPUP.includes(to.split('/')[0]!)) host.openTab(`#${to}`)

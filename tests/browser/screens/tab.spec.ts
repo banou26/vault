@@ -213,6 +213,56 @@ test('a lock in the middle of a look at the vault is no damage', async ({ page }
   await expect(search(page)).toBeVisible()
 })
 
+test('a slow look at the vault never hides a newer one', async ({ page }) => {
+  await stand(page, '/?tab')
+  await page.evaluate(async () => {
+    const { list, set } = standIn.vault
+    const answer = Promise.withResolvers<void>()
+    standIn.vault.list = async () => {
+      standIn.vault.list = list
+      const before = await list()
+      await answer.promise
+      return before
+    }
+    standIn.tell()
+    await new Promise((done) => setTimeout(done, 100))
+    await set('shop', { name: 'Another shop' })
+    standIn.tell()
+    addEventListener('answer', () => answer.resolve(), { once: true })
+  })
+  await expect(names(page).first()).toHaveText('Another shop')
+  await page.evaluate(async () => {
+    dispatchEvent(new Event('answer'))
+    await new Promise((done) => setTimeout(done, 100))
+  })
+  await expect(names(page).first()).toHaveText('Another shop')
+})
+
+test('a new login shows at once after it was saved', async ({ page }) => {
+  await stand(page, '/?tab')
+  await press(page, 'New login')
+  await page.keyboard.type('Bakery')
+  await page.evaluate(() => {
+    // whoever saves looks at the vault, and so does every window once the disk was written. The second look takes longer
+    const { list } = standIn.vault
+    standIn.vault.list = async () => {
+      standIn.vault.list = () => new Promise((done) => setTimeout(() => done(list()), 300))
+      standIn.tell()
+      return list()
+    }
+    const titles = new Set<string>()
+    const look = () => {
+      titles.add(document.querySelector('h1')!.textContent!)
+      document.body.dataset.titles = [...titles].join()
+      requestAnimationFrame(look)
+    }
+    look()
+  })
+  await press(page, 'Save')
+  await expect(title(page)).toHaveText('Bakery')
+  await expect(page.locator('body'), 'not the list in between').toHaveAttribute('data-titles', 'New login,Bakery')
+})
+
 test('a late answer of FKN leaves alone what somebody types meanwhile', async ({ page }) => {
   await share(page)
   await page.evaluate(() => {
