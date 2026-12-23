@@ -9,7 +9,8 @@ inBoth((rig, name) => {
   test('what is left to do in this browser, until it is done', async () => {
     const { own, inside, originOf, pin } = rig()
     const [turnOff, box] = [name === 'chrome' ? `Turn off Chrome's password saving` : `Turn off Firefox's password saving`, 'Press Keep Tabs Hidden']
-    await expect.poll(own.text).toContain('Create a vault')
+    await expect.poll(own.text).toContain('Agree')
+    await own.press('Agree')
     await own.press('Create a vault')
     await own.type('Main password', PASSWORD)
     await own.type('Again', PASSWORD)
@@ -38,7 +39,8 @@ inBoth((rig, name) => {
     // the driver switches it off
     await inWindow!(`Services.prefs.setBoolPref('signon.rememberSignons', true)`)
     const asks = () => inWindow!(`PopupNotifications.getNotification('password', gBrowser.selectedBrowser)?.dismissed === false`)
-    await expect.poll(own.text).toContain('Create a vault')
+    await expect.poll(own.text).toContain('Agree')
+    await own.press('Agree')
     await own.press('Create a vault')
     await own.type('Main password', PASSWORD)
     await own.type('Again', PASSWORD)

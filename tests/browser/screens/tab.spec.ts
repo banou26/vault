@@ -40,8 +40,9 @@ const putOther = (page: Page, ...names: string[]) =>
   }, { password: OTHER, names })
 
 test('setup goes step by step', async ({ page }) => {
-  await page.goto('/?tab')
-  await press(page, 'Create a vault')
+  await page.goto('/?tab#create')
+  await expect(field(page, 'Main password'), 'not before the yes').toHaveCount(0)
+  await press(page, 'Agree')
   await fill(page, 'Main password', PASSWORD)
   await fill(page, 'Again', PASSWORD)
   await press(page, 'Create')
@@ -380,6 +381,7 @@ test('a late answer of FKN leaves alone what somebody types meanwhile', async ({
 
 test('a new device opens the vault of the account', async ({ page }) => {
   await page.goto('/?tab')
+  await press(page, 'Agree')
   await press(page, 'Open my vault')
   await page.evaluate(() => void (standIn.whyThen = 'signed out'))
   await press(page, 'Sign in to FKN')

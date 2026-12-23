@@ -290,6 +290,8 @@ walk('popup', 'all of it', async (page, look) => {
 })
 
 walk('website', "the extension's tab", async (page, look) => {
+  await page.goto(`${SCREENS}/?tab`)
+  await look('49-tab-agree')
   await stand(page, `${SCREENS}/?tab`)
   await page.goto(`${SCREENS}/?tab#ready`)
   await expect(page.getByText('Pin Vault')).toBeVisible()

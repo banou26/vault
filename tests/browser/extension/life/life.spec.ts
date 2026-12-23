@@ -7,7 +7,8 @@ const form = '<form action="/in" method="post"><input name="email"><input type="
 inBoth((rig) => {
   test('a whole life', async () => {
     const { own, popup, visit, sleep, ask, originOf } = rig()
-    await expect.poll(own.text).toContain('Create a vault')
+    await expect.poll(own.text).toContain('Agree')
+    await own.press('Agree')
     await own.press('Create a vault')
     await own.type('Main password', PASSWORD)
     await own.type('Again', PASSWORD)

@@ -12,7 +12,7 @@ import { Offer } from './offer'
 import { Front } from './parts'
 import { move, usePlace } from './place'
 import { Deleted, Import, MainPassword, Ready, Settings } from './settings'
-import { Create, Damaged, Open, Start, Unlock } from './start'
+import { Agree, Create, Damaged, Open, Start, Unlock } from './start'
 import { Other, Sync } from './sync'
 
 /** All that the popup shows itself. */
@@ -32,6 +32,7 @@ export const App = ({ host }: { host: Host }) => {
   const place = usePlace()
   const [seen, setSeen] = useState<Seen>()
   const [isStuck, setStuck] = useState(false)
+  const [agreed, setAgreed] = useState(!host.steps)
   const [draft, setDraft] = useState<Draft>([])
   const [offer, setOffer] = useState(host.page?.offer)
   const list = useRef({ query: '', rows: ROWS, top: 0 })
@@ -84,7 +85,7 @@ export const App = ({ host }: { host: Host }) => {
   const screen =
     why === 'newer' ? <Front><p>{FILE_WORDS.newer}</p></Front>
     : why === 'damaged' ? <Damaged />
-    : !status.vault ? (name === 'create' ? <Create /> : name === 'open' ? <Open /> : <Start />)
+    : !status.vault ? (!agreed ? <Agree agree={() => setAgreed(true)} /> : name === 'create' ? <Create /> : name === 'open' ? <Open /> : <Start />)
     : !status.open ? <Unlock />
     : offer ? <Offer done={() => setOffer(undefined)} />
     : name === 'login' && item && !item.deleted ? <Login key={id} item={item} />
