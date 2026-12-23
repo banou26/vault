@@ -1,6 +1,6 @@
 import { expect, type Page } from '@playwright/test'
 
-import { add, begin, field, names, press, standInPasskey, test, type Touch, unlock } from '../hands'
+import { add, addKey, begin, field, names, press, standInPasskey, test, type Touch, unlock } from '../hands'
 
 const SHOP = { Name: 'Shop', Username: 'ada', Password: 't7kQ2xRm9VbL!', Website: 'shop.example' }
 const passkey = (page: Page) => page.getByRole('switch', { name: 'Unlock with a passkey' })
@@ -17,12 +17,8 @@ const beginAtSettings = async (page: Page) => {
 
 test('a passkey opens the vault each time, with the main password beside it, until it is switched off', async ({ page, browserName }) => {
   // one of Chromium's own, and the stand-in where a browser has none for tests
-  if (browserName === 'chromium') {
-    const devtools = await page.context().newCDPSession(page)
-    await devtools.send('WebAuthn.enable')
-    const options = { protocol: 'ctap2', ctap2Version: 'ctap2_1', transport: 'usb', hasResidentKey: true, hasUserVerification: true, isUserVerified: true, hasHmacSecret: true } as const
-    await devtools.send('WebAuthn.addVirtualAuthenticator', { options })
-  } else await page.addInitScript(standInPasskey, 'fine' as const)
+  if (browserName === 'chromium') await addKey(page)
+  else await page.addInitScript(standInPasskey, 'fine' as const)
   await beginAtSettings(page)
   await passkey(page).click()
   await expect(passkey(page)).toBeChecked()

@@ -110,6 +110,14 @@ export const fillMemory = (page: Page) =>
     } } as unknown as typeof Uint32Array
   })
 
+/** Chromium has a security key of its own for tests, which works in a single tab and is always touched. */
+export const addKey = async (page: Page) => {
+  const devtools = await page.context().newCDPSession(page)
+  await devtools.send('WebAuthn.enable')
+  const options = { protocol: 'ctap2', ctap2Version: 'ctap2_1', transport: 'usb', hasResidentKey: true, hasUserVerification: true, isUserVerified: true, hasHmacSecret: true } as const
+  await devtools.send('WebAuthn.addVirtualAuthenticator', { options })
+}
+
 /** What comes of a touch: a passkey can have no answers or only be made, and somebody can say no, or wait until a `touch` event. */
 export type Touch = 'fine' | 'without answers' | 'only made' | 'cancelled' | 'late'
 declare global {

@@ -1,5 +1,7 @@
 import { test } from '@playwright/test'
 
+import { addKey } from '../../hands'
+import { openChromium } from '../chromium'
 import { expect, inBoth, PASSWORD, type Rig } from './rig'
 
 const form = '<form action="/in" method="post"><input name="email"><input type="password"><button>Sign in</button></form>'
@@ -82,4 +84,29 @@ inBoth((rig, name) => {
     await new Promise((done) => setTimeout(done, 1000))
     expect((await tab())?.url).toMatch(/#settings$/)
   })
+})
+
+// Chromium's own key works in a single tab, so above there is a stand-in, which takes the name of any website and needs no press
+test('Chromium lets the extension use the name of our website, and answers its tab without a press', async () => {
+  const { page, close } = await openChromium({ build: 'build/life-chrome' })
+  try {
+    const [own, other] = [await page('tab.html'), await page('tab.html')]
+    const ask = (call: string, ...given: unknown[]) => other.evaluate((message) => chrome.runtime.sendMessage(message), { call, given })
+    await addKey(own)
+    await ask('create', PASSWORD)
+    await own.bringToFront()
+    await own.getByRole('button', { name: 'Settings' }).click()
+    const passkey = own.getByRole('switch', { name: 'Unlock with a passkey' })
+    await passkey.click()
+    await expect(passkey).toBeChecked()
+
+    await ask('lock')
+    const from = await other.evaluate(() => chrome.tabs.getCurrent().then((tab) => tab!.id))
+    // it can close before it has loaded to the end
+    await own.goto(new URL(`tab.html?${from}#passkey`, own.url()).href).catch(() => {})
+    await expect.poll(() => own.isClosed()).toBe(true)
+    expect((await ask('status')).value.open).toBe(true)
+  } finally {
+    await close()
+  }
 })
