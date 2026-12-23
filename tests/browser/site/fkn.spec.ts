@@ -57,8 +57,8 @@ test('a first sync without a network is not the last one', async ({ page }) => {
     return gone ? route.abort() : route.fallback()
   })
   const first = look(page)
-  // the library loads its frame four times by itself, and after that only for somebody who asks
-  await expect.poll(async () => (await page.clock.fastForward(90_000), asked)).toBe(4)
+  // the library loads its frame four times by itself, and after that only for somebody who asks. Often, or a slow start leaves too few turns of the clock
+  await expect.poll(async () => (await page.clock.fastForward(90_000), asked), { intervals: [100] }).toBe(4)
   await page.clock.fastForward(90_000)
   expect(await first).toBe('silent')
   gone = false
