@@ -97,7 +97,7 @@ inBoth((rig) => {
   test('a password that is shown while it is typed', async () => {
     const page = rig()
     const eye = `<input type="checkbox" onclick="previousElementSibling.type = 'text'">`
-    await page.open(`<form action="/in"><input name="email"><input name="clave" type="password">${eye}<button>Sign in</button></form>`)
+    await page.open(`<form action="/in"><input name="email"><input name="clave" type="password" autocomplete="new-password">${eye}<button>Sign in</button></form>`)
     await type(page, { '[name=email]': 'ada', '[name=clave]': 'sec' })
     await page.press('[type=checkbox]')
     await type(page, { '[name=clave]': 'ret' })

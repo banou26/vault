@@ -44,7 +44,7 @@ const type = (field: HTMLInputElement, value: string) => {
 const look = () => ({ origin: self.origin, kinds: [...new Set(signIns().flatMap((found) => [...found.values()]))] })
 
 const fill = (address: string, values: Values): Kind[] => {
-  // 'null' is what a frame that belongs to nobody says, and also what an address says that is none of the web
+  // 'null' stands for a frame that belongs to no site, and for every address that is none of the web, such as one of an app
   if (self.origin === 'null' || self.origin !== new URL(address).origin) return []
   const all = signIns()
   const wanted =

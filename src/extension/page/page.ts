@@ -49,7 +49,7 @@ addEventListener('input', (event) => {
 addEventListener('click', (event) => {
   if (!isField(event.composedPath()[0])) send()
 }, true)
-addEventListener('keydown', (event) => {
+window.addEventListener('keydown', (event) => {
   if (event.key === 'Enter') send()
 }, true)
 addEventListener('submit', send, true)

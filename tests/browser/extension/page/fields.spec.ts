@@ -9,7 +9,7 @@ const inRoot = (html: string) => `<div><template shadowrootmode="open">${html}</
 const boxes = '<input maxlength="1" inputmode="numeric" gets="code">'.repeat(6)
 const others = ['search', 'firstName', 'last_name', 'given-name', 'family-name', 'surname', 'cc-number', 'cvv', 'cvc', 'securityCode', 'ssn', 'secretAnswer']
 
-type Page = string | { html: string, path: string }
+type Page = string | { html: string, path?: string, host?: string }
 /** A page for each of these names. */
 const each = (names: string, title: string, page: (name: string) => Page) => Object.fromEntries(names.split(' ').map((name) => [`${title} ${name}`, page(name)]))
 
@@ -18,16 +18,17 @@ const pages: Record<string, Page> = {
   'an ordinary form': '<form><input name="email" gets="username"><input type="password" gets="password"><button>Sign in</button></form>',
   'by autocomplete alone': '<input name="a"><input name="b" autocomplete="username webauthn" gets="username"><input name="c"><input name="d" type="password" autocomplete="current-password" gets="password">',
   'by labels alone': '<label>E-mail <input gets="username"></label><label>First name <input></label><label>Password <input type="password" gets="password"></label>',
-  'by place alone': '<form><input name="branch"><input name="accessno" gets="username"><input type="password" gets="password"><input name="note"></form>',
+  'by place alone': '<form><input name="branch"><input name="acc-no" gets="username"><input type="password" name="passnr" gets="password"><input name="note"></form>',
   'by labels that nobody sees': '<input aria-label="User" gets="username"><input aria-label="Password" type="password" gets="password">',
   'without a form, below other fields': '<input name="q"><input placeholder="Search"><input type="email"><div><input type="email" gets="username"><input type="password" gets="password"></div>',
-  ...each('userId accountNo login_key phone identifiant', 'without a form, called', (name) => `<input name="q"><input name="${name}" gets="username"><input type="password" gets="password">`),
-  'without a form, for a phone': '<input name="q"><input type="tel" gets="username"><input type="password" gets="password">',
+  ...each('userId accountNo login_key phone identifiant', 'without a form, called', (name) => `<input name="q"><input id="${name}" gets="username"><input type="password" gets="password">`),
+  'without a form, for a phone': '<input name="q"><input type="tel" gets="username"><input name="hotel"><input name="telegram"><input type="password" gets="password">',
   'beside fields that are none of our business': `<form><input name="accessno" gets="username">${others.map((name) => `<input name="${name}">`).join('')}<input type="password" gets="password"></form>`,
   'a password that is shown': '<form><input name="user" gets="username"><input type="text" name="password" gets="password"></form>',
   'a password that is shown, by autocomplete': '<form><input name="user" gets="username"><label for=":r1:">Password</label><input id=":r1:" autocomplete="current-password" gets="password"></form>',
   'a username whose label is wrong': '<form><label for="who">Login</label><input id="who" gets="username"><label for="who">Password</label><input type="password" gets="password"></form>',
   'a password that passes for a code': '<form><input name="user" gets="username"><input type="password" autocomplete="one-time-code" placeholder="Password" gets="password"></form>',
+  'a password with a made-up id': '<form><input name="email" gets="username"><input type="password" id="kz4rb2fa" gets="password"></form>',
   'a sign-in that calls its password new': '<form><input name="login" gets="username"><input type="password" autocomplete="new-password" gets="password"></form>',
 
   'the first of two pages, by autocomplete': '<input name="q"><input name="i0116" type="email" autocomplete="username" gets="username"><button>Next</button>',
@@ -35,12 +36,15 @@ const pages: Record<string, Page> = {
   'the first of two pages, by its label': '<label>Identifiant <input gets="username"></label><button>Suivant</button>',
   'the first of two pages, with a word about a code': { html: '<label>We send you a verification code <input type="email" gets="username"></label><button>Next</button>', path: '/login' },
   ...each('/login /Logon.aspx /users/sign_in /accounts/start /sso /forgot-password', 'the first of two pages, at', (path) => ({ html: '<input type="email" gets="username"><button>Next</button>', path })),
+  ...each('id class name action', 'the first of two pages, by its', (name) => `<form ${name}="login"><input type="email" gets="username"><button>Next</button></form>`),
+  'the first of two pages, by its host': { html: '<input type="email" gets="username"><button>Next</button>', host: 'login.shop.example' },
   'the first of two pages, by an address after a #': '<script>location.hash = "/login"</script><input type="email" gets="username"><button>Next</button>',
   'the second of two pages': '<input name="q"><b>ada@mail.example</b><input type="password" gets="password"><button>Next</button>',
 
-  'a sign-up': '<form><input name="firstName"><input name="last_name"><input name="initial" maxlength="1"><input name="userName" gets="username"><input name="email"><input type="password" name="password" gets="newPassword"><input type="password" name="confirm" gets="newPassword"></form>',
+  'a sign-up': '<form><input name="firstName"><input name="last_name"><input name="initial" maxlength="1"><input name="userName" gets="username"><input name="email"><input type="password" name="password" gets="newPassword"><input type="password" placeholder="Must hold 8 letters" gets="newPassword"></form>',
   'a sign-up with a phone number': '<form><input name="email" gets="username"><input type="tel" name="phone"><input type="password" gets="password"></form>',
   'a sign-up with further secrets': '<form><input name="email" gets="username"><input type="password" gets="newPassword"><input type="password" gets="newPassword"><input type="password" name="secAnswer"><input type="password" name="securityNumber"></form>',
+  'a forgotten password, with a code': '<form><input name="email" gets="username"><input aria-label="Verification code from the e-mail" gets="code"><input type="password" gets="password"></form>',
   'a change of password, by autocomplete': '<form><input type="password" autocomplete="current-password" gets="password"><input type="password" autocomplete="new-password" gets="newPassword"></form>',
   'a change of password, by name': '<form><input type="password" name="oldpass" gets="password"><input type="password" name="pass" gets="newPassword"></form>',
   'a change of password, by place': '<form><input type="password" gets="password"><input type="password" gets="newPassword"><input type="password" gets="newPassword"></form>',
@@ -73,14 +77,15 @@ const pages: Record<string, Page> = {
     <div style="opacity: 0"><input name="user"><input type="password"></div>
     <div style="height: 0; overflow: hidden"><input name="user"><input type="password"></div>
     <div style="clip-path: inset(50%)"><input name="user"><input type="password"></div>
-    <input name="user" style="position: absolute; left: -9999px"><input type="password" style="position: absolute; left: -9999px">
+    <input type="password" style="position: absolute; left: -9999px"><input type="password" style="position: absolute; top: -9999px">
     <input name="user" style="width: 1px; height: 1px; padding: 0; border: 0"><input type="password" style="width: 1px; height: 1px; padding: 0; border: 0">
     <input name="user" gets="username"><input type="password" gets="password">
   </form>`,
 
   'a search field': { html: '<form action="/login"><input name="user" placeholder="Search"></form><input type="search" name="user">', path: '/login' },
+  'something else that is asked for alone': { html: '<form><input name="q"></form><form><input name="postcode"></form>', path: '/login' },
   'a newsletter': { html: '<form><input type="email" name="email"><input type="submit" value="Subscribe"></form><form action="/newsletter"><input type="email"><button>Sign in for news</button></form>', path: '/login' },
-  'an address on a page about something else': { html: '<form><input type="email"><button>Send me more</button></form>', path: '/design/index/blog/index/authors' },
+  'an address on a page about something else': { html: '<form><input type="email"><button>Send me more</button></form>', path: '/designing/accessories/blog/index/authors' },
   'a message to somebody': { html: '<form><input name="name"><input name="email"><textarea></textarea></form>', path: '/login' },
   'an address for a delivery': '<form><input name="email" autocomplete="email"><input name="street" autocomplete="new-password"></form><form><input type="tel"></form>',
   'a payment': '<form><input name="cardnumber" autocomplete="cc-number"><input type="password" name="cvv" maxlength="3"></form><form><input name="owner"><input type="password" autocomplete="cc-csc"></form>',
@@ -89,12 +94,12 @@ const pages: Record<string, Page> = {
 inBoth((rig) => {
   for (const [name, page] of Object.entries(pages)) {
     test(name, async () => {
-      const { html, path } = typeof page === 'string' ? { html: page, path: '/' } : page
-      await rig().open(html, { path })
-      const wanted = await rig().evaluate('[...new Set(all("[gets]").map((field) => field.getAttribute("gets")))]')
+      const { html, ...where } = typeof page === 'string' ? { html: page } : page
+      await rig().open(html, where)
+      const wanted = await rig().evaluate('[...new Set(all("[gets]").map((field) => field.getAttribute("gets")))].sort()')
       const [seen] = await rig().look()
-      expect(seen?.kinds ?? []).toEqual(wanted)
-      if (seen) expect(await rig().fill(seen, rig().address(''), values)).toEqual(wanted)
+      expect((seen?.kinds ?? []).toSorted()).toEqual(wanted)
+      if (seen) expect((await rig().fill(seen, rig().address('', where), values)).toSorted()).toEqual(wanted)
       const fields: Field[] = await rig().evaluate('all("input").map((field) => [field.getAttribute("gets"), field.value, field.defaultValue])')
       const codes = fields.filter(([gets]) => gets === 'code')
       const right = fields.map((field) => {

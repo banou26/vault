@@ -157,10 +157,10 @@ inBoth((rig) => {
 
   test('shows the password in no field for something else', async () => {
     const page = rig()
-    for (const name of ['PasswordRecovery1$UserName', 'forgot-password-email', 'passwordHint', 'forgot_password_code']) {
-      await page.open(`<form><input name="${name}"><input type="password"><input type="password"></form>`)
+    for (const field of ['name="PasswordRecovery1$UserName"', 'name="forgot-password-email"', 'name="passwordHint"', 'name="forgot_password_code"', 'type="tel" name="forgotPassword"']) {
+      await page.open(`<form><input ${field}><input type="password"><input type="password"></form>`)
       await fill(page)
-      expect((await inputs(page))[0], name).not.toBe(login.password)
+      expect((await inputs(page))[0], field).not.toBe(login.password)
     }
   })
 
