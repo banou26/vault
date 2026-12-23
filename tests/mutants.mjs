@@ -149,7 +149,7 @@ const passes = () => {
 }
 
 try {
-  for (const name of ['src', 'tests', 'docs', 'package.json', 'tsconfig.json', 'vite.config.ts']) cpSync(join(here, name), join(copy, name), { recursive: true })
+  for (const name of ['src', 'tests', 'docs', 'store', 'package.json', 'tsconfig.json', 'vite.config.ts']) cpSync(join(here, name), join(copy, name), { recursive: true })
   symlinkSync(join(here, 'node_modules'), join(copy, 'node_modules'))
   if (!passes()) throw new Error(`the tests fail as they are:\n${said}`)
   for (const [name, file, ...changes] of mutants) {
