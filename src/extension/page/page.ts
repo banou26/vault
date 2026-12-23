@@ -31,8 +31,10 @@ const send = () => {
   const said = found.filter(([field, kind]) => kind === 'username' || (kind !== 'code' && typed.has(field)))
   // a page that nobody has touched can type too, and press its own button
   if (navigator.userActivation.hasBeenActive && said.some(([field]) => fresh.has(field))) {
+    const username = said.filter(([, kind]) => kind === 'username').map(([field]) => field.value).join(' ')
     // from the last to the first, so that the first new password stays: after it come its repetition or a PIN
-    void chrome.runtime.sendMessage({ typed: Object.fromEntries(said.toReversed().map(([field, kind]) => [kind, field.value])) })
+    const all = said.toReversed().map(([field, kind]) => [kind, kind === 'username' ? username : field.value])
+    void chrome.runtime.sendMessage({ typed: Object.fromEntries(all) })
   }
   fresh.clear()
 }

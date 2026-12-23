@@ -147,6 +147,15 @@ inBoth((rig) => {
     expect(await inputs(page)).toEqual(['new', 'new'])
   })
 
+  test('a number goes part by part into its fields, and without parts into the last one', async () => {
+    const page = rig()
+    for (const [username, ...parts] of [['123 4567890', '123', '4567890'], ['4567890', '', '4567890']]) {
+      await page.open('<form><input type="tel" maxlength="3"><input inputmode="numeric" maxlength="7"><input type="password"></form>')
+      expect(await fill(page, { ...login, username })).toEqual(['username', 'password'])
+      expect(await inputs(page)).toEqual([...parts, login.password])
+    }
+  })
+
   test('fills a field that the edge of the window cuts, wherever', async () => {
     const page = rig()
     // next to nothing of its 38 and 260 px, exactly half, and a bit more: then its middle lies under the scrollbar, where the system draws one

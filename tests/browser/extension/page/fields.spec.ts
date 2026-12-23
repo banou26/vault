@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 
 import { inBoth } from './rig'
 
-const values = { username: 'ada@mail.example', password: 'the old one', newPassword: 'the new one', code: '492118' }
+const values = { username: 'ada at home', password: 'the old one', newPassword: 'the new one', code: '492118' }
 type Field = [gets: keyof typeof values | null, value: string, before: string]
 
 const inRoot = (html: string) => `<div><template shadowrootmode="open">${html}</template></div>`
@@ -18,7 +18,7 @@ const pages: Record<string, Page> = {
   'an ordinary form': '<form><input name="email" gets="username"><input type="password" gets="password"><button>Sign in</button></form>',
   'by autocomplete alone': '<input name="a"><input name="b" autocomplete="username webauthn" gets="username"><input name="c"><input name="d" type="password" autocomplete="current-password" gets="password">',
   'by labels alone': '<label>E-mail <input gets="username"></label><label>First name <input></label><label>Password <input type="password" gets="password"></label>',
-  'by place alone': '<form><input name="branch"><input name="acc-no" gets="username"><input type="password" name="passnr" gets="password"><input name="note"></form>',
+  'by place alone': '<form><input name="branch" maxlength="3"><input name="acc-no" maxlength="7" gets="username"><input type="password" name="passnr" gets="password"><input name="note"></form>',
   'by labels that nobody sees': '<input aria-label="User" gets="username"><input aria-label="Password" type="password" gets="password">',
   'without a form, below other fields': '<input name="q"><input placeholder="Search"><input type="email"><div><input type="email" gets="username"><input type="password" gets="password"></div>',
   ...each('userId accountNo login_key phone identifiant', 'without a form, called', (name) => `<input name="q"><input id="${name}" gets="username"><input type="password" gets="password">`),
@@ -43,6 +43,9 @@ const pages: Record<string, Page> = {
 
   'a sign-up': '<form><input name="firstName"><input name="last_name"><input name="initial" maxlength="1"><input name="userName" gets="username"><input name="email"><input type="password" name="password" gets="newPassword"><input type="password" placeholder="Must hold 8 letters" gets="newPassword"></form>',
   'a sign-up with a phone number': '<form><input name="email" gets="username"><input type="tel" name="phone"><input type="password" gets="password"></form>',
+  'a sign-up with a birthday': '<form><input name="email" gets="username"><input type="tel" maxlength="2"><input type="tel" maxlength="4"><input type="password" gets="password"></form>',
+  'a sign-up by phone number, with a postcode': '<form><input type="tel" maxlength="5"><input type="tel" maxlength="11" gets="username"><input type="password" gets="password"></form>',
+  'a number apart from another one': '<form><input type="tel" maxlength="3"><input type="tel"><input type="tel" maxlength="7" gets="username"><input type="password" gets="password"></form>',
   'a sign-up with further secrets': '<form><input name="email" gets="username"><input type="password" gets="newPassword"><input type="password" gets="newPassword"><input type="password" name="secAnswer"><input type="password" name="securityNumber"></form>',
   'a forgotten password, with a code': '<form><input name="email" gets="username"><input aria-label="Verification code from the e-mail" gets="code"><input type="password" gets="password"></form>',
   'a change of password, by autocomplete': '<form><input type="password" autocomplete="current-password" gets="password"><input type="password" autocomplete="new-password" gets="newPassword"></form>',

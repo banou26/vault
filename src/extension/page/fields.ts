@@ -47,6 +47,9 @@ const says = (what: RegExp) => (field: HTMLInputElement) => what.test(`${field.t
 
 export const isCode = (field: HTMLInputElement) => field.type !== 'email' && says(CODE)(field)
 
+/** A part of a number: short, and for digits. */
+const isPart = ({ type, inputMode, maxLength }: HTMLInputElement) => /tel|num/.test(`${type} ${inputMode}`) && maxLength > 0 && maxLength <= 10
+
 /** What each password said while it was hidden: a page that shows one changes the type of its field, and can use that field for something else later. */
 const hidden = new WeakMap<HTMLInputElement, string>()
 const isPassword = (field: HTMLInputElement) => {
@@ -64,7 +67,10 @@ const isToSignIn = (field: HTMLInputElement) => {
   return !NEWS.test(about) && SIGN_IN.test([about, location.host, location.pathname, location.hash].join(' '))
 }
 
-/** What the fields of one form are for. The caller leaves out those that do not count, such as decoys. */
+/**
+ * What the fields of one form are for. The caller leaves out those that do not count, such as decoys.
+ * A number such as that of an account can have a field for each of its parts. Then each of them is a username, and a space joins them.
+ */
 export const kinds = (all: HTMLInputElement[]) => {
   const fields = all.filter((field) => isCode(field) || !says(OTHER)(field))
   const isAlone = fields.length === 1 && isToSignIn(fields[0]!)
@@ -84,9 +90,11 @@ export const kinds = (all: HTMLInputElement[]) => {
     before.findLast(says(USERNAME)) ??
     before.findLast((field) => closest(field, 'form')) ??
     texts.find((field) => isAlone && says(USERNAME)(field))
+  // all that stand right before the password
+  const parts = before.slice(before.findLastIndex((field) => !isPart(field)) + 1)
 
   const found = new Map<HTMLInputElement, Kind>()
-  if (username) found.set(username, 'username')
+  if (username) for (const field of parts.includes(username) ? parts : [username]) found.set(field, 'username')
   for (const field of passwords) found.set(field, field === old ? 'password' : 'newPassword')
   for (const field of codes) found.set(field, 'code')
   return found

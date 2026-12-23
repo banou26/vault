@@ -152,6 +152,14 @@ inBoth((rig) => {
     expect((await said(page, 3)).at(-1)).toEqual({ password: 'old', newPassword: 'new' })
   })
 
+  test('a number in several fields', async () => {
+    const page = rig()
+    await page.open('<form action="/in"><input type="tel" maxlength="3" id="a"><input type="tel" maxlength="7" id="b"><input type="password"><button>Sign in</button></form>')
+    await type(page, { '#a': '123', '#b': '4567890', '[type=password]': 'secret' })
+    await pressButton(page)
+    expect(await said(page)).toEqual([{ username: '123 4567890', password: 'secret' }])
+  })
+
   test('a username that the page has kept', async () => {
     const page = rig()
     await page.open(form.replace('<input', '<input value="ada"'))

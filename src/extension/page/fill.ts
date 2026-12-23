@@ -54,21 +54,26 @@ const fill = (address: string, { username, password, before = password, code }: 
     all.find((found) => [...found.values()].some((kind) => (kind === 'password' && password) || (kind === 'code' && code))) ??
     all[0]
   if (!wanted) return []
-  const has = (kind: Kind) => [...wanted.values()].includes(kind)
+  const fieldsOf = Map.groupBy(wanted.keys(), (field) => wanted.get(field)!)
   const given: Record<Kind, string | undefined> = {
     username,
     // only a page that asks for both gets the one from before an edit, and nothing new when they are the same
-    password: has('newPassword') ? before : password,
-    newPassword: has('password') && before === password ? undefined : password,
+    password: fieldsOf.has('newPassword') ? before : password,
+    newPassword: fieldsOf.has('password') && before === password ? undefined : password,
     code,
   }
-  const codes = [...wanted.keys()].filter((field) => wanted.get(field) === 'code')
   const filled = new Set<Kind>()
-  for (const [field, kind] of wanted) {
-    const value = given[kind]
-    // a code can have a box for each digit
-    const digit = value?.length === codes.length ? value[codes.indexOf(field)] : undefined
-    if (value && type(field, digit ?? value)) filled.add(kind)
+  for (const [kind, fields] of fieldsOf) {
+    const value = given[kind] ?? ''
+    fields.forEach((field, at) => {
+      const part =
+        // a number that has no parts goes into the last field
+        kind === 'username' && fields.length > 1 ? value.split(' ').at(at - fields.length) :
+        // a code can have a box for each digit
+        kind === 'code' && fields.length === value.length ? value[at] :
+        value
+      if (part && type(field, part)) filled.add(kind)
+    })
   }
   return [...filled]
 }
