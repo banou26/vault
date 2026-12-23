@@ -121,6 +121,16 @@ test('it locks with the last window, though the browser goes on without one', as
   expect([await isOpen(), storage.session.kept]).toEqual([false, {}])
 })
 
+test('a tab that is older than the extension gets its script, and our own website never does', async () => {
+  const got: unknown[] = []
+  Object.assign(chrome.tabs, { query: async () => ['https://shop.example/', 'https://vault.fkn.app/', 'http://bank.example/'].map((url, id) => ({ id, url })) })
+  Object.assign(chrome, { scripting: { executeScript: async (given: unknown) => void got.push(given) } })
+  await browser.heard.installed!({ reason: 'chrome_update' })
+  expect(got, 'each has it already').toEqual([])
+  await browser.heard.installed!({ reason: 'update' })
+  expect(got).toEqual([0, 2].map((tabId) => ({ target: { tabId, allFrames: true }, files: ['page.js'] })))
+})
+
 const SIGN_IN = { username: 'ada', password: 'secret' }
 
 test('what is typed waits for five minutes, and only with an address to save it for', async () => {

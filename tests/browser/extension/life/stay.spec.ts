@@ -83,5 +83,8 @@ inBoth((rig, name) => {
     await expect.poll(popup.text).toContain('ada')
     await popup.send()
     await expect.poll(page.values).toEqual(['ada', 'secret'])
+    await page.fill({ '[type=password]': 'er' })
+    await page.press('button')
+    await expect.poll(popup.text).toContain('Update the password?')
   })
 })
