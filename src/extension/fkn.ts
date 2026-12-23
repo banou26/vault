@@ -29,9 +29,8 @@ const openUnseen = async () => {
   return {
     /** One call at a time: whatever comes back next is its answer. */
     ask: (asked: Asked) =>
-      new Promise<Answer>((resolve, reject) => {
+      new Promise<Answer>((resolve) => {
         port.onMessage.addListener(resolve)
-        port.onDisconnect.addListener(reject)
         port.postMessage(asked)
       }),
     close: async () => port.disconnect(),
@@ -51,8 +50,7 @@ const load = async (tabId: number) => {
     else if (began) resolve(status)
   }
   browser.tabs.onUpdated.addListener(seen, { tabId, properties: ['status'] })
-  setTimeout(resolve, 30_000)
-  await browser.tabs.update(tabId, { url: address, loadReplace: true })
+  await browser.tabs.reload(tabId)
   await promise.finally(() => browser.tabs.onUpdated.removeListener(seen))
 }
 
@@ -66,10 +64,12 @@ const openHidden = async () => {
   const tab = kept ?? (await browser.tabs.create({ url: address, windowId: last?.windowId, active: false, discarded: true }))
   const tabId = tab.id!
   if (!tab.hidden) await browser.tabs.hide(tabId)
-  await load(tabId)
+  const loaded = load(tabId)
   return {
-    ask: async (asked: Asked) =>
-      (await browser.scripting.executeScript({ target: { tabId }, world: 'MAIN', func: (asked: Asked) => carry(asked), args: [asked] }))[0]!.result!,
+    ask: async (asked: Asked) => {
+      await loaded
+      return (await browser.scripting.executeScript({ target: { tabId }, world: 'MAIN', func: (asked: Asked) => carry(asked), args: [asked] }))[0]!.result!
+    },
     // a tab whose address we may not read, for want of a permission that the person took back, would not be found again
     close: async () => ((await browser.tabs.get(tabId)).url ? browser.tabs.discard(tabId) : browser.tabs.remove(tabId)),
   }
@@ -84,7 +84,9 @@ const run: Reach = async (work) => {
   const { ask, close } = await open().catch(silent)
   const call = <Name extends keyof Calls>(name: Name) =>
     (async (...asked: unknown[]) => {
-      const answer = await ask([name, ...asked]).catch(silent)
+      // the page has the same limit, but it can go away in the middle, and then nothing in it answers
+      const late = new Promise<never>((_, reject) => setTimeout(reject, 30_000))
+      const answer = await Promise.race([ask([name, ...asked]), late]).catch(silent)
       if ('why' in answer) throw new Unreached(answer.why)
       if ('error' in answer) throw new Error(answer.error)
       return answer.value

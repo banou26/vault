@@ -68,10 +68,14 @@ for (const name of ['chrome', 'firefox'] as const) {
     test('signing in opens a tab, which closes by itself and gives back the one before', async () => {
       const inFront = () => device.evaluate('chrome.tabs.getCurrent().then(({ active }) => active)')
       const card = async () => (await device.documents()).find(({ url }) => url.startsWith('https://fkn.app/'))
+      // makes the hidden tab. A new tab during the sign-in, and Firefox forgets which one was before
+      expect(await device.ask('sync')).toEqual(signedOut)
       expect(await inFront()).toBe(true)
       let over = false
       const signIn = device.ask('signIn').finally(() => (over = true))
       await expect.poll(async () => (await card())?.evaluate('document.body.innerText'), { timeout: 15_000 }).toContain('Connect your account')
+      // a sync at the same time has a page of its own
+      expect(await device.ask('sync')).toEqual(signedOut)
       expect([await inFront(), over]).toEqual([false, false])
       // FKN takes no press in the first moment of its card
       await expect(async () => {
@@ -82,19 +86,43 @@ for (const name of ['chrome', 'firefox'] as const) {
       expect([await inFront(), await device.open()]).toEqual([true, []])
     })
 
+    if (name === 'chrome') {
+      test('no other page of the extension that calls the background is taken for this one', async () => {
+        await device.evaluate(`void setInterval(() => chrome.runtime.connect({ name: 'another' }), 5)`)
+        expect(await device.ask('sync')).toEqual(signedOut)
+      })
+    }
+
     if (name === 'firefox') {
       const hidden = (): Promise<{ id: number, discarded: boolean, incognito: boolean }[]> => device.evaluate('browser.tabs.query({ hidden: true })')
+      const goTo = (id?: number) => device.evaluate(`browser.tabs.update(${id}, { active: true }).then(() => {})`)
 
-      test('one hidden tab is kept and unloaded, also when an error stood in it', async () => {
+      test('one hidden tab is kept and unloaded, also after an error in it, and after the person went to it', async () => {
+        const before = await device.evaluate('browser.tabs.getCurrent()')
         network.gone.push('vault.fkn.app')
         expect(await device.ask('sync')).toEqual(silent)
         const [tab] = await hidden()
         expect(tab?.discarded).toBe(true)
         network.gone.pop()
-        for (const _ of [1, 2]) {
+        const works = async () => {
           expect(await device.ask('sync')).toEqual(signedOut)
           expect((await hidden()).map(({ id, discarded }) => [id, discarded])).toEqual([[tab?.id, true]])
         }
+        await works()
+        await goTo(tab?.id)
+        await expect.poll(device.open).toHaveLength(1)
+        await goTo(before.id)
+        await works()
+      })
+
+      test('a hidden tab that goes elsewhere in the middle of a sync ends that one, and not the next', async () => {
+        network.silent.push('fkn.app')
+        const sync = device.ask('sync')
+        await expect.poll(() => network.asked).toContain('fkn.app')
+        await device.evaluate(`browser.tabs.update(${(await hidden())[0]?.id}, { url: 'https://vault.fkn.app/' }).then(() => {})`)
+        expect(await sync).toEqual(silent)
+        network.silent.pop()
+        expect(await device.ask('sync')).toEqual(signedOut)
       })
 
       test('without the permission for the website it leaves no tab behind', async () => {
@@ -106,7 +134,9 @@ for (const name of ['chrome', 'firefox'] as const) {
       })
 
       test('a private window in front, where nobody is ever signed in, is left alone', async () => {
-        await device.evaluate('browser.windows.create({ incognito: true }).then(() => {})')
+        // with a tab in it from a time when no other window was open
+        await device.evaluate(`browser.windows.create({ incognito: true }).then(({ id: windowId }) =>
+          browser.tabs.create({ windowId, url: 'https://vault.fkn.app/carry/#' + location.hostname, active: false, discarded: true })).then(() => {})`)
         expect(await device.ask('sync')).toEqual(signedOut)
         expect((await hidden()).map(({ incognito }) => incognito)).toEqual([false])
         device.ask('signIn').catch(() => {})
