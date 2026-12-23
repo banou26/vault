@@ -2,50 +2,52 @@ import { useEffect, useState } from 'preact/hooks'
 
 import { countOf, type Item, toItem, useHere, whyOf, WORDS } from './here'
 import { lineOf } from './line'
-import { Ask, Field, Form, Screen } from './parts'
+import { Ask, Field, Form, Screen, useWork } from './parts'
 import { back } from './place'
 
 /** Syncs when it shows and each time the person comes back to this window. */
 const useLine = () => {
-  const { host, status, refresh, go } = useHere()
-  const { vault, signIn } = host
+  const { host: { vault, signIn }, status, refresh, go } = useHere()
   const { shared, last } = status
-  const [now, setNow] = useState<'runs' | 'failed'>()
-  const run = async (work: () => Promise<unknown>) => {
-    setNow('runs')
-    const failed = await work().then(() => undefined, () => 'failed' as const)
-    await refresh()
-    setNow(failed)
-  }
+  const { busy, said, say, run } = useWork()
+  /** Nobody pressed for this one, and it can take half a minute. So it holds no button back. */
+  const [syncs, setSyncs] = useState(false)
 
   useEffect(() => {
-    const sync = () => {
-      if (shared && document.visibilityState === 'visible') run(() => vault.sync())
+    const sync = async () => {
+      if (!shared || document.visibilityState !== 'visible') return
+      setSyncs(true)
+      const wrong = await vault.sync().then(() => undefined, () => 'Not saved')
+      await refresh()
+      say(wrong)
+      setSyncs(false)
     }
     sync()
     document.addEventListener('visibilitychange', sync)
     return () => document.removeEventListener('visibilitychange', sync)
   }, [shared])
 
-  const { text, button, does } = lineOf(status, now)
-  const connect = () => run(async () => (await signIn()) && vault.sync())
+  const act = (work: () => Promise<unknown>) => () => run(async () => void (await work().finally(refresh)))
+  const connect = act(async () => (await signIn()) && vault.sync())
   const press = {
-    sync: () => run(() => vault.sync()),
+    sync: act(vault.sync),
     'sign in': connect,
-    replace: () => run(() => vault.replace(last!.version)),
+    replace: act(() => vault.replace(last!.version)),
     first: () => go('sync'),
     other: () => go('other'),
   }
-  return { text, button, press: does && press[does], connect, runs: now === 'runs' }
+  // after something went wrong there is always a button to press once more
+  const { text, button = said && 'Try again', does = 'sync' } = lineOf(status, busy || syncs)
+  return { text: said ?? text, button, press: press[does], connect, busy }
 }
 
 /** `said` stands there instead when something else went wrong. */
 export const Line = ({ said }: { said?: string }) => {
-  const { text, button, press, runs } = useLine()
+  const { text, button, press, busy } = useLine()
   return (
     <footer class="line">
       <span role="status">{said ?? text}</span>
-      {button && <button type="button" class="quiet" aria-disabled={runs} onClick={press}>{button}</button>}
+      {button && <button type="button" class="quiet" aria-disabled={busy} onClick={press}>{button}</button>}
     </footer>
   )
 }
@@ -55,13 +57,13 @@ const RECOVERY = 'https://fkn.app/account/security/encryption'
 
 export const Sync = () => {
   const { shared } = useHere().status
-  const { text, button, press, connect, runs } = useLine()
+  const { text, button, press, connect, busy } = useLine()
   const [name, act] = button === 'Sync' ? ['Sign in to FKN', connect] : [button, press]
   return (
     <Screen title="Sync" back={back}>
       <div class="stack">
         <p role="status">{text || WORDS.empty}</p>
-        {name && <button type="button" class="main" aria-disabled={runs} onClick={act}>{name}</button>}
+        {name && <button type="button" class="main" aria-disabled={busy} onClick={act}>{name}</button>}
         {shared && <a class="button" href={RECOVERY} target="_blank" rel="noreferrer">Save a recovery code for FKN</a>}
         <button type="button" class={name ? undefined : 'main'} onClick={() => back()}>{shared ? 'Done' : 'Not now'}</button>
       </div>

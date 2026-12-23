@@ -211,7 +211,7 @@ export const Ask = ({ text, button, isReady = true, act, close }: {
   useLayoutEffect(() => dialog.current!.showModal(), [])
   return (
     <dialog ref={dialog} aria-labelledby={id} onClose={close}>
-      <p id={id}>{text}</p>
+      <p id={id} aria-live="polite">{text}</p>
       <Refusal>{said}</Refusal>
       <div class="two">
         <button type="button" autofocus onClick={() => dialog.current!.close()}>Cancel</button>

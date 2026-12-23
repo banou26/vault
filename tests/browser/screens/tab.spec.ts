@@ -16,6 +16,11 @@ const comeBack = (page: Page) =>
   })
 const fknIs = (page: Page, why?: typeof standIn.why) => page.evaluate((why) => void (standIn.why = why), why)
 
+/** FKN says nothing until `answer`. */
+const hold = (page: Page) =>
+  page.evaluate(() => void (standIn.wait = new Promise((done) => addEventListener('answer', () => done(), { once: true }))))
+const answer = (page: Page) => page.evaluate(() => void dispatchEvent(new Event('answer')))
+
 /** The vault of `stand`, once it is at FKN. */
 const share = async (page: Page) => {
   await stand(page, '/?tab')
@@ -83,6 +88,47 @@ test('it says why FKN was not asked, and what to do', async ({ page }) => {
     await expect(line(page)).toHaveText('Synced')
   }
   expect(await writes(page), 'each change that waited').toBe(4)
+
+  // what came from FKN does not fit on the disk
+  await page.evaluate(() => {
+    const { sync } = standIn.vault
+    standIn.vault.sync = async () => {
+      standIn.vault.sync = sync
+      throw new Error('no room')
+    }
+    document.dispatchEvent(new Event('visibilitychange'))
+  })
+  await expect(line(page)).toHaveText('Not saved')
+  await press(page, 'Try again')
+  await expect(line(page)).toHaveText('Synced')
+})
+
+test('a sign-in begins once, and says when FKN was not reached', async ({ page }) => {
+  const calls = () => page.evaluate(() => standIn.calls)
+  await stand(page, '/?tab')
+  await press(page, 'Sync')
+  await page.evaluate(() => void (standIn.whyThen = 'silent'))
+  await hold(page)
+  const button = page.getByRole('button', { name: 'Sign in to FKN' })
+  await button.click()
+  await expect(button).toBeDisabled()
+  await button.click({ force: true })
+  expect(await calls(), 'in the extension each one opens a tab').toEqual([['signIn']])
+  await answer(page)
+  await expect(line(page)).toHaveText('FKN was not reached')
+  await page.evaluate(() => void (standIn.whyThen = undefined))
+  await button.click()
+  await expect(line(page)).toHaveText('No vault in this account')
+
+  await press(page, 'Sync with Ben')
+  await press(page, 'Done')
+  await fknIs(page, 'signed out')
+  await comeBack(page)
+  await expect(line(page)).toHaveText('Signed out of FKN')
+  await hold(page)
+  await page.evaluate(() => void document.dispatchEvent(new Event('visibilitychange')))
+  await press(page, 'Sign in')
+  expect(await calls(), 'also while a sync runs by itself, which can take long').toHaveLength(3)
 })
 
 test('another vault is looked at before both are put together', async ({ page }) => {
@@ -318,14 +364,14 @@ test('a late answer of FKN leaves alone what somebody types meanwhile', async ({
   await page.evaluate(() => {
     standIn.vault.lock()
     standIn.tell()
-    standIn.wait = new Promise((done) => addEventListener('answer', () => done(), { once: true }))
   })
+  await hold(page)
   await unlock(page, 'not this one')
   await expect(page.getByRole('alert')).toHaveText('Wrong password')
   await expect(field(page, 'Main password')).toBeFocused()
   await page.keyboard.type('seven')
   await expect(field(page, 'Main password'), 'what was wrong is typed over').toHaveValue('seven')
-  await page.evaluate(() => void dispatchEvent(new Event('answer')))
+  await answer(page)
   await expect(page.getByRole('alert')).toHaveText(/It is from/)
   await page.keyboard.type(' small')
   await expect(field(page, 'Main password')).toHaveValue('seven small')
@@ -366,8 +412,12 @@ test('it sends what waits before it says what is lost', async ({ page }) => {
   await expect(page.getByRole('dialog')).toContainText('The last changes are only on this device. They will be gone.')
   await press(page, 'Cancel')
   await fknIs(page)
+  await hold(page)
   await press(page, 'Remove from this device')
-  await expect(page.getByRole('dialog')).toContainText('The vault stays at FKN.')
+  await expect(page.getByRole('dialog')).toContainText('Not synced yet')
+  await page.getByRole('button', { name: 'Remove', exact: true }).click({ force: true })
+  await answer(page)
+  await expect(page.getByRole('dialog'), 'nothing was removed before').toContainText('The vault stays at FKN.')
   expect(await writes(page)).toBe(2)
   await press(page, 'Remove')
   await expect(page.getByRole('button', { name: 'Create a vault' })).toBeVisible()

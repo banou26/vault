@@ -195,7 +195,7 @@ form:not([role=search]), .stack { display: grid; gap: .75rem; padding: 1rem }
 .popup:has(.offer) { height: auto }
 .offer { display: grid; gap: .75rem; padding: 1rem }
 .offer > h1, .offer > .row { padding-inline: 0 }
-.offer > .refusal:empty { display: none }
+.offer > .refusal:empty, dialog > .refusal:empty { display: none }
 .front { display: grid; align-content: start; gap: .75rem; padding: 4rem 1.5rem 1rem }
 .front > h1 { padding: 0 0 1rem; font-size: 1.75em }
 .front > form { padding: 0 }
@@ -291,4 +291,6 @@ dialog {
   color: var(--ink);
 }
 dialog::backdrop { background: rgb(0 0 0 / .4) }
-.two { display: grid; grid-auto-columns: 1fr; grid-auto-flow: column; gap: .75rem; padding-top: .5rem }
+/* the words can change while it is open, and the buttons stay where they are */
+dialog > p:first-child { min-height: 2.8em }
+.two { display: grid; grid-auto-columns: 1fr; grid-auto-flow: column; gap: .75rem; padding-top: 1rem }

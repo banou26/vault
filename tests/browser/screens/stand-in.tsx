@@ -76,6 +76,9 @@ const host: Host = {
   },
   signIn: async () => {
     standIn.calls.push(['signIn'])
+    await standIn.wait
+    // where FKN does not answer, nobody can be asked
+    if (standIn.whyThen === 'silent') throw new Unreached('silent')
     standIn.why = standIn.whyThen
     return !standIn.why
   },

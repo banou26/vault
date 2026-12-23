@@ -130,7 +130,7 @@ export const Remove = ({ text, next = '', close }: { text?: string, next?: strin
     await refresh()
     go(next, true)
   }
-  return <Ask text={text ?? lossOf(status)} button="Remove" isReady={isKnown} act={forget} close={close} />
+  return <Ask text={text ?? (isKnown ? lossOf(status) : 'Not synced yet')} button="Remove" isReady={isKnown} act={forget} close={close} />
 }
 
 export const Unlock = () => {
