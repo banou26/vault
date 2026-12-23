@@ -62,6 +62,14 @@ test('a page that never answers does not hold up the popup, and one of the brows
   expect(await visit('chrome://settings')).toBeUndefined()
 })
 
+test('the offer is for the tab and its fields, and one that does not come leaves the page as it is', async () => {
+  const [offer, site] = [{ id: 'one', fields: { password: 'secret' } }, 'https://shop.example']
+  parts.offer = async (tabId, kinds) => (tabId === 7 && Array.isArray(kinds) && kinds.includes('password') ? offer : undefined)
+  expect(await visit(site, documentAt(site))).toMatchObject({ offer })
+  parts.offer = () => Promise.reject(new Error('The message port closed before a response was received.'))
+  expect(await visit(site, documentAt(site))).toMatchObject({ origin: site, kinds: ['username', 'password'], offer: undefined })
+})
+
 test('in a window of its own it goes by the address', async () => {
   vi.stubGlobal('location', { search: '?9' })
   const asked: unknown[] = []

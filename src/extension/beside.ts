@@ -30,7 +30,8 @@ export const beside = async (): Promise<Page | undefined> => {
       if (filled.length) close()
       return filled.length > 0
     },
-    offer: await background.offer(tabId, kinds),
+    // the browser can stop the background in the middle of its answer
+    offer: await background.offer(tabId, kinds).catch(() => undefined),
     decline: (never) => background.decline(tabId, never),
   }
   return page
