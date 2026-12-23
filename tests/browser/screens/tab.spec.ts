@@ -147,7 +147,7 @@ test('another vault is looked at before both are put together', async ({ page })
   await putOther(page, 'Swimming pool', 'Tax office')
   await press(page, 'Put both together')
   await expect(page.getByRole('alert')).toHaveText('It was just changed')
-  await expect(page.locator('main')).toContainText('2 loginsSwimming poolTax office')
+  await expect(page.locator('main')).toContainText('2 loginsSwimming poolTax officeThen its main password opens both.')
   expect(await writes(page), 'nothing of ours is there before the person said so').toBe(0)
   await press(page, 'Put both together')
   await expect(line(page)).toHaveText('Synced')
@@ -208,7 +208,7 @@ test('a main password from another device opens this one by itself', async ({ pa
     standIn.tell()
   }, { password: PASSWORD, next: OTHER })
   await unlock(page, 'not this one')
-  await expect(page.getByRole('alert')).toHaveText(/^Wrong password\. It is from \d+ \w{3}$/)
+  await expect(page.getByRole('alert')).toHaveText(/^Wrong password\. It was set on \d+ \w{3}$/)
   await page.evaluate(() => {
     const { read } = standIn.mine.fkn
     standIn.mine.fkn.read = async () => {
@@ -373,7 +373,7 @@ test('a late answer of FKN leaves alone what somebody types meanwhile', async ({
   await page.keyboard.type('seven')
   await expect(field(page, 'Main password'), 'what was wrong is typed over').toHaveValue('seven')
   await answer(page)
-  await expect(page.getByRole('alert')).toHaveText(/It is from/)
+  await expect(page.getByRole('alert')).toHaveText(/It was set on/)
   await page.keyboard.type(' small')
   await expect(field(page, 'Main password')).toHaveValue('seven small')
 })

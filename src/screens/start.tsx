@@ -139,7 +139,7 @@ export const Unlock = () => {
   const [removes, setRemoves] = useState(false)
 
   /** The day tells somebody which of their passwords it is. */
-  const since = async () => `It is from ${dayOf(read((await vault.backup())!).header.password.stamp[0])}`
+  const since = async () => `It was set on ${dayOf(read((await vault.backup())!).header.password.stamp[0])}`
 
   const unlock = async (say: (words: string) => void) => {
     try {

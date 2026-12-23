@@ -164,7 +164,7 @@ test('it locks after the chosen time, and says at once when a password is wrong'
   await expect(field(page, 'Main password')).toBeFocused()
   await expect(page.locator('body')).not.toContainText('Shop')
   await unlock(page, 'not this one')
-  await expect(page.getByRole('alert')).toHaveText(/^Wrong password\. It is from \d+ \w{3}$/)
+  await expect(page.getByRole('alert')).toHaveText(/^Wrong password\. It was set on \d+ \w{3}$/)
   await expect(field(page, 'Main password')).toBeFocused()
   await unlock(page)
   await expect(names(page)).toHaveText(['Shop'])

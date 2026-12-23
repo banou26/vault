@@ -108,6 +108,7 @@ export const Other = () => {
         >
           <p>{countOf(found.items)}</p>
           <ul class="names">{found.items.map(({ id, name }) => <li key={id}>{name}</li>)}</ul>
+          <p>Then its main password opens both.</p>
         </Form>
       )}
       <div class="stack"><button type="button" onClick={() => setReplaces(true)}>Replace it</button></div>
