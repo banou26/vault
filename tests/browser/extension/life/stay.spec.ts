@@ -47,7 +47,7 @@ inBoth((rig, name) => {
     const site = `site ${originOf('shop.example')}`
     await ask('create', PASSWORD)
     await ask('set', 'one', { username: 'ada', password: 'secret', [site]: true })
-    const page = await visit(form, { isPrivate: true })
+    const page = await visit(form, { window: { incognito: true } })
     await popup.open()
     await expect.poll(popup.text).toContain('ada')
     await popup.send()

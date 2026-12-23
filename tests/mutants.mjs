@@ -109,6 +109,7 @@ const mutants = [
   ['a login goes to a website it was not saved for', '../extension/beside', "groupOf(sites, page) === 'other'", 'false'],
   ['a frame of another website is filled', '../extension/beside', 'origin === site || isNear(origin, site)', 'origin'],
   ['a page that never answers holds up the popup', '../extension/beside', 'Promise.race([look(tabId), late])', 'look(tabId)'],
+  ['a popup in a window of its own is for another tab', '../extension/beside', 'Number(location.search.slice(1))', '0'],
   ['a refusal loses its reason on the way', '../extension/bridge', 'if (error instanceof Refused) return { refused: error.why }', ''],
   ['whoever asks while the background starts finds the vault locked', '../extension/background', 'return ready.then(', 'return Promise.resolve().then('],
   ['a computer that slept finds the vault open', '../extension/background', '.then(lockIfLate).then(() => answer', '.then(() => answer'],

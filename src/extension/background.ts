@@ -71,13 +71,19 @@ const asked = {
 }
 export type Background = typeof asked
 
+/** A small window that a website opened has no button of ours, so there the popup is a window as well. */
+const openPopup = async ({ id, windowId }: chrome.tabs.Tab) => {
+  const { type } = await chrome.windows.get(windowId)
+  await (type === 'normal' ? chrome.action.openPopup({ windowId }) : chrome.windows.create({ type: 'popup', url: `popup.html?${id}`, width: 380, height: 600 }))
+}
+
 chrome.runtime.onMessage.addListener((message: Call | Message, { origin, tab }) => {
   // a page of the extension. Whoever else sends something runs in a website, and gets no answer
   if (origin === location.origin) {
     if (!('call' in message)) return undefined
     return ready.then(lockIfLate).then(() => answer(() => (asked[message.call as keyof Background] as (...given: unknown[]) => unknown)(...message.given))).finally(keep)
   }
-  if ('open' in message) void chrome.action.openPopup({ windowId: tab!.windowId }).catch(() => {})
+  if ('open' in message) void openPopup(tab!).catch(() => {})
   // a frame that its page has locked in has no address of its own, so nothing can be saved for it
   if ('typed' in message && origin?.startsWith('http')) void ready.then(lockIfLate).then(() => offers.hear(message.typed, origin, tab!.id!)).catch(() => {})
   return undefined

@@ -4,8 +4,8 @@ import { beside } from '../../src/extension/beside'
 import type { Seen } from '../../src/extension/page/tab'
 import type { Fields } from '../../src/vault/items'
 
-const parts = vi.hoisted(() => ({ look: async (): Promise<Seen[]> => [], filled: [] as unknown[] }))
-vi.mock('../../src/extension/host', () => ({ background: { offer: async () => undefined } }))
+const parts = vi.hoisted(() => ({}) as { look: () => Promise<Seen[]>, offer: (...given: unknown[]) => Promise<unknown>, filled: unknown[] })
+vi.mock('../../src/extension/host', () => ({ background: { offer: (...given: unknown[]) => parts.offer(...given) } }))
 vi.mock('../../src/extension/page/tab', () => ({
   look: () => parts.look(),
   fill: async (...given: unknown[]) => {
@@ -17,7 +17,7 @@ vi.mock('../../src/extension/page/tab', () => ({
 const documentAt = (origin: string, documentId = 'page'): Seen => ({ tabId: 7, documentId, origin, kinds: ['username', 'password'] })
 const visit = (origin: string, ...seen: Seen[]) => {
   vi.stubGlobal('chrome', {
-    tabs: { query: async () => [{ id: 7, url: `${origin}/login` }] },
+    tabs: { query: async () => [{ id: 7, url: `${origin}/login` }], get: async (id: number) => ({ id, url: `${origin}/small` }) },
     publicSuffix: { getDomain: (host: string) => host.split('.').slice(-2).join('.') },
   })
   parts.look = async () => seen
@@ -26,7 +26,9 @@ const visit = (origin: string, ...seen: Seen[]) => {
 
 beforeEach(() => {
   parts.filled = []
+  parts.offer = async () => undefined
   vi.stubGlobal('close', () => {})
+  vi.stubGlobal('location', { search: '' })
 })
 afterEach(() => vi.useRealTimers())
 
@@ -58,4 +60,12 @@ test('a page that never answers does not hold up the popup, and one of the brows
   await vi.advanceTimersByTimeAsync(1000)
   expect(await late).toMatchObject({ origin: 'https://shop.example', kinds: [] })
   expect(await visit('chrome://settings')).toBeUndefined()
+})
+
+test('in a window of its own it goes by the address', async () => {
+  vi.stubGlobal('location', { search: '?9' })
+  const asked: unknown[] = []
+  parts.offer = async (tabId) => void asked.push(tabId)
+  expect(await visit('https://shop.example')).toMatchObject({ origin: 'https://shop.example' })
+  expect(asked).toEqual([9])
 })

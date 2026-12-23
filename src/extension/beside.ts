@@ -8,7 +8,9 @@ import { fill, look, type Seen } from './page/tab'
 
 /** The web page beside the popup, with the one document of it that a login goes into: the page itself before a frame, and only a frame of its own site. */
 export const beside = async (): Promise<Page | undefined> => {
-  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true })
+  // a popup in a window of its own says in its address which tab it is for
+  const asked = Number(location.search.slice(1))
+  const tab = asked ? await chrome.tabs.get(asked).catch(() => undefined) : (await chrome.tabs.query({ active: true, currentWindow: true }))[0]
   if (!tab?.id || !/^https?:/.test(tab.url ?? '')) return undefined
   const tabId = tab.id
   const site = new URL(tab.url!).origin

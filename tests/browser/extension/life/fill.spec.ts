@@ -96,6 +96,21 @@ inBoth((rig) => {
     await expect.poll(page.values, { timeout: 5000 }).toEqual(['ada', 'secret'])
   })
 
+  test('in a small window, which has no button, the popup is a window as well', async () => {
+    const { ask, inside, popup, visit, originOf } = rig()
+    await ask('set', 'one', { name: 'Shop', username: 'ada', password: 'secret', [`site ${originOf('shop.example')}`]: true })
+    const page = await visit(form, { window: { type: 'popup' } })
+    const windows = () => inside('chrome.windows.getAll().then(({ length }) => length)')
+    const before = await windows()
+    await page.press('input')
+    await page.pressIcon()
+    const small = await popup.findWindow()
+    await expect.poll(small.text).toContain('ada')
+    await small.press('Shop')
+    await expect.poll(page.values).toEqual(['ada', 'secret'])
+    await expect.poll(windows).toBe(before)
+  })
+
   test('nothing once that page is gone', async () => {
     const { ask, popup, visit, originOf } = rig()
     await ask('set', 'one', { name: 'Shop', username: 'ada', password: 'secret', [`site ${originOf('shop.example')}`]: true })

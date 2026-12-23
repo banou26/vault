@@ -244,14 +244,19 @@ const start = async (name: 'chrome' | 'firefox', isAllowed: boolean) => {
       /** As the button in the toolbar opens it. */
       open: () => inside('chrome.action.openPopup()'),
       close: () => inPopup('void view.setTimeout(() => view.close())').catch(() => {}),
+      /** The popup as a window of its own, once it is there. */
+      findWindow: async () => {
+        const { evaluate } = await browser.find(await inside(`chrome.runtime.getURL('popup.html')`))
+        return screen((expression) => evaluate(`((view) => ${expression})(window)`))
+      },
     },
     /** Asks the background as the screens do. */
     ask: (call: string, ...given: unknown[]) => inside(`chrome.runtime.sendMessage(${JSON.stringify({ call, given })})`),
-    /** Opens a web page in a new tab in front. */
-    visit: async (html: string, { host = 'shop.example', scheme = 'https' as 'http' | 'https', isPrivate = false } = {}) => {
+    /** Opens a web page in a new tab in front, or in a new `window`. */
+    visit: async (html: string, { host = 'shop.example', scheme = 'https', window }: { host?: string, scheme?: 'http' | 'https', window?: object } = {}) => {
       const address = (html: string) => new URL(`${originOf(host, scheme)}/${crypto.randomUUID()}?${encodeURIComponent(html)}`).href
       const url = address(html)
-      const open = isPrivate ? 'chrome.windows.create({ incognito: true, url }).then(({ tabs }) => tabs[0])' : 'chrome.tabs.create({ url })'
+      const open = window ? `chrome.windows.create({ ...${JSON.stringify(window)}, url }).then(({ tabs }) => tabs[0])` : 'chrome.tabs.create({ url })'
       const { id, windowId } = await inside(`((url) => ${open})(${JSON.stringify(url)})`)
       const tab = await browser.find(url)
       await expect.poll(() => tab.evaluate('document.readyState').catch(() => '')).toBe('complete')
