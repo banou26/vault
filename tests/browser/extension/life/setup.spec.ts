@@ -56,6 +56,6 @@ inBoth((rig, name) => {
     const [{ shortcut }] = await rig().inside('chrome.commands.getAll()')
     const isMac = process.platform === 'darwin'
     // Firefox tells it as the manifest has it, and takes it for Command on a Mac
-    expect(shortcut).toBe(name === 'chrome' ? (isMac ? '⇧⌘Y' : 'Ctrl+Shift+Y') : process.platform === 'linux' ? 'Ctrl+Shift+U' : 'Ctrl+Shift+Y')
+    expect(shortcut).toBe(name === 'chrome' ? (isMac ? '⇧⌘Y' : 'Ctrl+Shift+Y') : process.platform === 'linux' ? 'Ctrl+Shift+L' : 'Ctrl+Shift+Y')
   })
 }, true)
