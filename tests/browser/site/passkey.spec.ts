@@ -100,3 +100,12 @@ test('a security key does not have to store it, but Android does, where no other
   }
   expect(await page.evaluate(() => stored)).toEqual(['discouraged', 'required'])
 })
+
+test('the vault can be locked while the browser still asks', async ({ page }) => {
+  await page.addInitScript(standInPasskey, 'late' as const)
+  await beginAtSettings(page)
+  await passkey(page).click()
+  await expect.poll(() => page.evaluate(() => stored.length)).toBe(1)
+  await press(page, 'Lock now')
+  await expect(field(page, 'Main password')).toBeVisible()
+})

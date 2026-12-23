@@ -30,6 +30,8 @@ export const Settings = () => {
   const { host, status, items, refresh } = useHere()
   const { vault, steps } = host
   const { said, run } = useWork()
+  // apart from the rest, since the browser can ask for minutes, and the vault has to lock meanwhile
+  const passkey = useWork()
   const [choices, setChoices] = useState<Choices>()
   const [asks, setAsks] = useState<'export' | 'remove'>()
   const read = async () => setChoices(await host.settings.read())
@@ -55,11 +57,11 @@ export const Settings = () => {
   }
   const deleted = items.filter(({ deleted }) => deleted).length
   return (
-    <Screen title="Settings" back={back} said={said}>
+    <Screen title="Settings" back={back} said={passkey.said ?? said}>
       <ul class="settings">
         <Go to="sync">Sync<span>{lineOf(status).text}</span></Go>
         <Go to="password">Main password</Go>
-        <Switch name="Unlock with a passkey" isOn={!!status.passkey} turn={() => run(turnPasskey)} />
+        <Switch name="Unlock with a passkey" isOn={!!status.passkey} turn={() => passkey.run(turnPasskey)} />
         <li>
           <label>
             Lock after
