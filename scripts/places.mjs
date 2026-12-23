@@ -8,10 +8,10 @@ import { readFileSync } from 'node:fs'
 import { basename, extname, join } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 
-/** `by` holds the headers that say who asks. */
+/** `by` holds the headers that say who asks. An error about one of them would quote the key, so its name has to do. */
 const reach = (url, { headers, ...options } = {}, by) =>
   fetch(url, { signal: AbortSignal.timeout(120_000), ...options, headers: { ...headers, ...by } }).catch((error) => {
-    throw new Error(`No answer from ${new URL(url).host}: ${error.cause?.message ?? error.message}`)
+    throw new Error(`No answer from ${new URL(url).host}: ${error.cause?.message ?? error.name}`)
   })
 
 /** Everything but a yes ends the release, with the words of the server. */

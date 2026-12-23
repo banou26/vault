@@ -283,6 +283,13 @@ test.each<[who: string, words: string, meet: Meet, before?: (world: World) => vo
   expect(it.world.sent).toEqual([])
 })
 
+test('does not say a key that cannot be sent because a line break is in it', async () => {
+  const token = `${keys.cloudflare.token}\n${keys.cloudflare.token}`
+  const { code, output } = await computer().release(undefined, { input: JSON.stringify({ cloudflare: { ...keys.cloudflare, token } }) })
+  expect(output).toContain('No answer from api.cloudflare.com: TypeError')
+  expect(code).toBe(1)
+})
+
 test('publishes nothing before GitHub has checked the new commit, too', async () => {
   const it = computer()
   const commits = new Set<string>()
