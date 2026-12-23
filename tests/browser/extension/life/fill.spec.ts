@@ -77,6 +77,25 @@ inBoth((rig) => {
     expect(await valuesIn(hosts[2])).toEqual(['', ''])
   })
 
+  test('beside an advert that is busy with itself', async () => {
+    const { ask, popup, visit, originOf, inWindow } = rig()
+    await ask('set', 'one', { name: 'Shop', username: 'ada', password: 'secret', [`site ${originOf('shop.example')}`]: true })
+    // the driver puts all websites into one process, where a person's Firefox gives each its own
+    await inWindow?.(`Services.prefs.setIntPref('fission.webContentIsolationStrategy', 1)`)
+    const advert = `<script>
+      setTimeout(() => {
+        parent.postMessage('busy', '*')
+        setTimeout(() => { for (const end = Date.now() + 15_000; Date.now() < end;); })
+      }, 1000)
+    </script>`
+    const page = await visit(`${form}<script>onmessage = ({ data }) => { document.title = data }</script><iframe src="${originOf('bank.example')}/frame?${encodeURIComponent(advert)}"></iframe>`)
+    await expect.poll(() => page.evaluate('document.title')).toBe('busy')
+    await popup.open()
+    await expect.poll(popup.text).toContain('ada')
+    await popup.send()
+    await expect.poll(page.values, { timeout: 5000 }).toEqual(['ada', 'secret'])
+  })
+
   test('nothing once that page is gone', async () => {
     const { ask, popup, visit, originOf } = rig()
     await ask('set', 'one', { name: 'Shop', username: 'ada', password: 'secret', [`site ${originOf('shop.example')}`]: true })

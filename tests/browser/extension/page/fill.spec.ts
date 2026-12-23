@@ -84,14 +84,13 @@ inBoth((rig) => {
   test('fills the one document that was looked at', async () => {
     const page = rig()
     const frame = (host: string, attributes = '') => `<iframe src="${page.address(form, { host })}" ${attributes}></iframe>`
-    await page.open(frame('login.shop.example') + frame('bank.example') + frame('app.shop.example', 'sandbox="allow-scripts"') + form)
-    await expect.poll(async () => (await page.look()).length).toBe(4)
-    const [first, ...frames] = await page.look()
+    await page.open(frame('login.shop.example') + frame('bank.example') + frame('app.shop.example', 'sandbox="allow-scripts"'))
+    await expect.poll(async () => (await page.look()).length).toBe(3)
+    const seen = await page.look()
     const { port, origin } = new URL(page.address(''))
-    expect(first!.origin).toBe(origin)
-    expect(frames.map(({ origin }) => origin).sort()).toEqual([`http://bank.example:${port}`, `http://login.shop.example:${port}`, 'null'])
+    expect(seen.map(({ origin }) => origin).sort()).toEqual([`http://bank.example:${port}`, `http://login.shop.example:${port}`, 'null'])
 
-    const at = (name: string) => frames.find((frame) => frame.origin.includes(name))!
+    const at = (name: string) => seen.find((frame) => frame.origin.includes(name))!
     expect(await page.fill(at('bank'), at('login').origin, login)).toEqual([])
     for (const address of [page.address('', { host: 'app.shop.example' }), 'androidapp://com.shop.example']) {
       expect(await page.fill(at('null'), address, login), address).toEqual([])
@@ -100,6 +99,10 @@ inBoth((rig) => {
     expect(await inputs(page, 'login.shop.example')).toEqual(both)
     expect(await inputs(page, 'bank.example')).toEqual(['', ''])
     expect(await inputs(page, 'app.shop.example')).toEqual(['', ''])
+
+    await page.open(frame('bank.example') + form)
+    await expect.poll(() => inputs(page, 'bank.example')).toEqual(['', ''])
+    expect((await page.look()).map(({ origin }) => origin), 'the page itself when it has a form').toEqual([origin])
   })
 
   test('fills nothing once the person has left the page', async () => {

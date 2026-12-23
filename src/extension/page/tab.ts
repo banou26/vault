@@ -10,10 +10,15 @@ const run = async <Args extends unknown[], Result>(target: chrome.scripting.Inje
   return chrome.scripting.executeScript({ target, func, args, injectImmediately: true })
 }
 
-/** The documents of a tab that show fields of a sign-in, the page itself before its frames. */
+/** The documents of a tab that show fields of a sign-in: the page itself, or its frames when it has none. */
 export const look = async (tabId: number): Promise<Seen[]> => {
-  const answers = await run({ tabId, allFrames: true }, () => vault.look(), []).catch(() => [])
-  return answers.flatMap(({ documentId, result }) => (result?.kinds.length ? { tabId, documentId, ...result } : []))
+  const lookAt = async (frames: { frameIds: number[] } | { allFrames: true }) => {
+    const answers = await run({ tabId, ...frames }, () => vault.look(), []).catch(() => [])
+    return answers.flatMap(({ documentId, result }) => (result?.kinds.length ? { tabId, documentId, ...result } : []))
+  }
+  // both at once, and one frame that is busy, such as an advert, does not hold up the page
+  const [page, all] = [lookAt({ frameIds: [0] }), lookAt({ allFrames: true })]
+  return (await page).length ? page : all
 }
 
 /** Fills one document, and only while it has the address that the login belongs to. Answers what it filled. */
