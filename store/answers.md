@@ -38,8 +38,13 @@ Vault keeps a person's logins in a locked file and fills them in.
 
 ## Data
 
-Tick **Personally identifiable information** (the usernames and the addresses that somebody saves) and **Authentication information** (their
-passwords and codes). Nothing else. Also tick the three sentences below it:
+Tick these three, and nothing else:
+
+- **Personally identifiable information**: usernames, and the names and addresses that an import can bring.
+- **Financial and payment information**: the cards that an import can bring.
+- **Authentication information**: passwords and one-time codes.
+
+Also tick the three sentences below them:
 
 - The data is not sold or given to others, outside of the approved use cases.
 - It is used for nothing but the single purpose.
