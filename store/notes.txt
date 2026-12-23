@@ -1,7 +1,7 @@
 No account is needed for any of this.
 
 To try it
-1. Installing opens a tab. Press "Create a vault", type a main password of 12 or more characters twice, press "Create" and then "Done".
+1. Installing opens a tab. Press "Agree" and "Create a vault", type a main password of 12 or more characters twice, press "Create", then "Done".
 2. Sign in on any website. Vault asks "Save this login?". Press "Save".
 3. Open that sign-in page again. Press the lock in the field, or the button of Vault in the toolbar, and then the login. Vault fills it in.
 
@@ -11,6 +11,10 @@ What runs in web pages
 - page.js, on every page: finds login fields, shows the lock in them, and hands what was typed to the background when a sign-in is sent.
 - fill.js, in the tab beside the open popup and after a sign-in: says which login fields are there, and fills one in on a press.
 - carry.js, only on https://vault.fkn.app/carry/, an empty page of ours. FKN answers only websites, so this page carries the locked file between the extension and FKN. It opens without being seen. FKN's code runs in a frame of that page, as a website, and reaches nothing of the extension.
+
+Data
+- Nothing leaves the device until the person signs in to FKN for Sync. Then the locked file goes to their own account there. Only their main password opens it, not we and not FKN. So the manifest for Firefox says that no data is collected.
+- Nothing is kept of what is typed in a private window.
 
 The code
 - https://github.com/banou26/vault, MIT, in TypeScript, built by Vite. It is minified, not obfuscated.
