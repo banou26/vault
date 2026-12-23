@@ -87,3 +87,16 @@ test('a passkey that gives no answer is refused, and leaves nothing behind', asy
   await expect(page.getByRole('button', { name: 'Create a vault' })).toBeVisible()
   expect(await page.evaluate(() => new Set(forgotten).size), 'each one that opens nothing').toBe(6)
 })
+
+test('a security key does not have to store it, but Android does, where no other one gives answers', async ({ page }) => {
+  await page.addInitScript(standInPasskey, 'fine' as const)
+  await beginAtSettings(page)
+  for (const platform of ['Linux x86_64', 'Linux armv81']) {
+    await page.evaluate((value) => void Object.defineProperty(navigator, 'platform', { value, configurable: true }), platform)
+    await passkey(page).click()
+    await expect(passkey(page)).toBeChecked()
+    await passkey(page).click()
+    await expect(passkey(page)).not.toBeChecked()
+  }
+  expect(await page.evaluate(() => stored)).toEqual(['discouraged', 'required'])
+})

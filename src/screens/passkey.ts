@@ -47,8 +47,12 @@ export const makePasskey = async () => {
     user: { id: random(16), name: 'Vault', displayName: 'Vault' },
     // ES256 and RS256: every kind of passkey has one of them, and nobody checks what it signs
     pubKeyCredParams: [-7, -257].map((alg) => ({ type: 'public-key', alg })),
-    // the device keeps the id, so a security key does not have to find room for it
-    authenticatorSelection: { residentKey: 'discouraged', userVerification: 'required' },
+    authenticatorSelection: {
+      // the device keeps the id, so a security key does not have to find room for it. But on Android only a stored one gives answers in Chrome (149).
+      // Every browser there calls the platform `Linux armv81` or the like, also on a tablet, whose user agent is that of a computer
+      residentKey: navigator.platform.startsWith('Linux a') ? 'required' : 'discouraged',
+      userVerification: 'required',
+    },
     extensions: { prf: {} },
   }
   const made = (await navigator.credentials.create({ publicKey: options }).catch((error) => {
