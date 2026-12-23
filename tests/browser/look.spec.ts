@@ -3,7 +3,7 @@ import { type BrowserContextOptions, expect, type Page, test } from '@playwright
 import axe from 'axe-core'
 
 import { toLogin } from '../../src/vault/login'
-import { begin, changed, exchange, fill, PASSWORD, press, stand } from './hands'
+import { begin, changed, exchange, fill, noDisk, PASSWORD, press, stand } from './hands'
 import { LOGINS } from './logins'
 
 const [SITE, SCREENS] = ['http://localhost:4569', 'http://localhost:4570']
@@ -283,6 +283,9 @@ walk('popup', 'all of it', async (page, look) => {
   await page.evaluate(() => standIn.vault.lock())
   await page.goto(`${SCREENS}/?popup`)
   await look('unlock')
+  await page.addInitScript(noDisk)
+  await page.reload()
+  await look('no-storage')
 })
 
 walk('website', "the extension's tab", async (page, look) => {

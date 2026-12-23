@@ -73,7 +73,8 @@ export const App = ({ host }: { host: Host }) => {
     })
     return host.listen(refresh)
   }, [])
-  if (!seen) return isStuck ? <div class="app"><Front><p>Vault cannot use this browser's storage</p></Front></div> : null
+  const shape = host.openTab ? 'app popup' : 'app'
+  if (!seen) return isStuck ? <div class={shape}><Front><p>Vault cannot use this browser's storage</p></Front></div> : null
 
   const { status, items, why } = seen
   const name = place.split('/')[0]!
@@ -92,7 +93,7 @@ export const App = ({ host }: { host: Host }) => {
   return (
     <Context.Provider value={{ host, status, items, refresh, go, draft, keep, list }}>
       {/* some browsers send what stands in a field to a website that checks the spelling */}
-      <div class={host.openTab ? 'app popup' : 'app'} spellcheck={false}>{screen}</div>
+      <div class={shape} spellcheck={false}>{screen}</div>
     </Context.Provider>
   )
 }
