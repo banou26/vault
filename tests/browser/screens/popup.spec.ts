@@ -17,6 +17,12 @@ test('Enter fills only a login of exactly this address', async ({ page }) => {
   await expect(names(page)).toHaveText(['Shop', 'Shop, work', 'Shop seller', 'Bank', 'Cinema', /./, /./, /./, /./, /./, /./, /./, /./, /./])
   await expect(row(page, 'Shop seller')).toContainText('sell.shop.example, ada@work.example')
   await expect(search(page), 'also for those who only hear it').toHaveAccessibleDescription('Shop ada')
+  await search(page).press('ArrowUp')
+  await expect(search(page), 'nothing is above it').toBeFocused()
+  await search(page).press('ArrowDown')
+  await expect(row(page, 'Shop, work'), 'the first one is lit already').toBeFocused()
+  await page.keyboard.press('ArrowUp')
+  await page.keyboard.press('ArrowUp')
   await search(page).press('Enter')
   await search(page).fill('seller')
   await expect(search(page), 'nothing is lit').toHaveAccessibleDescription('')
@@ -155,6 +161,10 @@ test('it offers to update a password, and nothing else changes', async ({ page }
   await press(page, 'Update')
   await expect.poll(() => calls(page)).toEqual([['decline', false], ['close']])
   expect(await kept(page)).toEqual({ ...LOGINS, shop: { ...LOGINS.shop, password: 'q8Xw-new-3Lm!' } })
+
+  await page.evaluate(() => standIn.vault.set('shop', { name: null }))
+  await page.goto('/?popup&offer=shop')
+  await expect(page.locator('.row'), 'a login without a name has the one that the list shows').toHaveText('shop.exampleada')
 })
 
 test('everything else opens in the tab', async ({ page }) => {

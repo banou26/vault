@@ -56,7 +56,7 @@ export const List = () => {
       event.preventDefault()
       const lines = [...main.current!.querySelectorAll('li')]
       const at = lines.findIndex((line) => line.contains(document.activeElement))
-      const next = at < 0 && chosen ? 1 : at + step
+      const next = at < 0 && chosen && step > 0 ? 1 : at + step
       ;(next < 0 ? search.current : lines[next]?.querySelector('button'))?.focus()
     } else if (event.key.length === 1 && event.key !== ' ' && !event.ctrlKey && !event.metaKey && !event.altKey) search.current!.focus()
   }

@@ -24,7 +24,7 @@ export const Offer = ({ done }: { done: () => void }) => {
   return (
     <main class="offer">
       <Title text={item ? 'Update the password?' : 'Save this login?'} />
-      <div class="row"><b>{name}</b><span>{username}</span></div>
+      <div class="row"><b>{item?.name ?? name}</b><span>{username}</span></div>
       <button type="button" class="main" aria-disabled={busy} onClick={() => run(save)}>{item ? 'Update' : 'Save'}</button>
       <button type="button" onClick={() => run(() => answer(false))}>Not now</button>
       {!item && <button type="button" onClick={() => run(() => answer(true))}>Never here</button>}
