@@ -16,7 +16,7 @@ Node 26 and npm.
 npm ci
 npm run dev      # the website, on http://localhost:4568
 npm run build    # build/site, build/chrome (Edge too) and build/firefox
-npm run gate     # every check, what GitHub runs
+npm run gate     # every check that GitHub runs, but for Mozilla's own
 ```
 
 One check is not among them, since it needs a copy of FKN on your computer: [two devices with one account](./tests/signed-in/signed-in.spec.ts).
