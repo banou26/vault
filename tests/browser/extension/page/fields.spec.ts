@@ -31,7 +31,7 @@ const pages: Record<string, Page> = {
   'a password with a made-up id': '<form><input name="email" gets="username"><input type="password" id="kz4rb2fa" gets="password"></form>',
   'a sign-in that calls its password new': '<form><input name="login" gets="username"><input type="password" autocomplete="new-password" gets="password"></form>',
 
-  'the first of two pages, by autocomplete': '<input name="q"><input name="i0116" type="email" autocomplete="username" gets="username"><button>Next</button>',
+  'the first of two pages, by autocomplete': '<form><input name="q"></form><input name="i0116" type="email" autocomplete="username" gets="username"><button>Next</button>',
   'the first of two pages, by its button': '<form><input type="email" name="address" gets="username"><button>Log in</button></form>',
   'the first of two pages, by its label': '<label>Identifiant <input gets="username"></label><button>Suivant</button>',
   'the first of two pages, with a word about a code': { html: '<label>We send you a verification code <input type="email" gets="username"></label><button>Next</button>', path: '/login' },
@@ -78,7 +78,7 @@ const pages: Record<string, Page> = {
     <div style="height: 0; overflow: hidden"><input name="user"><input type="password"></div>
     <div style="clip-path: inset(50%)"><input name="user"><input type="password"></div>
     <input type="password" style="position: absolute; left: -9999px"><input type="password" style="position: absolute; top: -9999px">
-    <input name="user" style="width: 1px; height: 1px; padding: 0; border: 0"><input type="password" style="width: 1px; height: 1px; padding: 0; border: 0">
+    <input type="password" style="width: 1px; padding: 0; border: 0"><input type="password" style="height: 1px; padding: 0; border: 0">
     <input name="user" gets="username"><input type="password" gets="password">
   </form>`,
 

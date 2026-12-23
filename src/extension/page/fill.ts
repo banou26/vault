@@ -27,7 +27,7 @@ const isSeen = (field: HTMLInputElement) => {
 const signIns = () => forms().map((form) => kinds(form.filter(isSeen))).filter((found) => found.size)
 
 const type = (field: HTMLInputElement, value: string) => {
-  field.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' })
+  field.scrollIntoView({ block: 'nearest', behavior: 'instant' })
   if (!isInView(field)) return false
   field.focus()
   if (field.readOnly || field.disabled) return false

@@ -27,7 +27,7 @@ inBoth((rig) => {
     const before = form.replace('<input', '<input value="eve"')
     for (const html of [before, `<div><template shadowrootmode="open">${before}</template></div>`]) {
       await page.open(`${html}<script>
-        for (const name of ['beforeinput', 'input', 'change']) addEventListener(name, (event) => { if (!event.isTrusted) event.composedPath()[0].value = '' }, true)
+        for (const name of ['beforeinput', 'input', 'change']) all('form')[0].addEventListener(name, (event) => { if (!event.isTrusted) event.target.value = '' }, true)
       </script>`)
       expect(await fill(page)).toEqual(['username', 'password'])
       expect(await inputs(page)).toEqual(both)
@@ -61,11 +61,11 @@ inBoth((rig) => {
     }
   })
 
-  test('never sends the form, and leaves the keyboard in the password', async () => {
+  test('never sends the form, does not move the page, and leaves the keyboard in the password', async () => {
     const page = rig()
-    await page.open(`${form}<script>sent = 0; addEventListener('submit', (event) => { sent += 1; event.preventDefault() })</script>`)
+    await page.open(`${form}<p style="height: 3000px"></p><script>sent = 0; addEventListener('submit', (event) => { sent += 1; event.preventDefault() })</script>`)
     await fill(page)
-    expect(await page.evaluate('[sent, document.activeElement.type]')).toEqual([0, 'password'])
+    expect(await page.evaluate('[sent, scrollY, document.activeElement.type]')).toEqual([0, 0, 'password'])
     await page.key('Enter')
     expect(await page.evaluate('sent')).toBe(1)
   })
@@ -146,9 +146,12 @@ inBoth((rig) => {
 
   test('fills a field that the edge of the window cuts, wherever', async () => {
     const page = rig()
-    for (const shown of [1, 12, 18, 20, 37]) {
-      for (const place of [`top: calc(100vh - ${shown}px)`, `left: calc(100vw - ${shown}px)`]) {
-        await page.open(`<form><input name="user"><input type="password" style="position: absolute; margin: 0; ${place}"></form>`)
+    // next to nothing of its 38 and 260 px, exactly half, and a bit more
+    for (const [high, wide] of [[1, 1], [19, 130], [20, 131]] as const) {
+      for (const place of [`top: ${462 + high}px`, `left: ${240 + wide}px`, `top: calc(500px + 100vh - ${high}px)`, `left: calc(500px + 100vw - ${wide}px)`]) {
+        await page.open(`<style>body { width: 300vw; height: 300vh }</style>
+          <form><input name="user"><input type="password" style="position: absolute; margin: 0; top: 600px; left: 600px; ${place}"></form>
+          <script>scrollTo(500, 500)</script>`)
         expect(await fill(page), place).toEqual(['username', 'password'])
         expect(await inputs(page), place).toEqual(both)
       }
