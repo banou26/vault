@@ -432,7 +432,7 @@ test('it sends what waits before it says what is lost', async ({ page }) => {
   await press(page, 'Remove')
   await expect(page.getByRole('dialog')).toContainText('Not saved')
   await press(page, 'Remove')
-  await expect(page.getByRole('button', { name: 'Create a vault' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Agree' }), 'as it was after installing').toBeVisible()
 })
 
 test('a coloured letter stands where the typed one is', async ({ page }) => {
