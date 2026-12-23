@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url'
 import preact from '@preact/preset-vite'
 import { defineConfig } from 'vite-plus'
 
+import { version } from './package.json'
 import { manifest } from './src/extension/manifest'
 
 const path = (name: string) => fileURLToPath(new URL(name, import.meta.url))
@@ -72,6 +73,8 @@ export default defineConfig(({ mode }) => {
     plugins: [
       // of every library that a build has in it. Each environment writes its own, or the last one would take the place of the others
       { name: 'licenses', configEnvironment: (name) => ({ build: { license: { fileName: `licenses/${name}.txt` } } }) },
+      // so that a new version is another website, also when only its headers changed
+      !browser && { name: 'version', transformIndexHtml: () => [{ tag: 'meta', attrs: { name: 'version', content: version }, injectTo: 'head' }] },
       preact(),
       !browser && {
         name: 'files',

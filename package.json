@@ -15,7 +15,7 @@
     "build": "vp build && vp build --mode chrome && vp build --mode firefox",
     "test:browser": "playwright test",
     "test:signed-in": "playwright test --config tests/signed-in/playwright.config.ts",
-    "gate": "npm run type-check && npm run lint && npm test && npm run test:lives && npm run test:release && npm run test:mutants && npm run build && npm run test:browser",
+    "gate": "npm run type-check && npm run lint && npm test && npm run test:lives && npm run test:release && npm run test:mutants && npm run build && node scripts/packages.mjs && npm run test:browser",
     "test:release": "vp test run tests/release"
   },
   "dependencies": {

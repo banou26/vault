@@ -6,8 +6,8 @@
 // After a stop in the middle the same command goes on with the same commit, and does nothing twice.
 
 import { execFile } from 'node:child_process'
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync } from 'node:fs'
-import { homedir, tmpdir } from 'node:os'
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { join, relative } from 'node:path'
 import { text } from 'node:stream/consumers'
 import { fileURLToPath } from 'node:url'
@@ -67,38 +67,6 @@ const commitOf = async (version, clone) => {
   return { isBegun, commit: await run(clone, 'git', 'rev-parse', 'HEAD') }
 }
 
-/** What may be in the builds. Anything else ends the release until it is named here. */
-const everywhere = [/^icon-\d+\.png$/, /^licenses\/\w+\.txt$/]
-const extension = [...everywhere, /^manifest\.json$/, /^[\w-]+\.(css|html|js)$/]
-const belongs = {
-  site: [
-    ...everywhere,
-    /^(_headers|icon\.svg|manifest\.webmanifest|worker\.js)$/,
-    /^((\.well-known|carry|privacy)\/)?(404|index)\.html$/,
-    /^privacy\/privacy\.css$/,
-    /^assets\/[\w-]+\.(css|js)$/,
-  ],
-  chrome: extension,
-  firefox: extension,
-}
-
-const filesIn = (folder) => readdirSync(folder, { recursive: true }).filter((name) => statSync(join(folder, name)).isFile())
-
-const inspect = (name, folder, { version, libraries, traces }) => {
-  const files = Object.fromEntries(filesIn(folder).map((file) => [file, readFileSync(join(folder, file), 'latin1')]))
-  for (const [file, content] of Object.entries(files)) {
-    if (!belongs[name].some((pattern) => pattern.test(file))) throw new Error(`${name}/${file} does not belong into the package`)
-    const trace = traces.find((trace) => content.includes(trace))
-    if (trace) throw new Error(`${name}/${file} holds ${trace}`)
-  }
-  const licenses = Object.entries(files).filter(([file]) => file.startsWith('licenses/')).join('\n')
-  const missing = libraries.find((library) => !licenses.includes(`## ${library} - `))
-  if (missing) throw new Error(`${name} holds no license of ${missing}`)
-  if (name !== 'site' && JSON.parse(files['manifest.json']).version !== version) throw new Error(`${name}/manifest.json is not of ${version}`)
-  // without it Cloudflare may change a page on the way: it hides mail addresses, and can add scripts
-  if (name === 'site' && !files._headers?.includes('no-transform')) throw new Error('site/_headers has to say no-transform')
-}
-
 /** Builds from the archive that Mozilla gets, so that it is sure to give the same packages, and puts all of them into build/release. */
 const packagesOf = async (version, clone, tree) => {
   const out = join(here, 'build/release')
@@ -109,18 +77,14 @@ const packagesOf = async (version, clone, tree) => {
   await run(here, 'unzip', '-q', zip('source'), '-d', tree)
   await run(tree, 'npm', 'ci')
   await run(tree, 'npm', 'run', 'build')
-
-  const libraries = Object.keys(JSON.parse(readFileSync(join(tree, 'package.json'), 'utf8')).dependencies)
-  // of a source map, of a gap that the owner has to fill, and of this computer
-  const traces = ['sourceMappingURL=', '[OWNER:', homedir(), clone, tree]
-  for (const name of Object.keys(belongs)) inspect(name, join(tree, 'build', name), { version, libraries, traces })
+  // the word stands where only the owner can fill something in
+  await run(tree, 'node', 'scripts/packages.mjs', '[OWNER:')
   say(await run(tree, 'npx', '--yes', 'web-ext@10.10.0', 'lint', '--no-config-discovery', '--source-dir', 'build/firefox'))
 
   cpSync(join(tree, 'build/site'), join(out, 'site'), { recursive: true })
   for (const browser of ['chrome', 'firefox']) await run(join(tree, 'build', browser), 'zip', '-qrXD', zip(browser), '.')
   return {
     site: join(out, 'site'),
-    files: filesIn(join(out, 'site')),
     chrome: zip('chrome'),
     firefox: zip('firefox'),
     source: zip('source'),

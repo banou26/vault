@@ -4,7 +4,7 @@
 //   send      publish them, or ask for the review that does
 
 import { createHash, createHmac, randomUUID, sign } from 'node:crypto'
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { basename, extname, join } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 
@@ -64,10 +64,11 @@ const types = {
  * https://developers.cloudflare.com/pages/configuration/api/#direct-upload-via-api. Its own program for this, `wrangler`, takes the token from the
  * environment, which other programs can read.
  */
-export const website = ({ version, commit, site, files }, { account, token }) => {
+export const website = ({ version, commit, site }, { account, token }) => {
   const api = 'https://api.cloudflare.com/client/v4'
   const project = `${api}/accounts/${account}/pages/projects/vault`
   const headers = readFileSync(join(site, '_headers'), 'utf8')
+  const files = readdirSync(site, { recursive: true }).filter((name) => statSync(join(site, name)).isFile())
   const pages = ['index.html', ...files.filter((name) => !['index.html', '_headers'].includes(name))].map((name) => {
     const kind = extname(name).slice(1)
     if (!types[kind]) throw new Error(`Cloudflare has to be told the type of ${name}: scripts/places.mjs`)

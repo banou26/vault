@@ -33,13 +33,12 @@ const build = `
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 const { version } = JSON.parse(readFileSync('package.json', 'utf8'))
-const script = 'assets/index-' + version.replaceAll('.', '_') + '.js'
 const license = '## made-up-library - 1.0.0 (MIT)'
 const manifest = JSON.stringify({ name: 'Vault', description: 'Made up.', version, browser_specific_settings: { gecko: { id: 'vault@fkn.app' } } })
 const files = {
   'site/_headers': "/*\\n  content-security-policy: default-src 'none'\\n  cache-control: no-transform\\n",
-  'site/index.html': '<script src="/' + script + '"></script>',
-  ['site/' + script]: 'start()',
+  'site/index.html': '<meta name="version" content="' + version + '"><script src="/assets/index.js"></script>',
+  'site/assets/index.js': 'start()',
   'site/privacy/index.html': 'Privacy',
   'site/404.html': 'Not here',
   'site/licenses/client.txt': license,
@@ -53,7 +52,7 @@ const files = {
 }
 for (const [name, content] of Object.entries(files)) {
   mkdirSync(dirname('build/' + name), { recursive: true })
-  writeFileSync('build/' + name, content)
+  writeFileSync('build/' + name, content.replace('<its folder>', process.cwd()))
 }
 `
 const project = { name: 'made-up', version: '0.0.0', dependencies: { 'made-up-library': 'file:library' } }
@@ -216,6 +215,7 @@ const change = ({ checkout }: Computer, files: Record<string, string>) => {
   git(checkout, 'push', '--quiet')
 }
 const more = (files: Record<string, string>) => (it: Computer) => change(it, { 'more.json': JSON.stringify(files) })
+const headers = "/*\n  content-security-policy: default-src 'none'\n"
 
 test.each<[why: string, words: string, before: (it: Computer) => void, args?: string[], input?: string]>([
   ['a version that is none', 'node scripts/release.mjs 0.1.0 [--try]', () => {}, ['0.1']],
@@ -237,13 +237,11 @@ test.each<[why: string, words: string, before: (it: Computer) => void, args?: st
   ['a source map', 'chrome/page.js.map does not belong', more({ 'chrome/page.js.map': '{}' })],
   ['a file beside the pages', 'site/notes.txt does not belong', more({ 'site/notes.txt': '' })],
   ['the address of a source map', 'firefox/page.js holds sourceMappingURL=', more({ 'firefox/page.js': 'page() //# sourceMappingURL=page.js.map' })],
-  ['a path of this computer', `site/index.html holds ${home}`, more({ 'site/index.html': `${home}/vault/src/page.ts` })],
+  ['a path of this computer', `site/privacy/index.html holds ${home}`, more({ 'site/privacy/index.html': `${home}/page.ts` })],
+  ['a path of the build', 'chrome/page.js holds /', more({ 'chrome/page.js': '<its folder>/page.ts' })],
   ['a gap in the texts', 'site/privacy/index.html holds [OWNER:', more({ 'site/privacy/index.html': 'Write to [OWNER: a contact address].' })],
-  [
-    'a website that may be changed on the way',
-    'site/_headers has to say no-transform',
-    more({ 'site/_headers': "/*\n  content-security-policy: default-src 'none'\n" }),
-  ],
+  ['a website that may be changed on the way', 'site/_headers has to say no-transform', more({ 'site/_headers': headers })],
+  ['a website that does not say its version', 'site/index.html is not of 0.1.0', more({ 'site/index.html': 'Vault' })],
   ['another version', 'chrome/manifest.json is not of 0.1.0', more({ 'chrome/manifest.json': '{ "version": "0.0.9" }' })],
   ['a library without its license', 'firefox holds no license of made-up-library', more({ 'firefox/licenses/client.txt': '# Licenses' })],
   ["a package that Mozilla's own check refuses", 'web-ext@10.10.0 lint', more({ 'firefox/page.js': 'what Mozilla does not want' })],
