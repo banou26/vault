@@ -1,7 +1,14 @@
 import { render } from 'preact'
 
 import { App } from '../screens/app'
-import { host } from './host'
+import { unlockWithPasskey } from '../screens/passkey'
+import { background, host } from './host'
 import { steps } from './steps'
 
 render(<App host={{ ...host, steps }} />, document.getElementById('app')!)
+
+// the popup sends the person here for it: Firefox shows them no question there, and Chrome closes it when they cancel
+if (location.hash === '#passkey') {
+  await unlockWithPasskey(background)
+  await background.goBack((await chrome.tabs.getCurrent())!, Number(location.search.slice(1)))
+}

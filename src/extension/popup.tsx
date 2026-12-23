@@ -5,8 +5,10 @@ import type { Page } from '../screens/host'
 import { beside } from './beside'
 import { host } from './host'
 
+/** The tab's address says which page the popup is beside, as that of a popup in a window of its own does. */
 const openTab = async (place: string) => {
-  await chrome.tabs.create({ url: `tab.html${place}` })
+  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true })
+  await chrome.tabs.create({ url: `tab.html${location.search || `?${tab?.id}`}${place}` })
   close()
 }
 /** The key has it start again, since an offer comes first. */

@@ -7,6 +7,7 @@ import { resolve } from 'node:path'
 
 import { expect as quick, test } from '@playwright/test'
 
+import { standInPasskey, type Touch } from '../../hands'
 import { openChromium } from '../chromium'
 import { openFirefox } from '../firefox'
 
@@ -27,6 +28,8 @@ type Browser = {
   openOwn: () => Promise<unknown>
   /** Stops the background, as the browser does after 30 seconds. */
   sleep: () => Promise<unknown>
+  /** What comes of each touch from now on. Firefox has a key of its own for tests, which knows only yes and no. */
+  touch: (how: Touch) => Promise<unknown>
   /** Runs in the open popup, whose window is `view`, also in a private window. There no other page of the extension gets to it. */
   inPopup?: Evaluate
   /** Puts the button beside the address, as a person does in Chromium. In Firefox it is there by itself. */
@@ -79,17 +82,30 @@ const chromium = async (isAllowed: boolean): Promise<Browser> => {
     },
     openOwn: () => expect(() => page('tab.html')).toPass({ timeout: 5000 }),
     sleep: () => session.send('ServiceWorker.stopAllWorkers'),
+    // one of Chromium's own lives in a single tab, so the tab that the popup opens would have none
+    touch: async (how) => {
+      await context.addInitScript(standInPasskey, how)
+      for (const page of context.pages()) if (page.url().startsWith('chrome-extension:')) await page.evaluate(standInPasskey, how)
+    },
     pin: () => change('const [{ id: extensionId }] = await developerPrivate.getExtensionsInfo(); await developerPrivate.updateExtensionConfiguration({ extensionId, pinnedToToolbar: true })'),
     close,
   }
 }
 
 const EXTENSION = 'WebExtensionPolicy.getByID("vault@fkn.app")'
+const KEYS = `Cc['@mozilla.org/webauthn/service;1'].getService(Ci.nsIWebAuthnService)`
 const firefox = async (isAllowed: boolean): Promise<Browser> => {
   const build = 'build/life-firefox'
   const { send, documents, close } = await openFirefox({
     build,
-    prefs: { 'network.dns.forceResolve': '127.0.0.1', 'extensions.webextOptionalPermissionPrompts': !isAllowed },
+    prefs: {
+      'network.dns.forceResolve': '127.0.0.1',
+      'extensions.webextOptionalPermissionPrompts': !isAllowed,
+      // no real security key, and never the window of the system
+      'security.webauth.webauthn_enable_softtoken': true,
+      'security.webauth.webauthn_enable_usbtoken': false,
+      'security.webauthn.enable_macos_passkeys': false,
+    },
   })
   const evaluateIn = async (context: string, expression: string) => {
     const { result, exceptionDetails } = await send('script.evaluate', { target: { context }, awaitPromise: true, expression: `(async () => JSON.stringify(await (${expression})))()` })
@@ -102,6 +118,8 @@ const firefox = async (isAllowed: boolean): Promise<Browser> => {
   await inWindow(`ChromeUtils.importESModule('resource://gre/modules/ExtensionPermissions.sys.mjs')
     .ExtensionPermissions.add('vault@fkn.app', { permissions: ['internal:privateBrowsingAllowed'], origins: [] })`)
   await send('webExtension.install', { extensionData: { type: 'path', path: resolve(build) } })
+
+  const key = await inWindow(`${KEYS}.addVirtualAuthenticator('ctap2_1', 'usb', true, true, true, true)`)
 
   type Context = { context: string, url: string }
   const search = async (url: string) => ((await send('browsingContext.getTree')).contexts as Context[]).findLast((tab) => tab.url.startsWith(url))?.context
@@ -125,6 +143,7 @@ const firefox = async (isAllowed: boolean): Promise<Browser> => {
       await inWindow(`void (gBrowser.selectedTab = gBrowser.addTrustedTab(${EXTENSION}.getURL('tab.html')))`)
     },
     sleep: () => inWindow(`${EXTENSION}.extension.terminateBackground()`),
+    touch: (how) => inWindow(`${KEYS}.setUserVerified('${key}', ${how === 'fine'})`),
     inWindow,
     inPopup: async (expression) => {
       const { value, error } = await inWindow(`new Promise((done) => {

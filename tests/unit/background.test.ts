@@ -221,6 +221,30 @@ test('nothing that is typed waits for a vault that nobody made', async () => {
   expect(Object.keys(storage.session.kept)).toEqual([])
 })
 
+test('after the passkey it goes back to the page, then closes its tab, and opens the popup only over an open vault', async () => {
+  const { ask } = browser
+  let did: unknown[] = []
+  const note = (name: string, answer?: object) => async (...given: unknown[]) => (did.push([name, ...given]), answer)
+  const update = async (id: number, change: object) => {
+    if (id === 9) throw new Error('No tab with id: 9.')
+    return note('tab', { id, windowId: 2 })(id, change)
+  }
+  Object.assign(chrome.tabs, { update, remove: note('close') })
+  Object.assign(chrome.windows, { update: note('window'), get: async () => ({ type: 'normal' }) })
+  Object.assign(chrome.action, { openPopup: note('popup') })
+  const goBack = async (active: boolean, from: number) => {
+    did = []
+    await ask('goBack', { id: 5, windowId: 1, active }, from)
+    return did
+  }
+  const [page, own] = [2, 1].map((id) => ['window', id, { focused: true }])
+  expect(await goBack(true, 7)).toEqual([['tab', 7, { active: true }], page, ['close', 5], ['popup', { windowId: 2 }]])
+  expect(await goBack(true, 9), 'the page is gone').toEqual([own, ['close', 5], ['popup', { windowId: 1 }]])
+  expect(await goBack(false, 7), 'they went on to another tab').toEqual([['close', 5]])
+  await ask('lock')
+  expect(await goBack(true, 7), 'they cancelled').toEqual([['tab', 7, { active: true }], page, ['close', 5]])
+})
+
 test('a vault that is taken off this device leaves nothing of the person, and the choices stay', async () => {
   const { storage, ask } = browser
   Object.assign(storage.session.kept, { draft: { id: 'one' }, 'typed 7': { password: 'secret' } })
