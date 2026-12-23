@@ -52,8 +52,10 @@ For the owner. Vault gets its own account at each store: GitHub holds keys of FK
 
 1. [Cloudflare](https://dash.cloudflare.com) > **Workers & Pages** > **Create application** > **Get started** > **Drag and drop your files**. Name
    it `vault`, drop the folder `src/site/public/carry` there, which is an empty page, **Deploy site**. The first release takes its place.
-2. In that project: **Custom domains** > **Set up a custom domain** > `vault.fkn.app`.
-3. **Account API tokens** > **Create token**, a custom one with **Cloudflare Pages: Edit**. It opens every Pages project of the account.
+2. In the domain `fkn.app`: **Rules** > `App names on fkn.app`, and add `"vault.fkn.app"` to its list. Without that, FKN takes the address for the
+   name of an app.
+3. In the project again: **Custom domains** > **Set up a custom domain** > `vault.fkn.app`.
+4. **Account API tokens** > **Create token**, a custom one with **Cloudflare Pages: Edit**. It opens every Pages project of the account.
 
 **Mozilla**
 
