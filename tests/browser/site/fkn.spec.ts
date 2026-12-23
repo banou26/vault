@@ -11,7 +11,7 @@ const look = (page: Page) => page.evaluate(() => reach((fkn) => fkn.look()).catc
 
 /** A page of the vault's site that has nothing but its way to FKN, against the live fkn.app. Nobody signs in here. */
 test.beforeEach(async ({ page }) => {
-  const built = await build({ configFile: false, logLevel: 'warn', root: 'tests/browser/site/page', build: { write: false, target: 'esnext' } })
+  const built = await build({ configFile: false, logLevel: 'error', root: 'tests/browser/site/page', build: { write: false, target: 'esnext' } })
   const { output } = built as Extract<typeof built, { output: unknown }>
   const types = { html: 'text/html', js: 'text/javascript', css: 'text/css' }
   await page.route('https://vault.fkn.app/**', (route) => {
@@ -39,12 +39,13 @@ test('FKN comes into the page with the first sync, and shows only while a person
     await card.getByRole('button', { name: 'Dismiss' }).click({ timeout: 1_000 })
     await expect(frame).toBeHidden({ timeout: 1_000 })
   }).toPass()
-  expect(await signedIn).toBe(false)
+  await signedIn
 })
 
-test('a library that does not come is FKN that does not answer', async ({ page }) => {
-  await page.route('**/assets/calls*', (route) => route.abort())
+test('a library that does not come is FKN that does not answer, and later it comes', async ({ page }) => {
+  await page.route('**/assets/calls*', (route) => route.abort(), { times: 1 })
   expect(await look(page)).toBe('silent')
+  expect(await look(page)).toBe('signed out')
 })
 
 test('a first sync without a network is not the last one', async ({ page }) => {

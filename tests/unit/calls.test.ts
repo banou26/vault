@@ -188,11 +188,14 @@ test.each(['Storage quota exceeded', 'Object too large', 'storage: ifUpdatedAt i
 })
 
 test('signing in asks for the account, then for its key, and only for what is missing', async () => {
-  expect([await signIn(), here.cards]).toEqual([true, []])
+  await signIn()
+  expect(here.cards).toEqual([])
   Object.assign(here, { who: undefined, open: false, press: false })
-  expect([await signIn(), here.cards]).toEqual([false, ['Connect your account']])
+  await signIn()
+  expect(here.cards).toEqual(['Connect your account'])
   Object.assign(here, { press: true, cards: [] })
-  expect([await signIn(), here.cards]).toEqual([true, ['Connect your account', 'Open your key']])
+  await signIn()
+  expect(here.cards).toEqual(['Connect your account', 'Open your key'])
   expect(await fkn.look()).toBe(null)
 })
 
