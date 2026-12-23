@@ -107,6 +107,22 @@ test('an edit goes on after the popup closed, and is saved before it is filled',
   await expect(search(page)).toBeVisible()
 })
 
+test('an unfinished login waits beside the page where it was begun', async ({ page }) => {
+  await stand(page, '/?popup')
+  await press(page, 'New login')
+  const password = await field(page, 'Password').inputValue()
+  await page.goto('/?popup&page=https://bank.example')
+  await search(page).press('Enter')
+  await expect.poll(() => calls(page)).toEqual([['fill', LOGINS.bank]])
+  await press(page, 'New login')
+  await expect(field(page, 'Website')).toHaveValue('https://bank.example')
+  await expect(field(page, 'Password')).not.toHaveValue(password)
+  await press(page, 'Cancel')
+  await page.goto('/?popup')
+  await expect(field(page, 'Password'), 'that website may have it already').toHaveValue(password)
+  expect(await kept(page)).toEqual(LOGINS)
+})
+
 test('it offers to save what somebody typed', async ({ page }) => {
   const typed = { name: 'shop.example', username: 'ada', password: 'q8Xw-new-3Lm!', 'site https://shop.example': true }
   await stand(page, '/?popup&offer')

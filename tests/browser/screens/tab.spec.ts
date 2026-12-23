@@ -263,6 +263,56 @@ test('a new login shows at once after it was saved', async ({ page }) => {
   await expect(page.locator('body'), 'not the list in between').toHaveAttribute('data-titles', 'New login,Bakery')
 })
 
+test('an edit that was left goes on, whatever else is edited meanwhile', async ({ page }) => {
+  const bank = page.getByRole('button', { name: 'Bank 40291177', exact: true })
+  await stand(page, '/?tab')
+  await press(page, 'New login')
+  await page.keyboard.type('Swimming pool')
+  const password = await field(page, 'Password').inputValue()
+  await page.goBack()
+  for (const way of ['Cancel', 'Save']) {
+    await bank.click()
+    await press(page, 'Edit')
+    await fill(page, 'Password', 'half of a new one')
+    await page.goBack()
+    await press(page, 'Edit')
+    await expect(field(page, 'Password')).toHaveValue('half of a new one')
+    await press(page, way)
+    await press(page, 'Back')
+    await press(page, 'New login')
+    await expect(field(page, 'Name'), `after ${way}`).toHaveValue('Swimming pool')
+    await expect(field(page, 'Password'), 'a website may have it already').toHaveValue(password)
+    await page.goBack()
+  }
+  await bank.click()
+  await press(page, 'Edit')
+  await expect(field(page, 'Password')).toHaveValue('half of a new one')
+
+  // the popup leaves another one while this tab is open
+  await page.evaluate(() => {
+    const login = { name: 'Bakery', sites: [], lines: [] }
+    sessionStorage.setItem('draft', JSON.stringify({ ...JSON.parse(sessionStorage.getItem('draft')!), bakery: { before: login, after: login } }))
+  })
+  await fill(page, 'Username', 'ada')
+  await expect.poll(() => page.evaluate(() => Object.keys(JSON.parse(sessionStorage.getItem('draft')!)))).toEqual([expect.any(String), 'bakery', 'bank'])
+})
+
+test('an edit goes on when its login is deleted meanwhile, and saving brings it back', async ({ page }) => {
+  await stand(page, '/?tab')
+  await page.getByRole('button', { name: 'Shop ada', exact: true }).click()
+  await press(page, 'Edit')
+  await fill(page, 'Password', 'q8Xw-new-3Lm!')
+  await page.evaluate(async () => {
+    await standIn.vault.remove('shop')
+    standIn.tell()
+    await new Promise((done) => setTimeout(done, 200))
+  })
+  await press(page, 'Save')
+  await expect(title(page)).toHaveText('Shop')
+  await press(page, 'Show Password')
+  await expect(page.locator('main')).toContainText('q8Xw-new-3Lm!')
+})
+
 test('a late answer of FKN leaves alone what somebody types meanwhile', async ({ page }) => {
   await share(page)
   await page.evaluate(() => {

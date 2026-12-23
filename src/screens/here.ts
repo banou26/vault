@@ -5,7 +5,7 @@ import type { Fields } from '../vault/items'
 import { isLogin, type Login, toLogin } from '../vault/login'
 import { hostOf } from '../vault/tidy'
 import type { Vault } from '../vault/vault'
-import type { Draft, Host } from './host'
+import type { Draft, Host, Page } from './host'
 
 export type Status = Awaited<ReturnType<Vault['status']>>
 /** `name` is never empty, and `text` is what a search looks through. */
@@ -21,9 +21,9 @@ export type Here = {
   refresh: () => Promise<void>
   /** The popup opens most places in the extension's tab instead. */
   go: (place: string, replace?: boolean) => void
-  /** The edit that is not finished. */
-  draft?: Draft
-  keep: (draft?: Draft) => void
+  draft: Draft
+  /** Without an `edit` that login has none any more. */
+  keep: (id: string, edit?: Draft[string]) => Promise<void>
   /** How the list was left, for the way back to it. */
   list: RefObject<{ query: string, rows: number, top: number }>
 }
@@ -54,8 +54,12 @@ export const countOf = (all: { fields: Fields }[]) => {
 /** By the word and not by its class, which an error loses on its way out of the extension's background. */
 export const whyOf = (error: unknown) => (error as { why?: string }).why ?? ''
 
-/** Or why this device's copy cannot be used: the disk gave back something else than was written, or a newer version of Vault wrote it. */
-export type Seen = { status: Status, items: Item[] } | 'damaged' | 'newer'
+/** The edits that were left beside this page, or in a tab. */
+export const leftAt = (draft: Draft, page?: Page) => Object.keys(draft).filter((id) => draft[id]!.origin === page?.origin)
+
+/** `why` this device's copy cannot be used: the disk gave back something else than was written, or a newer version of Vault wrote it. */
+export type Seen = { status: Status, items: Item[], why?: 'damaged' | 'newer' }
+const CLOSED: Status = { vault: true, open: false, shared: false, unsent: false, last: undefined }
 
 export const look = async (vault: Vault): Promise<Seen> => {
   try {
@@ -64,7 +68,7 @@ export const look = async (vault: Vault): Promise<Seen> => {
     return { status, items }
   } catch (error) {
     const why = whyOf(error)
-    if (why === 'damaged' || why === 'newer') return why
+    if (why === 'damaged' || why === 'newer') return { status: CLOSED, items: [], why }
     // it was locked in between, or the disk did not answer: an iPhone stops the process for it while Vault is in the background
     await new Promise((done) => setTimeout(done, 1000))
     return look(vault)

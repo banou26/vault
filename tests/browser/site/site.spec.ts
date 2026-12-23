@@ -4,7 +4,7 @@ import { join } from 'node:path'
 
 import { expect } from '@playwright/test'
 
-import { add, begin, damage, field, fill, names, PASSWORD, press, search, startDisk, stopDisk, test, title, unlock } from '../hands'
+import { add, begin, create, damage, field, fill, names, PASSWORD, press, search, startDisk, stopDisk, test, title, unlock } from '../hands'
 
 test.use({ timezoneId: 'Asia/Tokyo' })
 
@@ -233,6 +233,36 @@ test("the browser's own way back works", async ({ page }) => {
   await press(page, 'Cancel')
   await page.goto('/#login/nobody')
   await expect(names(page), 'a login that is not there').toHaveText(['Bank', 'Shop'])
+})
+
+test('the browser asks before what somebody typed is lost, and for nothing else', async ({ page }) => {
+  const asks = () => page.evaluate(() => !dispatchEvent(new Event('beforeunload', { cancelable: true })))
+  await begin(page)
+  await press(page, 'New login')
+  expect(await asks(), 'its password may be in use already').toBe(true)
+  await page.goBack()
+  await expect(search(page)).toBeVisible()
+  expect(await asks(), 'nobody typed anything').toBe(false)
+  await press(page, 'New login')
+  await page.keyboard.type('Cinema')
+  await page.goBack()
+  await expect(search(page)).toBeVisible()
+  expect(await asks()).toBe(true)
+  await press(page, 'New login')
+  await press(page, 'Cancel')
+  await expect(search(page)).toBeVisible()
+  expect(await asks()).toBe(false)
+
+  await press(page, 'New login')
+  await page.keyboard.type('Cinema')
+  await page.goBack()
+  await press(page, 'Settings')
+  await press(page, 'Remove from this device')
+  await press(page, 'Remove')
+  await create(page)
+  expect(await asks(), 'it was an edit of the vault that is gone').toBe(false)
+  await press(page, 'New login')
+  await expect(field(page, 'Name')).toHaveValue('')
 })
 
 test('the keyboard alone is enough', async ({ page, browserName }) => {

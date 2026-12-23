@@ -13,8 +13,11 @@ export type Settings = {
   never: string[]
 }
 
-/** An edit that is not finished. A new login has an id that the vault does not know yet, from the moment its form opens. */
-export type Draft = { id: string, before: Login, after: Login }
+/**
+ * The edits that are not finished, by the ids of their logins and the last one at the end. A new login has an id that the vault does not know yet, from the
+ * moment its form opens. `before` is what the form began with, and `origin` the web page beside it.
+ */
+export type Draft = Record<string, { before: Login, after: Login, origin?: string }>
 
 /** The web page beside the popup. */
 export type Page = {
@@ -40,7 +43,7 @@ export type Host = {
   /** Shows FKN's own sign-in, or its unlock. Answers whether FKN can be asked now. A popup is closed by then. */
   signIn: () => Promise<boolean>
   settings: { read: () => Promise<Settings>, write: (change: Partial<Settings>) => Promise<void> }
-  /** Keeps an edit while a popup is closed. */
+  /** Keeps the edits while a popup is closed. */
   draft: { read: () => Promise<Draft | undefined>, write: (draft?: Draft) => Promise<void> }
   /** Only in the popup. */
   page?: Page

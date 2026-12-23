@@ -22,11 +22,9 @@ export const Edit = ({ id, item }: { id: string, item?: Item }) => {
   const { fits, fill } = useFill()
   const { busy, said, run } = useWork()
   const form = useRef<HTMLFormElement>(null)
-  const [{ before, after }, show] = useState((): Draft => {
-    if (draft?.id === id) return draft
-    if (item) return { id, before: item.login, after: item.login }
-    const start = { name: page && hostOf(page.origin), password: newPassword(), sites: [page?.origin ?? ''], lines: [] }
-    return { id, before: { sites: [], lines: [] }, after: start }
+  const [{ before, after }, show] = useState((): Draft[string] => {
+    const start = item?.login ?? { name: page && hostOf(page.origin), password: newPassword(), sites: [page?.origin ?? ''], lines: [] }
+    return draft[id] ?? { before: start, after: start }
   })
   const [makes, setMakes] = useState(!item)
   const [signs, setSigns] = useState(true)
@@ -36,9 +34,9 @@ export const Edit = ({ id, item }: { id: string, item?: Item }) => {
   const [wrong, setWrong] = useState(-1)
 
   const set = (to: Partial<Login>) => {
-    const next = { id, before, after: { ...after, ...to } }
+    const next = { before, after: { ...after, ...to }, origin: page?.origin }
     show(next)
-    keep(next)
+    keep(id, next)
     setWrong(-1)
   }
   const plus = (name: string, to: Partial<Login>) => {
@@ -68,8 +66,8 @@ export const Edit = ({ id, item }: { id: string, item?: Item }) => {
       form.current!.querySelectorAll<HTMLInputElement>('[inputmode=url]')[wrong]!.focus()
       return setWrong(wrong)
     }
-    await vault.set(id, changes(before, login))
-    keep()
+    await vault.set(id, item ? changes(before, login) : toFields(login))
+    await keep(id)
     await refresh()
     if (fills && (await fill(id, login, toFields(login)))) return
     if (item) back()
@@ -79,8 +77,8 @@ export const Edit = ({ id, item }: { id: string, item?: Item }) => {
   return (
     <Screen
       title={item ? 'Edit' : 'New login'}
-      cancel={() => {
-        keep()
+      cancel={async () => {
+        await keep(id)
         back()
       }}
       beside={<button class="main" form="edit" aria-disabled={busy}>{fills ? 'Save and fill' : 'Save'}</button>}

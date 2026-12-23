@@ -29,6 +29,9 @@ export const names = (page: Page) => page.locator('.row b')
 
 export const begin = async (page: Page, address = '/') => {
   await page.goto(address)
+  await create(page)
+}
+export const create = async (page: Page) => {
   await press(page, 'Create a vault')
   await fill(page, 'Main password', PASSWORD)
   await fill(page, 'Again', PASSWORD)

@@ -1,6 +1,7 @@
 import type { Draft, Host, Settings } from '../screens/host'
 import type { Kept, Store } from '../vault/device'
 import { alone, store } from '../vault/disk'
+import { equal } from '../vault/items'
 import { startVault } from '../vault/vault'
 import { reach, signIn } from './fkn'
 
@@ -56,7 +57,12 @@ const sendLater = () => send().then(tell, () => {})
 sendLater()
 setInterval(sendLater, 15 * MINUTE)
 
-let draft: Draft | undefined
+// it holds passwords, so it stays in this page, and the browser asks before the page goes
+let draft: Draft = {}
+addEventListener('beforeunload', (event) => {
+  // a new login that nobody typed into has a password that may be in use, but once its form is left nobody would know what the question is about
+  if (Object.values(draft).some(({ before, after }) => location.hash === '#edit' || !equal(before, after))) event.preventDefault()
+})
 
 export const host: Host = {
   vault,
@@ -70,12 +76,5 @@ export const host: Host = {
     read: async () => read(),
     write: async (change) => localStorage.setItem('settings', JSON.stringify({ ...read(), ...change })),
   },
-  // it holds passwords, so it stays in this page, and the browser asks before the page goes
-  draft: {
-    read: async () => draft,
-    write: async (next) => {
-      draft = next
-      onbeforeunload = next ? (event) => event.preventDefault() : null
-    },
-  },
+  draft: { read: async () => draft, write: async (next = {}) => void (draft = next) },
 }

@@ -120,14 +120,13 @@ const lossOf = ({ shared, unsent, last }: Status) =>
 
 /** Sends what waits here first, so that it says what is really lost. `next` is the place to go on from. */
 export const Remove = ({ text, next = '', close }: { text?: string, next?: string, close: () => void }) => {
-  const { host: { vault }, status, keep, refresh, go } = useHere()
+  const { host: { vault }, status, refresh, go } = useHere()
   const [isKnown, setKnown] = useState(!status.shared)
   useEffect(() => {
     if (!isKnown) vault.sync().then(refresh).catch(() => {}).finally(() => setKnown(true))
   }, [])
   const forget = async () => {
     await vault.forget()
-    keep()
     await refresh()
     go(next, true)
   }
