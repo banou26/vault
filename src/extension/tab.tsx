@@ -9,7 +9,7 @@ render(<App host={{ ...host, steps }} />, document.getElementById('app')!)
 
 // the popup sends the person here for it: Firefox shows them no question there, and Chrome closes it when they cancel
 if (location.hash === '#passkey') {
-  await unlockWithPasskey(background)
+  const opened = await unlockWithPasskey(background)
   // in Firefox they can type the main password meanwhile, and go on here
-  if (location.hash === '#passkey') await background.goBack((await chrome.tabs.getCurrent())!, Number(location.search.slice(1)))
+  if (location.hash === '#passkey') await background.goBack((await chrome.tabs.getCurrent())!, Number(location.search.slice(1)), opened)
 }

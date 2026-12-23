@@ -69,16 +69,18 @@ const asked = {
     const { state } = await vault.sync()
     return !['signed out', 'shut', 'silent'].includes(state)
   },
-  /** From the tab that asked for a passkey to the page where the person was, and once the vault is open the popup goes on there. */
-  goBack: async (own: chrome.tabs.Tab, from: number) => {
+  /** From the tab that asked for a passkey to the page where the person was. When it `opened` the vault, the popup goes on there. */
+  goBack: async (own: chrome.tabs.Tab, from: number, opened: boolean) => {
     // they went on to another tab meanwhile
     if (!own.active) return chrome.tabs.remove(own.id!)
+    // the question also ends by itself, and by then they may be in another program
+    const { focused } = await chrome.windows.get(own.windowId)
     // by its id: Chrome would rather show another tab that was opened from that page
     const page = (await chrome.tabs.update(from, { active: true }).catch(() => undefined)) ?? own
-    await chrome.windows.update(page.windowId, { focused: true })
+    if (opened || focused) await chrome.windows.update(page.windowId, { focused: true })
     // first the tab: Chrome closes a popup when another tab goes, and Firefox opens none
     await chrome.tabs.remove(own.id!)
-    if (key()) await openPopup(page).catch(() => {})
+    if (opened) await openPopup(page).catch(() => {})
   },
 }
 export type Background = typeof asked
