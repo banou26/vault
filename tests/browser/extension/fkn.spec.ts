@@ -113,7 +113,8 @@ for (const name of ['chrome', 'firefox'] as const) {
         }
         await works()
         await goTo(tab?.id)
-        await expect.poll(device.open).toHaveLength(1)
+        // it comes back without one for some milliseconds, and nobody would know it as ours
+        await expect.poll(() => device.evaluate(`browser.tabs.get(${tab?.id}).then(({ url }) => url)`)).toContain('/carry/')
         await goTo(before.id)
         await works()
       })
