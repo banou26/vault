@@ -14,6 +14,7 @@ inBoth((rig) => {
     }
     await ask('create', PASSWORD)
     expect(await ask('signIn')).toEqual({ value: true })
+    expect(await ask('sync')).toMatchObject({ value: { state: 'empty', account: 'Ben' } })
     await ask('replace', null)
     await ask('set', 'one', { name: 'one', password: 'secret' })
     await expect.poll(version).toBe(2)

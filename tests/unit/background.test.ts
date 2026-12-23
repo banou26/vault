@@ -137,14 +137,16 @@ test('every quarter of an hour it sends what waits, and asks FKN for nothing els
   await ask('set', 'one', { password: 'secret' })
   await heard.alarm!({ name: 'sync' })
   expect(fkn.asked, 'it is only on this device').toBe(0)
+  await ask('sync')
   await ask('replace', null)
+  fkn.asked = 0
   await heard.alarm!({ name: 'sync' })
-  expect([fkn.asked, await isUnsent()]).toEqual([1, false])
+  expect([fkn.asked, await isUnsent()]).toEqual([0, false])
   fkn.isReached = false
   await ask('set', 'one', { password: 'another' })
-  await vi.waitFor(() => expect(fkn.asked).toBe(2))
+  await vi.waitFor(() => expect(fkn.asked).toBe(1))
   expect(await isUnsent()).toBe(true)
   fkn.isReached = true
   await heard.alarm!({ name: 'sync' })
-  expect([fkn.asked, await isUnsent()]).toEqual([3, false])
+  expect([fkn.asked, await isUnsent()]).toEqual([2, false])
 })
