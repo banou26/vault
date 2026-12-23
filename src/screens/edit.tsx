@@ -73,7 +73,7 @@ export const Edit = ({ id, item }: { id: string, item?: Item }) => {
     await keep(id)
     await refresh()
     if (fills) {
-      if (await fill(id, login, toFields(login))) return
+      if (await fill(id, login, toFields(login), item?.login.password ?? '')) return
       show({ id, before: login, after })
       return 'Not filled'
     }

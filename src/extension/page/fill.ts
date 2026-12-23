@@ -1,6 +1,6 @@
 import { forms, isCode, type Kind, kinds } from './fields'
 
-export type Values = { [kind in Kind]?: string }
+export type Values = { username?: string, password?: string, before?: string, code?: string }
 
 const rootOf = (field: HTMLInputElement) => field.getRootNode() as Document | ShadowRoot
 /** Not by `:focus`, which says no while the popup is open. No test here can tell: in their browsers every page has the keyboard. */
@@ -45,20 +45,27 @@ const type = (field: HTMLInputElement, value: string) => {
 
 const look = () => ({ origin: self.origin, kinds: [...new Set(signIns().flatMap((found) => [...found.values()]))] })
 
-const fill = (address: string, values: Values): Kind[] => {
+const fill = (address: string, { username, password, before = password, code }: Values): Kind[] => {
   // 'null' stands for a frame that belongs to no site, and for every address that is none of the web, such as one of an app
   if (self.origin === 'null' || self.origin !== new URL(address).origin) return []
   const all = signIns()
   const wanted =
     all.find((found) => [...found.keys()].some(hasKeyboard)) ??
-    all.find((found) => [...found.values()].some((kind) => kind !== 'username' && values[kind])) ??
+    all.find((found) => [...found.values()].some((kind) => (kind === 'password' && password) || (kind === 'code' && code))) ??
     all[0]
   if (!wanted) return []
-  const hasOld = [...wanted.values()].includes('password')
+  const has = (kind: Kind) => [...wanted.values()].includes(kind)
+  const given: Record<Kind, string | undefined> = {
+    username,
+    // only a page that asks for both gets the one from before an edit, and nothing new when they are the same
+    password: has('newPassword') ? before : password,
+    newPassword: has('password') && before === password ? undefined : password,
+    code,
+  }
   const codes = [...wanted.keys()].filter((field) => wanted.get(field) === 'code')
   const filled = new Set<Kind>()
   for (const [field, kind] of wanted) {
-    const value = values[kind] ?? (kind === 'newPassword' && !hasOld ? values.password : undefined)
+    const value = given[kind]
     // a code can have a box for each digit
     const digit = value?.length === codes.length ? value[codes.indexOf(field)] : undefined
     if (value && type(field, digit ?? value)) filled.add(kind)

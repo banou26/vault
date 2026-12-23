@@ -13,7 +13,7 @@ type Page = string | { html: string, path?: string, host?: string }
 /** A page for each of these names. */
 const each = (names: string, title: string, page: (name: string) => Page) => Object.fromEntries(names.split(' ').map((name) => [`${title} ${name}`, page(name)]))
 
-/** `gets` is what a field should get when all four values are asked for. Every other field stays as it was. */
+/** `gets` is what a field should get, and `newPassword` is one that an edit has just made. Every other field stays as it was. */
 const pages: Record<string, Page> = {
   'an ordinary form': '<form><input name="email" gets="username"><input type="password" gets="password"><button>Sign in</button></form>',
   'by autocomplete alone': '<input name="a"><input name="b" autocomplete="username webauthn" gets="username"><input name="c"><input name="d" type="password" autocomplete="current-password" gets="password">',
@@ -99,7 +99,8 @@ inBoth((rig) => {
       const wanted = await rig().evaluate('[...new Set(all("[gets]").map((field) => field.getAttribute("gets")))].sort()')
       const [seen] = await rig().look()
       expect((seen?.kinds ?? []).toSorted()).toEqual(wanted)
-      if (seen) expect((await rig().fill(seen, rig().address('', where), values)).toSorted()).toEqual(wanted)
+      const given = wanted.includes('newPassword') ? { ...values, password: values.newPassword, before: values.password } : values
+      if (seen) expect((await rig().fill(seen, rig().address('', where), given)).toSorted()).toEqual(wanted)
       const fields: Field[] = await rig().evaluate('all("input").map((field) => [field.getAttribute("gets"), field.value, field.defaultValue])')
       const codes = fields.filter(([gets]) => gets === 'code')
       const right = fields.map((field) => {

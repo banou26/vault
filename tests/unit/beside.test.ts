@@ -41,9 +41,9 @@ test('a login goes only where it was saved for, whoever asks', async () => {
   expect(await plain.fill(login('https://shop.example')), 'on http').toBe(false)
   expect(parts.filled).toEqual([])
 
-  expect(await page.fill(login('https://shop.example'))).toBe(true)
-  expect(await plain.fill(login('http://shop.example'))).toBe(true)
-  const values = { username: 'ada', password: 'secret', code: undefined }
+  expect(await page.fill(login('https://shop.example'), 'first')).toBe(true)
+  expect(await plain.fill(login('http://shop.example'), 'first')).toBe(true)
+  const values = { username: 'ada', password: 'secret', before: 'first', code: undefined }
   expect(parts.filled).toEqual(['https', 'http'].map((scheme) => [documentAt(`${scheme}://shop.example`), `${scheme}://shop.example`, values]))
 })
 

@@ -48,6 +48,32 @@ inBoth((rig) => {
     }
   })
 
+  test('after an edit the old password and the new one, where a page asks for both, and for a new login only the new one', async () => {
+    const { ask, popup, visit, originOf } = rig()
+    await ask('set', 'one', { name: 'Shop', username: 'ada', password: 'first', [`site ${originOf('shop.example')}`]: true })
+    const change = `<form>${'<input type="password">'.repeat(3)}<button>Change</button></form>`
+    const page = await visit(change)
+    const save = async (button: string, password: string) => {
+      await popup.press(button)
+      await expect.poll(popup.text).toContain('Save and fill')
+      await popup.type('Password', password)
+      await popup.press('Save and fill')
+      await expect.poll(popup.isOpen).toBe(false)
+    }
+    await popup.open()
+    await expect.poll(popup.text).toContain('ada')
+    await popup.press('Show Shop')
+    await expect.poll(popup.text).toContain('Edit')
+    await save('Edit', 'second')
+    expect(await page.values()).toEqual(['first', 'second', 'second'])
+
+    await page.go(page.address(change))
+    await popup.open()
+    await expect.poll(popup.text).toContain('ada')
+    await save('New login', 'third')
+    expect(await page.values()).toEqual(['', 'third', 'third'])
+  })
+
   test('the page itself before a frame, and no frame of another website', async () => {
     const { ask, popup, visit, originOf, documents } = rig()
     const hosts = ['shop.example', 'login.shop.example', 'bank.example'] as const

@@ -108,6 +108,7 @@ const mutants = [
   ['another host on http is near', 'site', "page.protocol === 'https:' && sites", 'sites'],
   ['a login goes to a website it was not saved for', '../extension/beside', "groupOf(sites, page) === 'other'", 'false'],
   ['a frame of another website is filled', '../extension/beside', 'origin === site || isNear(origin, site)', 'origin'],
+  ['a page that asks for the old password gets the new one', '../extension/beside', 'password, before, code', 'password, code'],
   ['a page that never answers holds up the popup', '../extension/beside', 'Promise.race([look(tabId), late])', 'look(tabId)'],
   ['an answer that got lost leaves the popup empty', '../extension/beside', 'offer(tabId, kinds).catch(() => undefined)', 'offer(tabId, kinds)'],
   ['a popup in a window of its own is for another tab', '../extension/beside', 'Number(location.search.slice(1))', '0'],

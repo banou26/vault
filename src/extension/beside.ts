@@ -22,11 +22,11 @@ export const beside = async (): Promise<Page | undefined> => {
     origin: seen?.origin ?? site,
     kinds,
     isNear: (address) => isNear(address, page.origin),
-    fill: async (fields) => {
+    fill: async (fields, before) => {
       const { sites, username, password, code: secret } = toLogin(fields)
       if (!seen || groupOf(sites, page) === 'other') return false
       const now = secret && (await code(secret).catch(() => undefined))?.code
-      const filled = await fill(seen, page.origin, { username, password, code: now }).catch(() => [])
+      const filled = await fill(seen, page.origin, { username, password, before, code: now }).catch(() => [])
       if (filled.length) close()
       return filled.length > 0
     },
