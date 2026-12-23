@@ -65,7 +65,8 @@ export const App = ({ host }: { host: Host }) => {
   if (!seen) return null
 
   const { status, items } = seen === 'damaged' ? NOTHING : seen
-  const [name, id] = place.split('/') as [string, string?]
+  const name = place.split('/')[0]!
+  const id = place.slice(name.length + 1)
   const item = items.find((item) => item.id === id)
   const Place = PLACES[name] ?? List
   const screen =

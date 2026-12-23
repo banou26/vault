@@ -288,7 +288,8 @@ test('what goes in comes out: import, export and a backup', async ({ page, brows
   const login = { username: '40291177', password: 'wide-Harbor-41!', uris: [{ uri: 'https://bank.example' }] }
   const bitwarden = { encrypted: false, folders: [{ id: 'f1', name: 'Money' }], items: [
     { id: 'b4e3', type: 1, name: 'Bank', folderId: 'f1', login },
-    { id: 'c5f2', type: 2, name: 'Wi-Fi', notes: 'attic', secureNote: { type: 0 } },
+    // another program may have any text there
+    { id: 'c5/f2 "ü"', type: 2, name: 'Wi-Fi', notes: 'attic', secureNote: { type: 0 } },
   ] }
   const choose = (name: string, buffer: Buffer) => page.locator('input[type=file]').setInputFiles({ name, mimeType: 'text/plain', buffer })
   const saved = async (button: () => Promise<void>) => {
