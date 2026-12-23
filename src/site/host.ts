@@ -10,6 +10,8 @@ const MINUTE = 60_000
 /** Tells every window of this site to look again, this one too: a channel does not hear itself, so each listener has one of its own. */
 const channel = new BroadcastChannel('vault')
 const tell = () => channel.postMessage(null)
+// each window has opened the vault for itself, so a lock that somebody asks for goes to all of them
+channel.onmessage = ({ data }) => data === 'lock' && vault.lock()
 
 let isAsked = false
 const told: Store = {
@@ -65,7 +67,13 @@ addEventListener('beforeunload', (event) => {
 })
 
 export const host: Host = {
-  vault,
+  vault: {
+    ...vault,
+    lock: () => {
+      vault.lock()
+      channel.postMessage('lock')
+    },
+  },
   listen: (heard) => {
     const ear = new BroadcastChannel('vault')
     ear.onmessage = heard

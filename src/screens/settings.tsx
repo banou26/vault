@@ -26,7 +26,7 @@ const Switch = ({ name, isOn, turn }: { name: string, isOn: boolean, turn: () =>
 )
 
 export const Settings = () => {
-  const { host, status, items } = useHere()
+  const { host, status, items, refresh } = useHere()
   const { vault, steps } = host
   const { said, run } = useWork()
   const [choices, setChoices] = useState<Choices>()
@@ -37,6 +37,10 @@ export const Settings = () => {
 
   const write = (change: Partial<Choices>) => run(() => host.settings.write(change).finally(read))
   const save = async () => download(`vault-${today()}.vault`, (await vault.backup())!)
+  const lock = async () => {
+    await vault.lock()
+    await refresh()
+  }
   const deleted = items.filter(({ deleted }) => deleted).length
   return (
     <Screen title="Settings" back={back} said={said}>
@@ -58,6 +62,7 @@ export const Settings = () => {
             <Icon of="next" />
           </label>
         </li>
+        <li><button type="button" onClick={() => run(lock)}>Lock now</button></li>
         {steps && (
           <>
             <Switch name="Icon in login fields" isOn={choices.icon} turn={() => write({ icon: !choices.icon })} />

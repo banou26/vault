@@ -229,6 +229,21 @@ test('two tabs show the same, and an edit in each of them stays', async ({ page,
   await expect(page.getByText('No logins yet'), 'a login that is gone is not shown').toBeVisible()
 })
 
+test('Lock now locks every tab at once', async ({ page, context }) => {
+  await begin(page)
+  await add(page, SHOP)
+  const other = await context.newPage()
+  await other.goto('/')
+  await unlock(other)
+  await expect(names(other)).toHaveText(['Shop'])
+  await press(page, 'Back')
+  await press(page, 'Settings')
+  await press(page, 'Lock now')
+  await expect(field(page, 'Main password')).toBeVisible()
+  await expect(field(other, 'Main password')).toBeVisible()
+  await expect(other.locator('body')).not.toContainText('Shop')
+})
+
 test("the browser's own way back works", async ({ page }) => {
   await begin(page)
   await add(page, BANK)
