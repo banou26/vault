@@ -164,6 +164,18 @@ inBoth((rig) => {
     await expect.poll(popup.text).toContain('Save this login?')
   })
 
+  test('it waits for somebody who types, and not for a field that only has the keyboard', async () => {
+    const { popup } = rig()
+    const page = await signIn(formOf(username + password, '<textarea autofocus></textarea>'))
+    await expect.poll(() => page.evaluate('document.activeElement.localName').catch(() => '')).toBe('textarea')
+    for (let letters = 1; letters <= 20; letters += 1) {
+      await page.type('a')
+      expect(await popup.isOpen(), `after ${letters} letters`).toBe(false)
+      await wait(200)
+    }
+    await expect.poll(popup.text).toContain('Save this login?')
+  })
+
   test('nothing is left of it once the tab is closed', async () => {
     const { inside, ask } = rig()
     await ask('lock')

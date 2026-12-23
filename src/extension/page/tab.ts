@@ -21,6 +21,14 @@ export const look = async (tabId: number): Promise<Seen[]> => {
   return (await page).length ? page : all
 }
 
+/** Whether somebody types in a tab, or did in the last five seconds. */
+export const isTyping = async (tabId: number) => {
+  // a page stays active for that long after a key, and also after a press, which leaves the keyboard in one of these
+  const func = () => navigator.userActivation.isActive && !document.activeElement?.matches('body, a, button')
+  const [answer] = await chrome.scripting.executeScript({ target: { tabId }, func, injectImmediately: true }).catch(() => [])
+  return !!answer?.result
+}
+
 /** Fills one document, and only while it has the address that the login belongs to. Answers what it filled. */
 export const fill = async ({ tabId, documentId }: Seen, address: string, values: Values): Promise<Kind[]> => {
   const [answer] = await run({ tabId, documentIds: [documentId] }, (...given: [string, Values]) => vault.fill(...given), [address, values])

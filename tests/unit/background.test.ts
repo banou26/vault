@@ -9,10 +9,10 @@ import { account, computer } from '../fakes'
 // What a browser test cannot do: a computer that sleeps or locks, and a quarter of an hour
 
 const fkn = { asked: 0, isReached: true }
-const parts = vi.hoisted(() => ({}) as { disk: ReturnType<typeof computer>, reach: Reach, seen: Omit<Seen, 'tabId'>[] })
+const parts = vi.hoisted(() => ({}) as { disk: ReturnType<typeof computer>, reach: Reach, seen: Omit<Seen, 'tabId'>[], isTyping: boolean })
 vi.mock('../../src/vault/disk', () => ({ get store() { return parts.disk.store }, get alone() { return parts.disk.alone } }))
 vi.mock('../../src/extension/fkn', () => ({ get reach() { return parts.reach }, signIn: async () => {} }))
-vi.mock('../../src/extension/page/tab', () => ({ look: async () => parts.seen }))
+vi.mock('../../src/extension/page/tab', () => ({ look: async () => parts.seen, isTyping: async () => parts.isTyping }))
 
 type Listener = (...given: unknown[]) => unknown
 const startBrowser = () => {
@@ -182,6 +182,22 @@ test('a password that the website did not take is not offered, but a new one alw
   await expect.poll(waits).toBeDefined()
   await look()
   expect(await offered(kinds)).toMatchObject({ password: 'another' })
+})
+
+test('the offer opens by itself, but not while somebody types', async () => {
+  let opened = 0
+  Object.assign(chrome.tabs, { get: async () => ({ active: true, url: 'https://shop.example/' }) })
+  Object.assign(chrome.windows, { get: async () => ({ type: 'normal' }) })
+  Object.assign(chrome.action, { openPopup: async () => void (opened += 1) })
+  parts.isTyping = true
+  vi.useFakeTimers({ toFake: ['Date', 'setTimeout'] })
+  browser.type(SIGN_IN)
+  await expect.poll(() => vi.getTimerCount()).toBe(1)
+  await vi.advanceTimersByTimeAsync(5000)
+  expect(opened).toBe(0)
+  parts.isTyping = false
+  await vi.advanceTimersByTimeAsync(2000)
+  expect(opened).toBe(1)
 })
 
 test('what is typed goes with its tab, whichever call is the first to hear that it is gone', async () => {

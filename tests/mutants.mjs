@@ -135,6 +135,7 @@ const mutants = [
   ['a username that comes alone takes the place of a password', '../extension/offer', '{ ...waits, alone: typed.username }', '{ ...waits, ...typed, password: undefined }'],
   ['who opens the popup to fill gets the offer', '../extension/offer', 'typed.newPassword || isCalm(kinds) ? found : undefined', 'found'],
   ['a password that the website did not take is offered', '../extension/offer', 'if (asksAgain && !newPassword) await drop(tabId)', ''],
+  ['the offer takes the keyboard from somebody who types', '../extension/offer', ' && !(await isTyping(tabId))', ''],
   ['what waits is lost on the way to another website', '../extension/offer', '&& isNear(origin, site) && kinds', '&& kinds'],
   ['a choice that is taken back stays', '../extension/settings', 'value === undefined ? [name] : []', '[]'],
 ]

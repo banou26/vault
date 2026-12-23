@@ -6,7 +6,7 @@ import type { Vault } from '../vault/vault'
 import { isNear } from './near'
 import type { Kind } from './page/fields'
 import type { Typed } from './page/page'
-import { look } from './page/tab'
+import { isTyping, look } from './page/tab'
 import { settings } from './settings'
 
 /**
@@ -65,7 +65,7 @@ export const startOffers = (vault: Pick<Vault, 'key' | 'list' | 'status'>) => {
     return typed.newPassword || isCalm(kinds) ? found : undefined
   }
 
-  /** Keeps a dot on the button, and opens the popup once the page has been calm for a second. After the vault was locked there is only the dot. */
+  /** Keeps a dot on the button, and opens the popup once page and person have been calm for a second. After the vault was locked there is only the dot. */
   const watch = async (tabId: number, { site, turn, newPassword }: Waiting, documentId: string) => {
     let opens = true
     for (let calm = 0; (await read(tabId))?.turn === turn; await new Promise((done) => setTimeout(done, 1000))) {
@@ -78,7 +78,7 @@ export const startOffers = (vault: Pick<Vault, 'key' | 'list' | 'status'>) => {
         other !== documentId && isNear(origin, site) && kinds.includes('password') && !kinds.includes('newPassword'))
       if (asksAgain && !newPassword) await drop(tabId)
       opens &&= !!vault.key()
-      calm = opens && tab.active && tab.url?.startsWith('http') && seen.every(({ kinds }) => isCalm(kinds)) ? calm + 1 : 0
+      calm = opens && tab.active && tab.url?.startsWith('http') && seen.every(({ kinds }) => isCalm(kinds)) && !(await isTyping(tabId)) ? calm + 1 : 0
       if (calm > 1) opens = await openPopup(tab).then(() => false, () => true)
     }
     if (!(await read(tabId))) await chrome.action.setBadgeText({ tabId, text: '' })
