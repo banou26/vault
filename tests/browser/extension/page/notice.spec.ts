@@ -43,10 +43,11 @@ inBoth((rig) => {
       for (const name of ['input', 'click', 'submit']) addEventListener(name, (event) => event.stopImmediatePropagation(), true)
     </script>`, pressButton],
     'beside decoys': [`<form action="/in"><div hidden><input name="user"><input type="password" class="no"></div>${fields}<button>Sign in</button></form>`, pressButton],
-    'before something else': [`<form action="/in">${fields}<button>Sign in</button></form><textarea></textarea>`, async (page) => {
-      await page.key('Tab')
-      await page.key('Tab')
-      await page.type('hello')
+    'before something else': [`<form action="/in">${fields}<input name="captcha"><button>Sign in</button></form><textarea></textarea>`, async (page) => {
+      for (const text of ['x7k', '', 'hello']) {
+        await page.key('Tab')
+        await page.type(text)
+      }
       await pressButton(page)
     }],
   }
