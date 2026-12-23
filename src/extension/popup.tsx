@@ -3,7 +3,7 @@ import { render } from 'preact'
 import { App } from '../screens/app'
 import type { Page } from '../screens/host'
 import { beside } from './beside'
-import { host } from './host'
+import { background, host } from './host'
 
 /** The tab's address says which page the popup is beside, as that of a popup in a window of its own does. */
 const openTab = async (place: string) => {
@@ -18,15 +18,17 @@ const show = (page?: Page) => render(<App key={page?.offer?.id ?? ''} host={{ ..
 
 const page = await beside()
 show(page)
-// while the vault is locked nobody can tell whether what was typed is new
-if (page && !page.offer) {
+/** While the vault is locked nobody can tell whether what was typed is new. Later the person is busy with something else here. */
+const offerOnceOpen = async () => {
+  if (!page || page.offer || (await background.status()).open) return
   const stop = host.listen(async () => {
-    const { offer } = (await beside()) ?? {}
-    if (!offer) return
+    if (!(await background.status()).open) return
     stop()
-    show({ ...page, offer })
+    const { offer } = (await beside()) ?? {}
+    if (offer) show({ ...page, offer })
   })
 }
+void offerOnceOpen()
 
 // Firefox does not always hand the keyboard to a popup that was opened by a script. Asked again it does: 18 times of 18, against 10
 if (import.meta.env.MODE === 'firefox') {

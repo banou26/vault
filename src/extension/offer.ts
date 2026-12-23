@@ -35,9 +35,6 @@ export const compare = (typed: Omit<Waiting, 'turn'>, logins: Awaited<ReturnType
   return known ? { id: known.id, fields: { password: now } } : { id, fields: { name: hostOf(site), username, password: now, [`site ${site}`]: true } }
 }
 
-/** Whether a page asks for no password and no code. */
-const isCalm = (kinds: Kind[]) => kinds.every((kind) => kind === 'username')
-
 /** A badge without a word. An ordinary space would leave a thin line of it in Firefox. */
 const DOT = '\u00a0'
 const nameOf = (tabId: number) => `typed ${tabId}`
@@ -62,7 +59,7 @@ export const startOffers = (vault: Pick<Vault, 'key' | 'list' | 'status'>) => {
     const found = compare(typed, await vault.list())
     if (!found) await drop(tabId)
     // a page that still asks did not take the password, or not yet, and the person came to fill
-    return typed.newPassword || isCalm(kinds) ? found : undefined
+    return typed.newPassword || !kinds.length ? found : undefined
   }
 
   /** Keeps a dot on the button, and opens the popup once page and person have been calm for a second. After the vault was locked there is only the dot. */
@@ -78,10 +75,11 @@ export const startOffers = (vault: Pick<Vault, 'key' | 'list' | 'status'>) => {
         other !== documentId && isNear(origin, site) && kinds.includes('password') && !kinds.includes('newPassword'))
       if (asksAgain && !newPassword) await drop(tabId)
       opens &&= !!vault.key()
-      calm = opens && tab.active && tab.url?.startsWith('http') && seen.every(({ kinds }) => isCalm(kinds)) && !(await isTyping(tabId)) ? calm + 1 : 0
+      calm = opens && tab.active && tab.url?.startsWith('http') && !seen.length && !(await isTyping(tabId)) ? calm + 1 : 0
       if (calm > 1) opens = await openPopup(tab).then(() => false, () => true)
     }
-    if (!(await read(tabId))) await chrome.action.setBadgeText({ tabId, text: '' })
+    // a sign-in that came after this one sets its own again
+    await chrome.action.setBadgeText({ tabId, text: '' })
   }
 
   return {
@@ -93,9 +91,11 @@ export const startOffers = (vault: Pick<Vault, 'key' | 'list' | 'status'>) => {
         if (!offers || never.includes(site) || !(await vault.status()).vault) return undefined
         const before = await read(tabId)
         const turn = newId()
-        const waits: Waiting = before && isNear(before.site, site) ? before : { id: newId(), site, turn }
         const isWhole = typed.password || typed.newPassword
-        // one that comes alone leaves the sign-in that waits as it is: after a new account a page can ask for another address
+        // the same username once more, alone: the website did not take the password, and wants to know where to send a new one
+        const isRefused = !isWhole && !before?.newPassword && isSame(before?.username, typed.username!)
+        const waits: Waiting = before && !isRefused && isNear(before.site, site) ? before : { id: newId(), site, turn }
+        // another one that comes alone leaves the sign-in that waits as it is: the next page can ask for one more address
         const next: Waiting = isWhole ? { id: waits.id, username: waits.alone ?? waits.username, ...typed, site, turn } : { ...waits, alone: typed.username }
         await chrome.storage.session.set({ [nameOf(tabId)]: next })
         await chrome.alarms.create(nameOf(tabId), { delayInMinutes: 5 })

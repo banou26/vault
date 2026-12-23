@@ -160,6 +160,24 @@ test('a username that comes alone is for the password after it, and takes the pl
   expect(waits()).not.toHaveProperty('username', 'eve')
 })
 
+test('whoever types the same username once more, alone, was not let in', async () => {
+  const { type, waits } = browser
+  const badges: string[] = []
+  Object.assign(chrome.action, { setBadgeText: async ({ text }: { text: string }) => void badges.push(text) })
+  type(SIGN_IN)
+  await expect.poll(waits).toMatchObject(SIGN_IN)
+  await expect.poll(() => badges).not.toEqual([])
+  type({ username: 'Ada' })
+  await expect.poll(waits).toMatchObject({ alone: 'Ada' })
+  expect(waits()).not.toHaveProperty('password')
+  await expect.poll(() => badges.at(-1), { timeout: 3000 }).toBe('')
+
+  type({ username: 'ada', newPassword: 'new' })
+  await expect.poll(waits).toMatchObject({ newPassword: 'new' })
+  type({ username: 'ada' })
+  await expect.poll(waits, { message: 'the page after a new account can ask for a sign-in' }).toMatchObject({ newPassword: 'new', alone: 'ada' })
+})
+
 test('a password that the website did not take is not offered, but a new one always is', async () => {
   const { ask, type, waits } = browser
   const kinds = ['username', 'password'] satisfies Seen['kinds']
@@ -170,7 +188,7 @@ test('a password that the website did not take is not offered, but a new one alw
   type(SIGN_IN)
   await expect.poll(waits).toMatchObject(SIGN_IN)
   await look()
-  expect([await offered(kinds), await offered(['code'])], 'the page still asks, and may not have an answer yet').toEqual([undefined, undefined])
+  for (const asks of [kinds, ['code'], ['username']]) expect(await offered(asks), 'the page still asks, and may not have an answer yet').toBeUndefined()
   expect(await offered([])).toMatchObject(SIGN_IN)
 
   show('second', 'https://bank.example')

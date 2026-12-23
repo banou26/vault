@@ -99,6 +99,46 @@ inBoth((rig) => {
     await expect.poll(() => passwords(rig())).toEqual(['right'])
   })
 
+  test('a password that was refused in the same page is not offered on the one for a forgotten password', async () => {
+    const { popup } = rig()
+    const forgotten = `<form name="forgot-password" action="/in" method="post">${username}<button>Go on</button></form>`
+    const page = await signIn(`${form}<a href="/next?${encodeURIComponent(forgotten)}">Forgot it?</a>
+      <script>document.querySelector('form').onsubmit = (event) => event.preventDefault()</script>`)
+    await page.press('a')
+    await expect.poll(page.values).toEqual([''])
+    await page.fill({ '[name=email]': 'ada' })
+    await page.press('button')
+    await expect.poll(page.text).toContain('Welcome')
+    await wait(4000)
+    expect([await popup.isOpen(), await page.badge()]).toEqual([false, ''])
+    expect(await waiting(rig())).toMatchObject([{ alone: 'ada' }])
+    expect((await waiting(rig()))[0]).not.toHaveProperty('password')
+  })
+
+  test('a page that asks for one more address after the sign-in only holds the offer back', async () => {
+    const { popup } = rig()
+    const page = await signIn(formOf(username + password, `<form name="account"><input name="phone"><button>Go on</button></form><a href="/in">Not now</a>`))
+    await expect.poll(page.values).toEqual([''])
+    await wait(4000)
+    expect([await popup.isOpen(), await page.badge()]).toEqual([false, DOT])
+    await page.press('a')
+    await expect.poll(popup.text).toContain('Save this login?')
+  })
+
+  test('an offer does not take the place of what somebody does in the popup', async () => {
+    const { popup, ask } = rig()
+    const page = await signIn(`${form}<script>document.querySelector('form').onsubmit = (event) => event.preventDefault()</script>`)
+    await popup.open()
+    await expect.poll(popup.text).toContain('No logins yet')
+    await popup.press('New login')
+    await expect.poll(popup.text).toContain('Save and fill')
+    await page.evaluate(`document.querySelector('form').remove()`)
+    // every screen hears of a change
+    await ask('set', 'one', { name: 'Elsewhere' })
+    await wait(1500)
+    expect(await popup.text()).not.toContain('Save this login?')
+  })
+
   test('a username and its password on two pages are one login', async () => {
     const { popup, ask } = rig()
     const page = await signIn(formOf(username, formOf(password)), { '[name=email]': 'ada' })
