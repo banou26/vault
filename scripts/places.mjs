@@ -64,6 +64,8 @@ const types = {
  * environment, which other programs can read.
  */
 export const website = ({ version, commit, site }, { account, token }) => {
+  // Cloudflare repeats the address in an error, and with the two mixed up the token would stand in it
+  if (!/^[\da-f]{32}$/.test(account)) throw new Error('cloudflare.account has to be the Account ID of Cloudflare')
   const api = 'https://api.cloudflare.com/client/v4'
   const project = `${api}/accounts/${account}/pages/projects/vault`
   const headers = readFileSync(join(site, '_headers'), 'utf8')

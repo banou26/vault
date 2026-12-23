@@ -15,7 +15,7 @@ vi.setConfig({ testTimeout: 200_000 })
 const root = fileURLToPath(new URL('../..', import.meta.url))
 
 const keys: Keys = {
-  cloudflare: { account: 'made-up-account', token: 'secret-of-cloudflare' },
+  cloudflare: { account: '0123456789abcdef0123456789abcdef', token: 'secret-of-cloudflare' },
   chrome: {
     publisher: 'made-up-publisher',
     item: 'made-up-item',
@@ -223,6 +223,13 @@ test.each<[why: string, words: string, before: (it: Computer) => void, args?: st
   ['a word that it does not know', 'node scripts/release.mjs 0.1.0 [--try]', () => {}, ['0.1.0', '--tyr']],
   ['no keys', 'The keys have to come as JSON', () => {}, ['0.1.0'], ''],
   ['keys that cannot be read', 'The keys have to come as JSON', () => {}, ['0.1.0'], `${secrets[0]} ${secrets[1]}`],
+  [
+    'the two keys of Cloudflare mixed up',
+    'cloudflare.account has to be the Account ID',
+    () => {},
+    ['0.1.0'],
+    JSON.stringify({ cloudflare: { account: keys.cloudflare.token, token: keys.cloudflare.account } }),
+  ],
   ['a change that is not committed', 'Something here is not committed', ({ checkout }) => write(checkout, { 'new.txt': '' })],
   ['a commit that is not pushed', 'not the newest commit of main', ({ checkout }) => commit(checkout, { 'new.txt': '' })],
   [
@@ -314,7 +321,7 @@ test.each<[who: string, words: string, meet: Meet, before?: (world: World) => vo
   before?.(it.world)
   const { code, output } = await it.release(undefined, { meet })
   expect(output).toContain(words)
-  expect(output).toContain('Website: 0.1.0 is not there\n')
+  expect(output).toContain('Website: 0.1.0 is not there as it should be\n')
   expect(code).toBe(1)
   expect(it.world.sent).toEqual([])
 })
@@ -360,19 +367,20 @@ test('releases the next version over the one before, also when only a header is 
   expect(it.world.sent).toEqual(sent)
 })
 
-test.each<[what: string, change: (page: Buffer) => string | Buffer, headers: Record<string, string>]>([
-  ['with something added', (page) => `${page}<script>more()</script>`, { 'content-security-policy': "default-src 'none'" }],
-  ['without its rules', (page) => page, {}],
-  ['with other rules', (page) => page, { 'content-security-policy': "default-src 'self'" }],
-])('goes on to no store when the website comes %s', async (_, change, headers) => {
+test.each<[what: string, path: string, change: (page: Buffer) => string | Buffer, headers: Record<string, string>]>([
+  ['with something added', '', (page) => `${page}<script>more()</script>`, { 'content-security-policy': "default-src 'none'" }],
+  ['with something added to another page', 'privacy/', (page) => `${page}<script>more()</script>`, {}],
+  ['without its rules', '', (page) => page, {}],
+  ['with other rules', '', (page) => page, { 'content-security-policy': "default-src 'self'" }],
+])('goes on to no store when the website comes %s', async (_, path, change, headers) => {
   const { world, release } = computer()
   const { code, output } = await release(undefined, {
     meet: async (url, answer) => {
       const said = await answer()
-      return url === 'GET https://vault.fkn.app/' && said.body instanceof Buffer ? { headers, body: Buffer.from(change(said.body)) } : said
+      return url === `GET https://vault.fkn.app/${path}` && said.body instanceof Buffer ? { headers, body: Buffer.from(change(said.body)) } : said
     },
   })
-  expect(output).toContain('Website: 0.1.0 is not there\n')
+  expect(output).toContain('Website: 0.1.0 is not there as it should be\n')
   expect(output).toContain('The website is not through after 10 minutes')
   expect(code).toBe(1)
   expect(world.sent).toEqual(['website'])
@@ -390,7 +398,7 @@ test('says what is where when an answer is lost, and does not ask for the same t
     'Website: 0.1.0 is at https://vault.fkn.app',
     'Chrome: 0.1.0 is PENDING_REVIEW',
     expect.stringMatching(/^Edge: by hand, /),
-    'Firefox: 0.1.0 is not there',
+    'Firefox: 0.1.0 is not there as it should be',
     expect.stringMatching(/^No answer from chromewebstore\.googleapis\.com: /),
     '',
   ])

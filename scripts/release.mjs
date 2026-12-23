@@ -117,7 +117,7 @@ const release = async (version, isTry, work) => {
     { name: 'Chrome', files: [it.chrome], at: 'https://chrome.google.com/webstore/devconsole', ...(keys.chrome && chrome(it, keys.chrome)) },
     // always by hand: its API does not say which version it has, so nobody could tell what a second start did
     { name: 'Edge', files: [it.chrome], at: 'https://partner.microsoft.com/dashboard/microsoftedge' },
-    // the last one: Mozilla may publish within minutes, and nothing calls a version back there
+    // the last one: Mozilla may publish within minutes
     { name: 'Firefox', files: [it.firefox, it.source], at: 'https://addons.mozilla.org/developers', ...(keys.firefox && firefox(it, keys.firefox)) },
   ]
   const goes = ({ files, at }) => `${files.map((file) => relative(here, file)).join(' and ')} to ${at}`
@@ -131,7 +131,7 @@ const release = async (version, isTry, work) => {
   } finally {
     for (const place of places) {
       const now = place.look ? await place.look().catch((error) => error.message) : `by hand, ${goes(place)}`
-      say(`${place.name}: ${now ?? `${version} is not there`}`)
+      say(`${place.name}: ${now ?? `${version} is not there as it should be`}`)
     }
   }
 }
