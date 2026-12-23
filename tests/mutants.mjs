@@ -115,6 +115,7 @@ const mutants = [
   ['a computer that slept finds the vault open', '../extension/background', '.then(lockIfLate).then(() => answer', '.then(() => answer'],
   ['the vault stays open when the computer locks', '../extension/background', "state !== 'locked' ||", 'state ||'],
   ['the vault locks with the computer though nobody asked for it', '../extension/background', '|| !(await settings.read()).lockAfter', ''],
+  ['the vault stays open without a window', '../extension/background', 'if ((await chrome.windows.getAll()).length) return', 'return'],
   ['FKN is asked though nothing waits', '../extension/background', 'if (shared && unsent)', 'if (shared)'],
   ['what waits is never sent', '../extension/background', 'if (shared && unsent)', 'if (false)'],
   ['the next vault on this device shows what was typed before', '../extension/background', 'await chrome.storage.session.clear()', ''],

@@ -2,15 +2,17 @@ import '../weak'
 
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
+import type { Seen } from '../../src/extension/page/tab'
 import { type Reach, Unreached } from '../../src/vault/vault'
 import { account, computer } from '../fakes'
 
 // What a browser test cannot do: a computer that sleeps or locks, and a quarter of an hour
 
 const fkn = { asked: 0, isReached: true }
-const parts = vi.hoisted(() => ({}) as { disk: ReturnType<typeof computer>, reach: Reach })
+const parts = vi.hoisted(() => ({}) as { disk: ReturnType<typeof computer>, reach: Reach, seen: Pick<Seen, 'documentId' | 'kinds'>[] })
 vi.mock('../../src/vault/disk', () => ({ get store() { return parts.disk.store }, get alone() { return parts.disk.alone } }))
 vi.mock('../../src/extension/fkn', () => ({ get reach() { return parts.reach }, signIn: async () => {} }))
+vi.mock('../../src/extension/page/tab', () => ({ look: async () => parts.seen }))
 
 type Listener = (...given: unknown[]) => unknown
 const startBrowser = () => {
@@ -28,6 +30,7 @@ const startBrowser = () => {
   }
   const storage = { session: area(), local: area() }
   const alarms = new Map<string, { scheduledTime: number }>()
+  const windows = [{ id: 1 }, { id: 2 }]
   vi.stubGlobal('location', { origin: 'chrome-extension://vault' })
   vi.stubGlobal('chrome', {
     storage,
@@ -41,9 +44,13 @@ const startBrowser = () => {
     idle: { onStateChanged: on('idle') },
     action: { setBadgeBackgroundColor: async () => {}, setBadgeText: async () => {} },
     tabs: { get: async () => ({ active: false }) },
+    windows: { getAll: async () => windows, onRemoved: on('window') },
+    publicSuffix: { getDomain: (host: string) => host.split('.').slice(-2).join('.') },
   })
   const ask = (call: string, ...given: unknown[]) => heard.message!({ call, given }, { origin: 'chrome-extension://vault' }) as Promise<{ value: { open: boolean } }>
-  return { heard, storage, alarms, ask, isOpen: async () => (await ask('status')).value.open }
+  /** What a document of tab 7 says that somebody typed. */
+  const type = (typed: object, origin = 'https://shop.example') => heard.message!({ typed }, { origin, tab: { id: 7 }, documentId: 'first' })
+  return { heard, storage, alarms, windows, ask, type, waits: () => storage.session.kept['typed 7'], isOpen: async () => (await ask('status')).value.open }
 }
 
 const startBackground = () => {
@@ -57,6 +64,7 @@ beforeEach(async () => {
   const mine = account()
   Object.assign(fkn, { asked: 0, isReached: true })
   parts.disk = computer()
+  parts.seen = []
   parts.reach = async (work) => {
     fkn.asked += 1
     if (!fkn.isReached) throw new Unreached('silent')
@@ -103,21 +111,34 @@ test('it locks with the computer, but only where a time is picked', async () => 
   expect([await isOpen(), storage.session.kept]).toEqual([false, {}])
 })
 
+test('it locks with the last window, though the browser goes on without one', async () => {
+  const { heard, storage, windows, isOpen } = browser
+  windows.pop()
+  await heard.window!(2)
+  expect(await isOpen()).toBe(true)
+  windows.pop()
+  await heard.window!(1)
+  expect([await isOpen(), storage.session.kept]).toEqual([false, {}])
+})
+
+const SIGN_IN = { username: 'ada', password: 'secret' }
+
 test('what is typed waits for five minutes, and only with an address to save it for', async () => {
-  const { heard, storage, alarms } = browser
-  const type = (origin: string, id: number) => heard.message!({ typed: { username: 'ada', password: 'secret' } }, { origin, tab: { id } })
-  for (const [at, origin] of ['null', 'moz-nullprincipal:{0}', 'https://shop.example'].entries()) expect(type(origin, at)).toBeUndefined()
-  await expect.poll(() => storage.session.kept).toMatchObject({ 'typed 2': { username: 'ada', password: 'secret', site: 'https://shop.example' } })
-  expect(Object.keys(storage.session.kept)).toEqual(['key', 'typed 2'])
-  expect(Math.round((alarms.get('typed 2')!.scheduledTime - Date.now()) / 60_000)).toBe(5)
-  await heard.alarm!({ name: 'typed 2' })
+  const { heard, storage, alarms, type, waits } = browser
+  for (const origin of ['null', 'moz-nullprincipal:{0}']) expect(type(SIGN_IN, origin)).toBeUndefined()
+  await new Promise((done) => setTimeout(done, 100))
+  expect(waits()).toBeUndefined()
+  expect(type(SIGN_IN)).toBeUndefined()
+  await expect.poll(waits).toMatchObject({ ...SIGN_IN, site: 'https://shop.example' })
+  expect(Math.round((alarms.get('typed 7')!.scheduledTime - Date.now()) / 60_000)).toBe(5)
+  await heard.alarm!({ name: 'typed 7' })
   expect(Object.keys(storage.session.kept)).toEqual(['key'])
 })
 
 test('nothing that is typed waits for a vault that nobody made', async () => {
-  const { heard, storage, ask } = browser
+  const { storage, ask, type } = browser
   await ask('forget')
-  heard.message!({ typed: { username: 'ada', password: 'secret' } }, { origin: 'https://shop.example', tab: { id: 7 } })
+  type(SIGN_IN)
   await new Promise((done) => setTimeout(done, 100))
   expect(Object.keys(storage.session.kept)).toEqual([])
 })

@@ -102,6 +102,13 @@ void (async () => {
   if (!(await chrome.alarms.get('sync'))) await chrome.alarms.create('sync', { periodInMinutes: 15 })
 })()
 
+// on a Mac, and in Edge anywhere, a browser without a window goes on
+chrome.windows.onRemoved.addListener(async () => {
+  if ((await chrome.windows.getAll()).length) return
+  await ready
+  await lock()
+})
+
 // Firefox does not say when the computer locks
 chrome.idle.onStateChanged.addListener(async (state) => {
   if (state !== 'locked' || !(await settings.read()).lockAfter) return
