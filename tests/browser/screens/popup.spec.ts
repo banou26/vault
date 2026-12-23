@@ -131,6 +131,8 @@ test('an unfinished login waits beside the page where it was begun', async ({ pa
   await expect(field(page, 'Website')).toHaveValue('https://bank.example')
   await expect(field(page, 'Password')).not.toHaveValue(password)
   await press(page, 'Cancel')
+  await page.goto('/?popup&alone')
+  await expect(search(page), 'nor where no website is').toBeVisible()
   await page.goto('/?popup')
   await expect(field(page, 'Password'), 'that website may have it already').toHaveValue(password)
   expect(await kept(page)).toEqual(LOGINS)

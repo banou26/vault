@@ -4,7 +4,7 @@ import { join } from 'node:path'
 
 import { expect } from '@playwright/test'
 
-import { add, begin, create, damage, field, fill, names, PASSWORD, press, search, startDisk, stopDisk, test, title, unlock } from '../hands'
+import { add, begin, create, exchange, field, fill, names, PASSWORD, press, search, startDisk, stopDisk, test, title, unlock } from '../hands'
 
 test.use({ timezoneId: 'Asia/Tokyo' })
 
@@ -446,8 +446,7 @@ test('a new main password opens the vault from then on', async ({ page }) => {
 
 test('a copy that the disk changed is not used, and removing it leaves the two ways to go on', async ({ page }) => {
   await begin(page)
-  await damage(page)
-  await page.reload()
+  await exchange(page, 'damaged')
   await expect(page.getByText("This device's copy is damaged")).toBeVisible()
   await press(page, 'Remove from this device')
   await expect(page.getByRole('dialog')).toContainText('This cannot be undone.')
@@ -491,17 +490,7 @@ test('a disk that does not answer for a moment is no damage', async ({ page, con
 
 test('an older version leaves the file of a newer one alone', async ({ page }) => {
   await begin(page)
-  await page.evaluate(async () => {
-    const file = new TextEncoder().encode('{"format":2}\n')
-    const sum = new Uint8Array(await crypto.subtle.digest('SHA-256', file)).toHex()
-    await new Promise<void>((done) => {
-      indexedDB.open('vault').onsuccess = ({ target }) => {
-        const kept = (target as IDBOpenDBRequest).result.transaction('kept', 'readwrite').objectStore('kept')
-        kept.put({ file, sum }, 'kept').onsuccess = () => done()
-      }
-    })
-    new BroadcastChannel('vault').postMessage(null)
-  })
+  await exchange(page, 'newer')
   await expect(page.locator('.app'), 'there is no button to remove it').toHaveText('VaultUpdate Vault to open it')
   await page.reload()
   await unlock(page)

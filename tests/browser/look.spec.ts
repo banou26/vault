@@ -3,7 +3,7 @@ import { type BrowserContextOptions, expect, type Page, test } from '@playwright
 import axe from 'axe-core'
 
 import { toLogin } from '../../src/vault/login'
-import { begin, changed, damage, fill, PASSWORD, press, stand } from './hands'
+import { begin, changed, exchange, fill, PASSWORD, press, stand } from './hands'
 import { LOGINS } from './logins'
 
 const [SITE, SCREENS] = ['http://localhost:4569', 'http://localhost:4570']
@@ -160,9 +160,12 @@ for (const format of ['phone', 'website']) {
     await expect(page.getByLabel('Main password')).toBeFocused()
     await look('31-open-backup')
     await begin(page, `${SITE}/?`)
-    await damage(page)
-    await page.reload()
-    await look('32-damaged')
+    await exchange(page, 'newer')
+    await expect(page.getByText('Update Vault to open it')).toBeVisible()
+    await look('32-newer')
+    await exchange(page, 'damaged')
+    await expect(page.getByText("This device's copy is damaged")).toBeVisible()
+    await look('33-damaged')
   })
 
   walk(format, 'what is long', async (page, look) => {

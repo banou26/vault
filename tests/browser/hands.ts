@@ -54,19 +54,19 @@ export const stand = async (page: Page, address: string, logins = LOGINS) => {
   await shown()
 }
 
-/** The disk changes one byte of what it keeps. */
-export const damage = (page: Page) =>
-  page.evaluate(() =>
-    new Promise<void>((done) => {
+/** Another file is on the disk: one that is not what was written, or one of a newer version of Vault. */
+export const exchange = (page: Page, by: 'damaged' | 'newer') =>
+  page.evaluate(async (by) => {
+    const file = new TextEncoder().encode('{"format":2}\n')
+    const sum = by === 'newer' ? new Uint8Array(await crypto.subtle.digest('SHA-256', file)).toHex() : ''
+    await new Promise<void>((done) => {
       indexedDB.open('vault').onsuccess = ({ target }) => {
         const kept = (target as IDBOpenDBRequest).result.transaction('kept', 'readwrite').objectStore('kept')
-        kept.get('kept').onsuccess = ({ target }) => {
-          const { file, sum } = (target as IDBRequest<{ file: Uint8Array, sum: string }>).result
-          file[600]! ^= 1
-          kept.put({ file, sum }, 'kept').onsuccess = () => done()
-        }
+        kept.put({ file, sum }, 'kept').onsuccess = () => done()
       }
-    }))
+    })
+    new BroadcastChannel('vault').postMessage(null)
+  }, by)
 
 /** The disk gives this page nothing but errors until `startDisk`, as WebKit's does when an iPhone stopped its process for it. */
 export const stopDisk = (page: Page) =>

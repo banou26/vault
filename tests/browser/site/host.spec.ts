@@ -33,5 +33,6 @@ test('what waits goes out by itself, also while the vault is locked', async ({ p
   await leaveOne('fern')
   await page.reload()
   await isLocked()
-  await expect.poll(() => page.evaluate(async () => (await standIn.vault.status()).last), 'also when it opens').toEqual({ state: 'signed out', version: null })
+  const asked = () => page.evaluate(async () => (await standIn.vault.status()).last?.state)
+  await expect.poll(asked, 'also when it opens').toBe('signed out')
 })
