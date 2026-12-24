@@ -1,10 +1,10 @@
 // Takes each protection out of a copy of the vault's code, one at a time, and expects a test to notice.
-//   node tests/mutants.mjs tests/lives     the same with the random lives, which cannot notice every one
-import { spawnSync } from 'node:child_process'
-import { cpSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { execFile } from 'node:child_process'
+import { cpSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { promisify } from 'node:util'
 
 const mutants = [
   ['the header is not bound to the body', 'file', 'unlock(key, body, line)', 'unlock(key, body, nothing)', 'join(text, spaces), line)', 'join(text, spaces), nothing)'],
@@ -163,23 +163,29 @@ const mutants = [
   ['a choice that is taken back stays', '../extension/settings', 'value === undefined ? [name] : []', '[]'],
 ]
 
-const [suite = 'tests/unit'] = process.argv.slice(2)
 const here = fileURLToPath(new URL('..', import.meta.url))
-const copy = mkdtempSync(join(tmpdir(), 'vault-mutants-'))
-let said = ''
-const passes = () => {
-  const { status, stdout } = spawnSync('npx', ['vp', 'test', 'run', suite, '--bail', '1'], { cwd: copy, encoding: 'utf8', maxBuffer: Infinity })
-  if (status !== 0 && !/Tests .*failed/.test(stdout)) throw new Error(`the tests did not run:\n${stdout}`)
-  said = stdout
-  return status === 0
+const copies = realpathSync(mkdtempSync(join(tmpdir(), 'vault-mutants-')))
+const pathOf = (file) => join('src/vault', `${file}.ts`)
+
+/** What the tests that reach these files say when one of them fails. */
+const complaint = async (copy, files) => {
+  // not the lives, which are random and cannot notice every one
+  const args = ['vp', 'test', 'related', ...files, '--run', '--exclude', 'tests/lives/**', '--bail', '1', '--maxWorkers', '1']
+  const { code, stdout } = await promisify(execFile)('npx', args, { cwd: copy, maxBuffer: Infinity }).catch((error) => error)
+  if (code && !/Tests .*failed/.test(stdout)) throw new Error(`the tests did not run:\n${stdout}`)
+  return code && stdout
 }
 
-try {
-  for (const name of ['src', 'tests', 'docs', 'store', 'package.json', 'tsconfig.json', 'vite.config.ts']) cpSync(join(here, name), join(copy, name), { recursive: true })
+const left = mutants.values()
+/** Takes one after the other of those that are left, beside the others that do the same. */
+const work = async (name) => {
+  const copy = join(copies, name)
+  cpSync(here, copy, { recursive: true, filter: (path) => !['node_modules', 'build', 'test-results', '.git'].includes(basename(path)) })
   symlinkSync(join(here, 'node_modules'), join(copy, 'node_modules'))
-  if (!passes()) throw new Error(`the tests fail as they are:\n${said}`)
-  for (const [name, file, ...changes] of mutants) {
-    const path = join(copy, `src/vault/${file}.ts`)
+  const why = await complaint(copy, new Set(mutants.map(([, file]) => pathOf(file))))
+  if (why) throw new Error(`the tests fail as they are:\n${why}`)
+  for (const [name, file, ...changes] of left) {
+    const path = join(copy, pathOf(file))
     const source = readFileSync(path, 'utf8')
     let changed = source
     for (let at = 0; at < changes.length; at += 2) {
@@ -187,11 +193,15 @@ try {
       changed = changed.replace(changes[at], () => changes[at + 1])
     }
     writeFileSync(path, changed)
-    const missed = passes()
+    const isNoticed = await complaint(copy, [pathOf(file)])
     writeFileSync(path, source)
-    console.log(missed ? 'MISSED  ' : 'noticed ', name)
-    if (missed) process.exitCode = 1
+    console.log(isNoticed ? 'noticed ' : 'MISSED  ', name)
+    if (!isNoticed) process.exitCode = 1
   }
+}
+
+try {
+  await Promise.all(['one', 'two', 'three', 'four'].map(work))
 } finally {
-  rmSync(copy, { recursive: true })
+  rmSync(copies, { recursive: true, maxRetries: 5 })
 }
