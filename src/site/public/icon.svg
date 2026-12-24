@@ -1,1 +1,12 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><rect width="16" height="16" rx="3.5" fill="#15181c"/><path d="M8 3a3 3 0 0 0-1.5 5.6L5.75 13h4.5L9.5 8.6A3 3 0 0 0 8 3z" fill="#fff"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <path d="M88 440h88v40a16 16 0 0 1-16 16h-56a16 16 0 0 1-16-16zm248 0h88v40a16 16 0 0 1-16 16h-56a16 16 0 0 1-16-16z" fill="#15181c"/>
+  <rect x="16" y="16" width="480" height="440" rx="84" fill="#15181c"/>
+  <path d="M36 134h44v68H36zm0 136h44v68H36z" fill="#eceef1"/>
+  <rect x="66" y="64" width="382" height="344" rx="44" fill="none" stroke="#eceef1" stroke-width="28"/>
+  <!-- FKN's logo -->
+  <g transform="translate(105 100) scale(.66)">
+    <path d="M198.4,0.1L365,288.6H162.3l-31.8,55l331.4-0.2L263.6,0L198.4,0.1z" fill="#f9aa40"/>
+    <path d="M198.3,0L0,343.6l32.6,56.5l165.1-285.9l100.7,174.4h66.5L198.3,0z" fill="#4572b5"/>
+    <path d="M197.7,114.2l32.6,56.5l-99.8,172.9h331.4l-32.6,56.5H32.6L197.7,114.2z" fill="#51bb8d"/>
+  </g>
+</svg>
