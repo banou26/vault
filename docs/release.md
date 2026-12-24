@@ -45,7 +45,8 @@ Mozilla signs within a day, or later when a person looks at it. Edge takes up to
 
 For the owner. Vault gets its own account at each store: GitHub holds keys of FKN's accounts, and such a key can publish all that is in one.
 
-The publisher is `Horion Corporation` everywhere. Give each account a two-step sign-in, and keep its recovery codes on paper, so that a lost phone or
+The publisher is `Horion Corporation` everywhere. Make a browser profile only for these accounts, with no extension in it, since whatever reads or
+drives your daily browser could publish there too. Give each account a two-step sign-in, and keep its recovery codes on paper, so that a lost phone or
 YubiKey shuts nobody out.
 
 **Website**
@@ -56,6 +57,7 @@ YubiKey shuts nobody out.
    name of an app.
 3. In the project again: **Custom domains** > **Set up a custom domain** > `vault.fkn.app`.
 4. **Account API tokens** > **Create token**, a custom one with **Cloudflare Pages: Edit**. It opens every Pages project of the account.
+   And whoever else may change the projects of this account can change Vault's website, without the YubiKey below.
 
 **Mozilla**
 
