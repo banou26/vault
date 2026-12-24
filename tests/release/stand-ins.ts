@@ -56,14 +56,14 @@ const claimsOf = (note: string, alg: string, seconds: number, isSigned: (text: B
 
 const hosts: Record<string, (asked: Asked, world: World, keys: Keys) => Answer | Promise<Answer>> = {
   'api.github.com': ({ url }, { github }) => {
-    const commit = url.pathname.match(/^\/repos\/banou26\/vault\/commits\/(\w{40})\/check-runs$/)?.[1]
+    const commit = url.pathname.match(/^\/repos\/horionsoftware\/vault\/commits\/(\w{40})\/check-runs$/)?.[1]
     if (!commit || url.searchParams.get('check_name') !== 'check') return no(404, 'Not Found')
     // a check takes a while, so the first answer about a commit is that there is none yet
     if (!github[commit]) {
       github[commit] = 'success'
       return { body: { check_runs: [] } }
     }
-    return { body: { check_runs: [{ conclusion: github[commit], html_url: 'https://github.com/banou26/vault/actions' }] } }
+    return { body: { check_runs: [{ conclusion: github[commit], html_url: 'https://github.com/horionsoftware/vault/actions' }] } }
   },
 
   'api.cloudflare.com': async (asked, { cloudflare, sent }, { cloudflare: { account, token } }) => {

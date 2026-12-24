@@ -159,7 +159,7 @@ export const firefox = ({ version, firefox, source, manifest, description, notes
     description: text(description),
     categories: ['privacy-security'],
     homepage: text('https://vault.fkn.app'),
-    support_url: text('https://github.com/banou26/vault/issues'),
+    support_url: text('https://github.com/horionsoftware/vault/issues'),
   }
   let known
   let there

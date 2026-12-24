@@ -18,5 +18,5 @@ Good to know
 - When you set it up, Vault asks to turn off the browser's own password saving, so that only one of them offers to save. You can leave that out.
 - It has no ads and no analytics.
 
-The code of Vault is public: https://github.com/banou26/vault
+The code of Vault is public: https://github.com/horionsoftware/vault
 Privacy: https://vault.fkn.app/privacy/

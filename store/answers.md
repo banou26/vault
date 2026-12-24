@@ -5,12 +5,13 @@ For the first version, which Chrome and Edge take only by hand. Mozilla gets the
 | Field | Answer |
 | --- | --- |
 | Name | FKN Vault, which comes from the package |
+| Publisher | Horion Corporation, admin@horionsoftware.com |
 | Description | [description.txt](./description.txt) |
 | Test instructions, notes for certification | [notes.txt](./notes.txt). Where there is room for little, only the part "To try it" |
 | Language | English |
 | Category | Chrome: Privacy & Security. Edge: Productivity |
 | Website | https://vault.fkn.app |
-| Support | https://github.com/banou26/vault/issues |
+| Support | https://github.com/horionsoftware/vault/issues |
 | Privacy policy | https://vault.fkn.app/privacy/ |
 | Remote code | No |
 | Mature content | No |

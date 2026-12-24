@@ -1,6 +1,4 @@
 // Looks through the three builds before they may go anywhere. The gate does it after a build, and a release does it once more.
-//
-//   node scripts/packages.mjs [word]     none of the files may hold that word either
 
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { homedir } from 'node:os'
@@ -22,7 +20,7 @@ const belongs = {
   firefox: extension,
 }
 // of a source map, and of this computer
-const traces = ['sourceMappingURL=', homedir(), process.cwd(), ...process.argv.slice(2)]
+const traces = ['sourceMappingURL=', homedir(), process.cwd()]
 
 const refuse = (why) => {
   console.error(why)

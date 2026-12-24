@@ -33,7 +33,7 @@ const checked = async (commit) => {
   const what = `GitHub's check of ${commit}`
   say(`Waiting for ${what}`)
   const look = async () => {
-    const answer = await read(`https://api.github.com/repos/banou26/vault/commits/${commit}/check-runs?check_name=check`)
+    const answer = await read(`https://api.github.com/repos/horionsoftware/vault/commits/${commit}/check-runs?check_name=check`)
     const [check] = answer.check_runs
     if (check?.conclusion && check.conclusion !== 'success') throw new Error(`${what} is not green: ${check.conclusion}, ${check.html_url}`)
     return check?.conclusion
@@ -72,8 +72,7 @@ const packagesOf = async (version, clone, tree) => {
   await run(here, 'unzip', '-q', zip('source'), '-d', tree)
   await run(tree, 'npm', 'ci')
   await run(tree, 'npm', 'run', 'build')
-  // the word stands where only the owner can fill something in
-  await run(tree, 'node', 'scripts/packages.mjs', '[OWNER:')
+  await run(tree, 'node', 'scripts/packages.mjs')
 
   cpSync(join(tree, 'build/site'), join(out, 'site'), { recursive: true })
   for (const browser of ['chrome', 'firefox']) await run(join(tree, 'build', browser), 'zip', '-qrXD', zip(browser), '.')

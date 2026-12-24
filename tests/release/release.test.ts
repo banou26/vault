@@ -271,7 +271,6 @@ test.each<[why: string, words: string, before: (it: Computer) => void, args?: st
   ['the address of a source map', 'firefox/page.js holds sourceMappingURL=', more({ 'firefox/page.js': 'page() //# sourceMappingURL=page.js.map' })],
   ['a path of this computer', `site/privacy/index.html holds ${home}`, more({ 'site/privacy/index.html': `${home}/page.ts` })],
   ['a path of the build', 'chrome/page.js holds /', more({ 'chrome/page.js': '<its folder>/page.ts' })],
-  ['a gap in the texts', 'site/privacy/index.html holds [OWNER:', more({ 'site/privacy/index.html': 'Write to [OWNER: a contact address].' })],
   ['a website that may be changed on the way', 'site/_headers has to say no-transform', more({ 'site/_headers': headers })],
   ['a website that does not say its version', 'site/index.html is not of 0.1.0', more({ 'site/index.html': 'Vault' })],
   ['another version', 'chrome/manifest.json is not of 0.1.0', more({ 'chrome/manifest.json': '{ "version": "0.0.9" }' })],

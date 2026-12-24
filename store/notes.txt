@@ -17,7 +17,7 @@ Data
 - Nothing is kept of what is typed in a private window.
 
 The code
-- https://github.com/banou26/vault, MIT, in TypeScript, built by Vite. It is minified, not obfuscated.
+- https://github.com/horionsoftware/vault, MIT, in TypeScript, built by Vite. It is minified, not obfuscated.
 - To build it: "npm ci" and "npm run build", with the Node that .node-version names. The packages are then in build/chrome and build/firefox.
 - The libraries come unchanged from npm, in the versions of package-lock.json. The folder licenses in the package names them.
 - One of them, @fkn/lib, is FKN's library for websites, under a license of its own. It is only in carry.js.
