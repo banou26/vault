@@ -4,6 +4,7 @@ import { field, fill, lockWithPasskey, names, press, search, stand, test, title,
 import { LOGINS } from '../logins'
 
 test.use({ baseURL: 'http://localhost:4570' })
+test.skip(({ browserName }) => browserName === 'webkit', 'Safari has no extension of ours')
 
 const calls = (page: Page) => page.evaluate(() => standIn.calls)
 /** What is in the vault, by its ids. */
