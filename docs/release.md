@@ -45,8 +45,8 @@ Mozilla signs within a day, or later when a person looks at it. Edge takes up to
 
 For the owner. Vault gets its own account at each store: GitHub holds keys of FKN's accounts, and such a key can publish all that is in one.
 
-**Texts.** Say who publishes it. That name goes on the [privacy page](../src/site/public/privacy/index.html), at the place marked `[OWNER: ...]`. Nothing
-is released while such a mark is left.
+The publisher is `Horion Corporation` everywhere. Give each account a two-step sign-in, and keep its recovery codes on paper, so that a lost phone or
+YubiKey shuts nobody out.
 
 **Website**
 
@@ -59,20 +59,20 @@ is released while such a mark is left.
 
 **Mozilla**
 
-1. An account at [addons.mozilla.org](https://addons.mozilla.org), with two-step sign-in.
+1. An account at [addons.mozilla.org](https://addons.mozilla.org).
 2. [Its page for keys](https://addons.mozilla.org/developers/addon/api/key/): agree, **Generate new credentials**, and confirm the mail.
 
 **Chrome**
 
-1. A plain Google account, with two-step sign-in. One of a company often may not make the key below.
+1. A plain Google account. One of a company often may not make the key below.
 2. [The dashboard](https://chrome.google.com/webstore/devconsole): agree, and pay the fee, once.
-3. **Account**: the publisher's name, an address, and whether you are a trader. A trader's name, address and telephone number are shown to
-   everybody.
+3. **Account**: the publisher's name, an address, and whether you are a trader, as for FKN's own extension. A trader's name, address and telephone
+   number are shown to everybody.
 
 **Edge**
 
-1. [Partner Center](https://partner.microsoft.com/dashboard/microsoftedge): sign in and join the Microsoft Edge program, for free. A person is let in
-   quickly, a company after days or weeks. One cannot become the other later.
+1. [Partner Center](https://partner.microsoft.com/dashboard/microsoftedge): sign in and join the Microsoft Edge program as a company, for free. It lets
+   a company in after days or weeks. Until then Edge can install Vault from Chrome's store.
 
 ## The first version at Chrome and Edge
 
@@ -104,21 +104,33 @@ One JSON, without the parts that there is no key for:
 
 The command never writes or prints it. Whatever prints it can stand before the `|`.
 
-**With a YubiKey:** [age](https://age-encryption.org) keeps the JSON locked in a file, and
-[its plugin](https://github.com/str4d/age-plugin-yubikey) makes a key for it that never leaves the YubiKey. Once, with the JSON copied:
+**With two YubiKeys:** [age](https://age-encryption.org) keeps the JSON locked in a file, and
+[its plugin](https://github.com/str4d/age-plugin-yubikey) makes a key for it that never leaves the YubiKey. Each of the two opens the file, so keep
+them in different places. Once, with both plugged in and the JSON copied (`ykman list` says their numbers):
 
 ```sh
 mkdir -p ~/.config/vault
-age-plugin-yubikey --generate --pin-policy never --touch-policy always > ~/.config/vault/yubikey.txt
-pbpaste | age -e -i ~/.config/vault/yubikey.txt -o ~/.config/vault/keys.age    # Linux: wl-paste. A terminal does not take Google's long line
+cd ~/.config/vault
+age-plugin-yubikey --generate --serial <number> --pin-policy never --touch-policy always > one.txt
+age-plugin-yubikey --generate --serial <number> --pin-policy never --touch-policy always > two.txt
+pbpaste | age -e -i one.txt -i two.txt -o keys.age    # Linux: wl-paste. A terminal does not take Google's long line
 ```
 
 Then delete the file from Google and any other copy of the JSON, and copy something else. A release is now
 
 ```sh
-age -d -i ~/.config/vault/yubikey.txt ~/.config/vault/keys.age | node scripts/release.mjs 0.1.0
+age -d -i ~/.config/vault/one.txt ~/.config/vault/keys.age | node scripts/release.mjs 0.1.0
 ```
 
 It waits for a touch, so an agent can start it but not go on alone. To be asked for a PIN too, leave out `--pin-policy never`: then it has to be
-started in a terminal, where age asks. `yubikey.txt` is no secret. Lock the file for a second YubiKey too, with its own `-i`, or make new keys at each
-store when the first one is lost.
+started in a terminal, where age asks. `one.txt` and `two.txt` are no secrets.
+
+**Lost one?** It opens nothing without the file on your computer, and no vault of anybody hangs on it. Lock the keys again, for the other one and a new
+one, and delete `keys.age` only once `new.age` opens:
+
+```sh
+age -d -i two.txt keys.age | age -e -i two.txt -i three.txt -o new.age
+```
+
+**Lost both, or the computer with one of them?** Sign in at each store, delete its key and make a new one. Until then no version can be released, and
+what is out goes on working.
