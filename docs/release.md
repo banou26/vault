@@ -45,8 +45,8 @@ Mozilla signs within a day, or later when a person looks at it. Edge takes up to
 
 For the owner. Vault gets its own account at each store: GitHub holds keys of FKN's accounts, and such a key can publish all that is in one.
 
-**Texts.** Say which name and which address for questions go on the [privacy page](../src/site/public/privacy/index.html), at the two places marked
-`[OWNER: ...]`. Nothing is released while one of them is left.
+**Texts.** Say who publishes it. That name goes on the [privacy page](../src/site/public/privacy/index.html), at the place marked `[OWNER: ...]`. Nothing
+is released while such a mark is left.
 
 **Website**
 
