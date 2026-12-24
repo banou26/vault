@@ -1,8 +1,8 @@
-import { test } from '@playwright/test'
+import { expect, test } from '@playwright/test'
 
 import { addKey } from '../../hands'
 import { openChromium } from '../chromium'
-import { expect, inBoth, PASSWORD, type Rig } from './rig'
+import { inBoth, PASSWORD, type Rig } from './rig'
 
 const form = '<form action="/in" method="post"><input name="email"><input type="password"><button>Sign in</button></form>'
 

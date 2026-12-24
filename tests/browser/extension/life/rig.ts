@@ -5,14 +5,11 @@ import { createServer as createSecureServer } from 'node:https'
 import type { AddressInfo } from 'node:net'
 import { resolve } from 'node:path'
 
-import { expect as quick, test } from '@playwright/test'
+import { expect, test } from '@playwright/test'
 
 import { standInPasskey, type Touch } from '../../hands'
 import { openChromium } from '../chromium'
 import { openFirefox } from '../firefox'
-
-/** The browser starts the background and draws a popup for most of these. */
-export const expect = quick.configure({ timeout: 15_000 })
 
 type Evaluate = (expression: string) => Promise<any>
 /** A page in a tab, with a real mouse and real keys. */

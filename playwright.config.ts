@@ -7,8 +7,9 @@ export default defineConfig({
   testDir: 'tests/browser',
   workers: 2,
   timeout: 30_000,
-  expect: { timeout: 5_000 },
-  use: { actionTimeout: 5_000, navigationTimeout: 10_000 },
+  // whatever is saved waits for the disk, which can take seconds on a machine of GitHub
+  expect: { timeout: 15_000 },
+  use: { actionTimeout: 15_000, navigationTimeout: 15_000 },
   webServer: [
     { command: 'vp preview --port 4569 --strictPort', url: 'http://localhost:4569', reuseExistingServer: false },
     {

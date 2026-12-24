@@ -1,6 +1,6 @@
-import { test } from '@playwright/test'
+import { expect, test } from '@playwright/test'
 
-import { expect, inBoth, PASSWORD, type Rig } from './rig'
+import { inBoth, PASSWORD, type Rig } from './rig'
 
 const [username, password, code] = ['<input name="email">', '<input type="password">', '<input name="otp">']
 /** A form, and the page that comes after it when it is not the one that says Welcome. */

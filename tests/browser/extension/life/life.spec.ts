@@ -1,6 +1,6 @@
-import { test } from '@playwright/test'
+import { expect, test } from '@playwright/test'
 
-import { ENTER, expect, inBoth, PASSWORD } from './rig'
+import { ENTER, inBoth, PASSWORD } from './rig'
 
 const form = '<form action="/in" method="post"><input name="email"><input type="password"><button>Sign in</button></form>'
 

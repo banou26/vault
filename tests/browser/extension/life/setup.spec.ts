@@ -1,6 +1,6 @@
-import { test } from '@playwright/test'
+import { expect, test } from '@playwright/test'
 
-import { expect, inBoth, PASSWORD, type Rig } from './rig'
+import { inBoth, PASSWORD, type Rig } from './rig'
 
 const wait = (time: number) => new Promise((done) => setTimeout(done, time))
 const steps = async ({ own }: Rig) => (await own.text()).split('\n').map((line) => line.trim()).filter(Boolean)

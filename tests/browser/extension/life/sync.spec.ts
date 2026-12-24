@@ -1,6 +1,6 @@
-import { test } from '@playwright/test'
+import { expect, test } from '@playwright/test'
 
-import { expect, inBoth, PASSWORD } from './rig'
+import { inBoth, PASSWORD } from './rig'
 
 inBoth((rig) => {
   test('a change goes to FKN by itself, and what had to wait goes when the popup opens and after unlocking', async () => {
