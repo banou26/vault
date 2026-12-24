@@ -5,7 +5,8 @@ const icons = Object.fromEntries([16, 32, 48, 128].map((size) => [size, `icon-${
 
 export const manifest = (browser: 'chrome' | 'firefox') => ({
   manifest_version: 3,
-  name: 'Vault',
+  // in the stores and in the browser's list, where other extensions are called Vault too. Its own screens say Vault
+  name: 'FKN Vault',
   description,
   version,
   icons,

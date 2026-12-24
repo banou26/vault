@@ -4,6 +4,7 @@ For the first version, which Chrome and Edge take only by hand. Mozilla gets the
 
 | Field | Answer |
 | --- | --- |
+| Name | FKN Vault, which comes from the package |
 | Description | [description.txt](./description.txt) |
 | Test instructions, notes for certification | [notes.txt](./notes.txt). Where there is room for little, only the part "To try it" |
 | Language | English |
