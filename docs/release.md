@@ -4,7 +4,8 @@ One command on the owner's computer releases a version, on the day the owner say
 
 ## Each release
 
-In a checkout of the newest `main`, with `git`, `npm`, `zip` and `unzip`:
+In a checkout of the newest `main`, with `git`, `npm`, `zip`, `unzip` and GitHub's `gh`, signed in. On NixOS
+`nix shell nixpkgs#zip nixpkgs#unzip nixpkgs#age-plugin-yubikey nixpkgs#wl-clipboard` brings what may be missing, also for the keys below.
 
 ```sh
 node scripts/release.mjs 0.1.0 --try

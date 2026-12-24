@@ -1,6 +1,6 @@
 import { execFileSync, spawn } from 'node:child_process'
 import { generateKeyPairSync } from 'node:crypto'
-import { cpSync, mkdirSync, mkdtempSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { chmodSync, cpSync, mkdirSync, mkdtempSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -59,7 +59,7 @@ const project = { name: 'made-up', version: '0.0.0', dependencies: { 'made-up-li
 
 const all = mkdtempSync(join(tmpdir(), 'vault-release-'))
 const home = join(all, 'home')
-const env = { ...process.env, HOME: home, GIT_CONFIG_GLOBAL: join(home, 'gitconfig') }
+const env = { ...process.env, HOME: home, GIT_CONFIG_GLOBAL: join(home, 'gitconfig'), PATH: `${join(all, 'bin')}:${process.env.PATH}` }
 const git = (folder: string, ...args: string[]) => execFileSync('git', args, { cwd: folder, env, encoding: 'utf8' }).trim()
 
 const write = (folder: string, files: Record<string, string>) => {
@@ -74,6 +74,14 @@ const commit = (folder: string, files: Record<string, string>) => {
   git(folder, 'commit', '--quiet', '--message', 'change')
 }
 
+/** GitHub's own program, signed in: `gh api <path>`. */
+const gh = `#!/usr/bin/env node
+fetch(process.env.STAND_INS + '/https://api.github.com/' + process.argv[3], { headers: { authorization: 'Bearer made-up' } }).then(async (answer) => {
+  console.log(await answer.text())
+  process.exitCode = answer.ok ? 0 : 1
+})
+`
+
 beforeAll(() => {
   const packages = {
     '': project,
@@ -83,7 +91,9 @@ beforeAll(() => {
   write(all, {
     'home/gitconfig': '[user]\n  name = Somebody\n  email = somebody@made-up.example\n[init]\n  defaultBranch = main\n',
     'start/.gitignore': 'node_modules\nbuild/\n',
+    'bin/gh': gh,
   })
+  chmodSync(join(all, 'bin/gh'), 0o755)
   cpSync(join(root, 'scripts'), join(all, 'start/scripts'), { recursive: true })
   git(join(all, 'start'), 'init', '--quiet')
   commit(join(all, 'start'), {

@@ -55,7 +55,9 @@ const claimsOf = (note: string, alg: string, seconds: number, isSigned: (text: B
 }
 
 const hosts: Record<string, (asked: Asked, world: World, keys: Keys) => Answer | Promise<Answer>> = {
-  'api.github.com': ({ url }, { github }) => {
+  'api.github.com': ({ url, headers }, { github }) => {
+    // it answers 60 times an hour to all at one address who do not say who they are, and other programs use these up
+    if (!headers.has('authorization')) return no(403, 'API rate limit exceeded')
     const commit = url.pathname.match(/^\/repos\/horionsoftware\/vault\/commits\/(\w{40})\/check-runs$/)?.[1]
     if (!commit || url.searchParams.get('check_name') !== 'check') return no(404, 'Not Found')
     // a check takes a while, so the first answer about a commit is that there is none yet

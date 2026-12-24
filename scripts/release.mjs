@@ -13,7 +13,7 @@ import { text } from 'node:stream/consumers'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
 
-import { chrome, firefox, read, until, website } from './places.mjs'
+import { chrome, firefox, until, website } from './places.mjs'
 
 const here = fileURLToPath(new URL('..', import.meta.url))
 const say = console.log
@@ -33,13 +33,13 @@ const checked = async (commit) => {
   const what = `GitHub's check of ${commit}`
   say(`Waiting for ${what}`)
   const look = async () => {
-    const answer = await read(`https://api.github.com/repos/horionsoftware/vault/commits/${commit}/check-runs?check_name=check`)
-    const [check] = answer.check_runs
+    // through GitHub's own program, which says who asks: all others at one address together get 60 answers an hour
+    const answer = await run(here, 'gh', 'api', `repos/horionsoftware/vault/commits/${commit}/check-runs?check_name=check`)
+    const [check] = JSON.parse(answer).check_runs
     if (check?.conclusion && check.conclusion !== 'success') throw new Error(`${what} is not green: ${check.conclusion}, ${check.html_url}`)
     return check?.conclusion
   }
-  // without a key GitHub answers 60 times an hour
-  await until(what, look, 120, 30)
+  await until(what, look, 30, 120)
 }
 
 /** A fresh clone, on the commit of the version: a new one on top of `main`, or the one at origin when the version was begun before. */
