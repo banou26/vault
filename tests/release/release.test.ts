@@ -347,9 +347,9 @@ test('publishes nothing before GitHub has checked the new commit, and then that 
   const commits = new Set<string>()
   const { code, output } = await it.release(undefined, {
     meet: async (url, answer) => {
-      const commit = url.match(/commits\/(\w+)/)?.[1]
+      const commit = url.match(/head_sha=(\w+)/)?.[1]
       if (commit) commits.add(commit)
-      return commit && commits.size > 1 ? { body: { check_runs: [{ conclusion: 'cancelled', html_url: 'there' }] } } : answer()
+      return commit && commits.size > 1 ? { body: { workflow_runs: [{ conclusion: 'cancelled', html_url: 'there' }] } } : answer()
     },
   })
   const begun = git(it.origin, 'rev-parse', 'v0.1.0^{commit}')

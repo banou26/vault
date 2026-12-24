@@ -17,13 +17,16 @@ Node 26 and npm.
 npm ci
 npm run dev      # the website, on http://localhost:4568
 npm run build    # build/site, build/chrome (Edge too) and build/firefox
-npm run gate     # every check that GitHub runs, but for Mozilla's own
+npm test         # what takes seconds
+
+npm run test:browser -- --project=firefox tests/browser/site    # some of the tests in browsers
 ```
 
-One check is not among them, since it needs a copy of FKN on your computer: [two devices with one account](./tests/signed-in/signed-in.spec.ts).
-With `FIREFOX=<the program>` the extension is checked in that Firefox, as GitHub does it, and else in the one that comes with Playwright.
+GitHub runs [all of them](./.github/workflows/check.yml) for a pull request, side by side, so run only what your change can reach. One is not among
+them, since it needs a copy of FKN on your computer: [two devices with one account](./tests/signed-in/signed-in.spec.ts).
 
-`npx playwright test --project=look` leaves a picture of every screen of the last build in `test-results/pictures`.
+With `FIREFOX=<the program>` the extension is checked in that Firefox, as GitHub does it, and else in the one that comes with Playwright.
+`npm run test:browser -- --project=look` leaves a picture of every screen in `test-results/pictures`.
 
 To try the extension, run `npm run build`. In Chrome, open `chrome://extensions`, turn on Developer mode and load `build/chrome`. In Firefox, open
 `about:debugging#/runtime/this-firefox` and load `build/firefox/manifest.json`.

@@ -34,8 +34,8 @@ const checked = async (commit) => {
   say(`Waiting for ${what}`)
   const look = async () => {
     // through GitHub's own program, which says who asks: all others at one address together get 60 answers an hour
-    const answer = await run(here, 'gh', 'api', `repos/horionsoftware/vault/commits/${commit}/check-runs?check_name=check`)
-    const [check] = JSON.parse(answer).check_runs
+    const answer = await run(here, 'gh', 'api', `repos/horionsoftware/vault/actions/workflows/check.yml/runs?head_sha=${commit}`)
+    const [check] = JSON.parse(answer).workflow_runs
     if (check?.conclusion && check.conclusion !== 'success') throw new Error(`${what} is not green: ${check.conclusion}, ${check.html_url}`)
     return check?.conclusion
   }

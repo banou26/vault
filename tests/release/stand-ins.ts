@@ -58,14 +58,14 @@ const hosts: Record<string, (asked: Asked, world: World, keys: Keys) => Answer |
   'api.github.com': ({ url, headers }, { github }) => {
     // it answers 60 times an hour to all at one address who do not say who they are, and other programs use these up
     if (!headers.has('authorization')) return no(403, 'API rate limit exceeded')
-    const commit = url.pathname.match(/^\/repos\/horionsoftware\/vault\/commits\/(\w{40})\/check-runs$/)?.[1]
-    if (!commit || url.searchParams.get('check_name') !== 'check') return no(404, 'Not Found')
+    const commit = url.searchParams.get('head_sha')
+    if (!commit || url.pathname !== '/repos/horionsoftware/vault/actions/workflows/check.yml/runs') return no(404, 'Not Found')
     // a check takes a while, so the first answer about a commit is that there is none yet
     if (!github[commit]) {
       github[commit] = 'success'
-      return { body: { check_runs: [] } }
+      return { body: { workflow_runs: [] } }
     }
-    return { body: { check_runs: [{ conclusion: github[commit], html_url: 'https://github.com/horionsoftware/vault/actions' }] } }
+    return { body: { workflow_runs: [{ conclusion: github[commit], html_url: 'https://github.com/horionsoftware/vault/actions' }] } }
   },
 
   'api.cloudflare.com': async (asked, { cloudflare, sent }, { cloudflare: { account, token } }) => {

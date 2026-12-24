@@ -11,8 +11,21 @@ concurrency:
 jobs:
   check:
     runs-on: ubuntu-latest
-    # it takes 17 to 24, and the browsers once took 16 more to come. One that runs out of time counts as not green, and stops a release
-    timeout-minutes: 45
+    # the browsers once took 16 to come. One that runs out of time counts as not green, and stops a release
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      # side by side, each on a computer of its own
+      matrix:
+        part:
+          - npm run type-check && npm run lint && npm test && npm run test:lives && npm run test:release
+          - npm run test:mutants
+          # the last one is Mozilla's own check. No lockfile holds what it brings, and here are no keys that it could take
+          - npm run build && node scripts/packages.mjs && npx --yes web-ext@10.10.0 lint --no-config-discovery --source-dir build/firefox
+          - npx playwright install --with-deps chromium && npm run test:browser -- --project=extension
+          - npx playwright install --with-deps chromium && npm run test:browser -- --project=chromium --project=look
+          - npx playwright install --with-deps firefox && npm run test:browser -- --project=firefox
+          - npx playwright install --with-deps webkit && npm run test:browser -- --project=webkit
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -22,10 +35,7 @@ jobs:
           node-version-file: .node-version
           cache: npm
       - run: npm ci
-      - run: npx playwright install --with-deps
-      # the extension runs in the Firefox that people have. Playwright's own is some versions behind it, and lets every page think that it has the keyboard
-      - run: npm run gate
+      - run: ${{ matrix.part }}
         env:
+          # the extension runs in the Firefox that people have. Playwright's own is some versions behind it, and lets every page think that it has the keyboard
           FIREFOX: /usr/bin/firefox
-      # Mozilla's own check. It is not in the gate, since no lockfile holds what it brings, and here are no keys that it could take
-      - run: npx --yes web-ext@10.10.0 lint --no-config-discovery --source-dir build/firefox

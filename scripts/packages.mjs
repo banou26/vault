@@ -1,4 +1,4 @@
-// Looks through the three builds before they may go anywhere. The gate does it after a build, and a release does it once more.
+// Looks through the three builds before they may go anywhere. GitHub's check does it, and a release does it once more.
 
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { homedir } from 'node:os'
