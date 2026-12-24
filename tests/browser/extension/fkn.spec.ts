@@ -1,5 +1,3 @@
-import { execFileSync } from 'node:child_process'
-
 import { expect, test } from '@playwright/test'
 
 import { openDevice } from './device'
@@ -14,10 +12,7 @@ for (const name of ['chrome', 'firefox'] as const) {
   test.describe(name, () => {
     let network: Awaited<ReturnType<typeof openNetwork>>
     let device: Awaited<ReturnType<typeof openDevice>>
-    test.setTimeout(90_000)
-    test.beforeAll(() => {
-      execFileSync('npx', ['vp', 'build', '--config', 'tests/browser/extension/build.ts', '--mode', name], { stdio: 'ignore' })
-    })
+    test.describe.configure({ mode: 'parallel', timeout: 90_000 })
     test.beforeEach(async () => {
       network = await openNetwork()
       device = await openDevice(name, network)

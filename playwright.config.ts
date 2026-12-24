@@ -5,7 +5,8 @@ const chromium = { launchOptions: { args: ['--mute-audio'] }, permissions: ['cli
 
 export default defineConfig({
   testDir: 'tests/browser',
-  workers: 2,
+  // GitHub gives each part a computer of its own
+  workers: process.env.CI ? 4 : 2,
   timeout: 30_000,
   // whatever is saved waits for the disk, which can take seconds on a machine of GitHub
   expect: { timeout: 15_000 },
@@ -19,12 +20,13 @@ export default defineConfig({
     },
   ],
   projects: [
-    { name: 'build', testMatch: 'extension/life/setup.ts' },
+    { name: 'build', testMatch: 'extension/setup.ts' },
     { name: 'extension', testMatch: 'extension/**/*.spec.ts', dependencies: ['build'] },
     { name: 'look', testMatch: 'look.spec.ts', use: { browserName: 'chromium', ...chromium } },
     ...(['chromium', 'firefox', 'webkit'] as const).map((browserName) => ({
       name: browserName,
       testMatch: '{site,screens}/**/*.spec.ts',
+      fullyParallel: true,
       use: {
         browserName,
         baseURL: 'http://localhost:4569',

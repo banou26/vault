@@ -46,7 +46,7 @@ export const VALUES = `[...document.querySelectorAll('input')].map(({ value }) =
 const chromium = async (isAllowed: boolean): Promise<Browser> => {
   let build = 'build/life-chrome'
   if (isAllowed) {
-    cpSync(build, (build += '-allowed'), { recursive: true })
+    cpSync(build, (build += `-allowed-${test.info().parallelIndex}`), { recursive: true })
     const manifest = JSON.parse(readFileSync(`${build}/manifest.json`, 'utf8'))
     writeFileSync(`${build}/manifest.json`, JSON.stringify({ ...manifest, permissions: [...manifest.permissions, ...manifest.optional_permissions], optional_permissions: [] }))
   }
@@ -321,7 +321,7 @@ export type Rig = Awaited<ReturnType<typeof start>>
 export const inBoth = (tests: (rig: () => Rig, name: 'chrome' | 'firefox') => void, isAllowed = false) => {
   for (const name of ['chrome', 'firefox'] as const) {
     test.describe(name, () => {
-      test.describe.configure({ timeout: 90_000 })
+      test.describe.configure({ mode: 'parallel', timeout: 90_000 })
       let rig: Rig | undefined
       test.beforeEach(async () => { rig = await start(name, isAllowed) })
       test.afterEach(async () => {
