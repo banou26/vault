@@ -52,13 +52,16 @@ YubiKey shuts nobody out.
 
 **Website**
 
-1. [Cloudflare](https://dash.cloudflare.com) > **Workers & Pages** > **Create application** > **Get started** > **Drag and drop your files**. Name
-   it `vault`, drop the folder `src/site/public/carry` there, which is an empty page, **Deploy site**. The first release takes its place.
-2. In the domain `fkn.app`: **Rules** > `App names on fkn.app`, and add `"vault.fkn.app"` to its list. Without that, FKN takes the address for the
-   name of an app.
-3. In the project again: **Custom domains** > **Set up a custom domain** > `vault.fkn.app`.
-4. **Account API tokens** > **Create token**, a custom one with **Cloudflare Pages: Edit**. It opens every Pages project of the account.
-   And whoever else may change the projects of this account can change Vault's website, without the YubiKey below.
+The project `vault` at [Cloudflare](https://dash.cloudflare.com) and its address are there. Until the first release they hold only an empty page, which
+Sync goes through, also in an extension that was loaded by hand. `vault.fkn.app` has to stay in the list of the rule `App names on fkn.app` (the domain
+`fkn.app` > **Rules**), or FKN takes it for the name of an app. This has to say 200 for `vault`, and 302 for the other one:
+
+```sh
+for name in vault nobody-has-this; do curl -so /dev/null -w "$name %{http_code} %{redirect_url}\n" https://$name.fkn.app/carry/; done
+```
+
+What is left is its key: **Account API tokens** > **Create token**, a custom one with **Cloudflare Pages: Edit**. It opens every Pages project of the
+account. And whoever else may change the projects of this account can change Vault's website, without the YubiKey below.
 
 **Mozilla**
 
